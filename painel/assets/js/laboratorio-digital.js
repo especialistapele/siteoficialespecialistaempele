@@ -22,7 +22,7 @@ const val = id => $("#" + id).value.trim();
 const numberOrNull = id => val(id) === "" ? null : Number(val(id));
 const show = (message, type="sucesso") => mostrarFlash(flash, message, type);
 const safe = value => escapeHtml(value == null ? "" : String(value));
-const localDateTime = value => value ? new Date(value).toISOString().slice(0,16) : "";
+const localDateTime = value => { if (!value) return ""; const d = new Date(value); const pad = n => String(n).padStart(2,"0"); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes()); };
 
 function switchTab(name) {
   $$(".lab-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
