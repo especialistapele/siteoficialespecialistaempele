@@ -1,0 +1,280 @@
+import { supabase, exigirAdmin, configurarBotaoSair, mostrarFlash } from "/painel/assets/js/painel-auth.js";
+import { renderSidebarAdmin, configurarMenuAdmin } from "/painel/assets/js/admin-sidebar.js";
+import { escapeHtml } from "/painel/assets/js/sanitize.js";
+
+const sidebar = document.querySelector("[data-sidebar]");
+sidebar.innerHTML = renderSidebarAdmin("laboratorio", "Administrador");
+configurarMenuAdmin();
+const contexto = await exigirAdmin();
+if (!contexto) throw new Error("Acesso administrativo obrigatório.");
+sidebar.innerHTML = renderSidebarAdmin("laboratorio", contexto.perfil.full_name || "Administrador");
+configurarMenuAdmin();
+configurarBotaoSair();
+
+const flash = document.querySelector("[data-flash]");
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const state = { materials: [], experiments: [], selected: null, events: [], evaluations: [], diary: [] };
+const labelStatus = { draft:"Rascunho", macerating:"Em maceração", filtered:"Filtrado", resting:"Em repouso", completed:"Concluído", archived:"Arquivado" };
+const fmtDate = value => value ? new Date(value).toLocaleDateString("pt-BR") : "—";
+const fmtDateTime = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
+const val = id => $("#" + id).value.trim();
+const numberOrNull = id => val(id) === "" ? null : Number(val(id));
+const show = (message, type="sucesso") => mostrarFlash(flash, message, type);
+const safe = value => escapeHtml(value == null ? "" : String(value));
+const localDateTime = value => value ? new Date(value).toISOString().slice(0,16) : "";
+
+function switchTab(name) {
+  $$(".lab-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  $$(".lab-panel").forEach(p => p.classList.toggle("active", p.id === "painel-" + name));
+}
+$$(".lab-tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+async function loadMaterials() {
+  const { data, error } = await supabase.from("lab_raw_materials").select("*").order("name");
+  if (error) throw error;
+  state.materials = data || [];
+  renderMaterials();
+  $("#exp-material").innerHTML = '<option value="">Não vincular agora</option>' + state.materials.filter(x => x.active).map(x => '<option value="' + safe(x.id) + '">' + safe(x.name) + (x.botanical_name ? " — " + safe(x.botanical_name) : "") + "</option>").join("");
+}
+function renderMaterials() {
+  const term = ($("#search-materials")?.value || "").toLocaleLowerCase("pt-BR");
+  const list = state.materials.filter(m => [m.name,m.botanical_name,m.supplier,m.origin,m.lot_number].join(" ").toLocaleLowerCase("pt-BR").includes(term));
+  $("[data-materials]").innerHTML = list.length ? list.map(m => '<tr><td><strong>' + safe(m.name) + '</strong><div class="lab-muted">' + safe(m.botanical_name || "") + '</div></td><td>' + safe(m.plant_part || "—") + '</td><td>' + safe(m.origin || "—") + '<div class="lab-muted">' + safe(m.lot_number || "") + '</div></td><td><span class="lab-chip">' + (m.active ? "Ativa" : "Inativa") + '</span></td><td><button type="button" data-toggle-material="' + safe(m.id) + '">' + (m.active ? "Desativar" : "Reativar") + '</button></td></tr>').join("") : '<tr><td colspan="5" class="lab-empty">Nenhuma matéria-prima encontrada.</td></tr>';
+}
+$("#search-materials").addEventListener("input", renderMaterials);
+$("[data-materials]").addEventListener("click", async event => {
+  const button = event.target.closest("[data-toggle-material]");
+  if (!button) return;
+  const material = state.materials.find(m => m.id === button.dataset.toggleMaterial);
+  if (!material) return;
+  const { error } = await supabase.from("lab_raw_materials").update({ active: !material.active }).eq("id", material.id);
+  if (error) return show("Não foi possível atualizar a matéria-prima: " + error.message, "erro");
+  await loadMaterials();
+  show("Status da matéria-prima atualizado.");
+});
+
+$("#form-material").addEventListener("submit", async event => {
+  event.preventDefault();
+  const payload = {
+    name: val("mat-name"), botanical_name: val("mat-botanical") || null,
+    plant_part: val("mat-part") || null, origin: val("mat-origin") || null,
+    supplier: val("mat-supplier") || null, lot_number: val("mat-lot") || null,
+    harvest_date: val("mat-harvest") || null, received_date: val("mat-received") || null,
+    storage_conditions: val("mat-storage") || null, notes: val("mat-notes") || null,
+    created_by: contexto.session.user.id
+  };
+  const { error } = await supabase.from("lab_raw_materials").insert(payload);
+  if (error) return show("Erro ao salvar matéria-prima: " + error.message, "erro");
+  event.target.reset();
+  await loadMaterials();
+  await loadDashboard();
+  show("Matéria-prima cadastrada na biblioteca.");
+});
+
+async function loadExperiments() {
+  const { data, error } = await supabase.from("lab_experiments").select("*").order("created_at", { ascending:false });
+  if (error) throw error;
+  state.experiments = data || [];
+  renderExperiments();
+  const options = '<option value="">Selecione…</option>' + state.experiments.map(e => '<option value="' + safe(e.id) + '">' + safe(e.code + " — " + e.title) + "</option>").join("");
+  $("#compare-a").innerHTML = options;
+  $("#compare-b").innerHTML = options;
+  renderRecent();
+}
+function renderExperiments() {
+  $("[data-experiments]").innerHTML = state.experiments.length ? state.experiments.map(e => '<tr><td><strong>' + safe(e.code) + '</strong></td><td>' + safe(e.title) + '</td><td>' + safe(e.extraction_method || "—") + '</td><td><span class="lab-chip">' + safe(labelStatus[e.status] || e.status) + '</span></td><td>' + fmtDate(e.created_at) + '</td><td><button type="button" data-open-experiment="' + safe(e.id) + '">Abrir ficha</button></td></tr>').join("") : '<tr><td colspan="6" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
+}
+function renderRecent() {
+  const rows = state.experiments.slice(0,5);
+  $("[data-recent]").innerHTML = rows.length ? rows.map(e => '<tr><td><strong>' + safe(e.code) + '</strong></td><td>' + safe(e.title) + '</td><td><span class="lab-chip">' + safe(labelStatus[e.status] || e.status) + '</span></td><td>' + fmtDate(e.maceration_start_at || e.created_at) + '</td></tr>').join("") : '<tr><td colspan="4" class="lab-empty">Ainda não há experimentos registrados.</td></tr>';
+}
+$("[data-experiments]").addEventListener("click", event => {
+  const button = event.target.closest("[data-open-experiment]");
+  if (button) openExperiment(button.dataset.openExperiment);
+});
+
+$("#form-experiment").addEventListener("submit", async event => {
+  event.preventDefault();
+  const start = val("exp-start");
+  const code = "LAB-" + new Date().toISOString().replace(/[-:TZ.]/g,"").slice(2,14) + "-" + Math.random().toString(36).slice(2,5).toUpperCase();
+  const payload = {
+    code, title:val("exp-title"), objective:val("exp-objective") || null,
+    hypothesis:val("exp-hypothesis") || null, extraction_method:val("exp-method") || null,
+    solvent:val("exp-solvent") || null, solvent_concentration:numberOrNull("exp-concentration"),
+    solvent_volume:numberOrNull("exp-volume"), solvent_volume_unit:val("exp-volume-unit"),
+    plant_mass:numberOrNull("exp-plant-mass"), plant_mass_unit:val("exp-mass-unit"),
+    plant_solvent_ratio:val("exp-ratio") || null, maceration_start_at:start ? new Date(start).toISOString() : null,
+    planned_maceration_days:numberOrNull("exp-days"), maceration_conditions:val("exp-conditions") || null,
+    temperature_c:numberOrNull("exp-temp"), ph_initial:numberOrNull("exp-ph"),
+    status:start ? "macerating" : "draft", created_by:contexto.session.user.id
+  };
+  const { data, error } = await supabase.from("lab_experiments").insert(payload).select().single();
+  if (error) return show("Não foi possível criar o experimento: " + error.message, "erro");
+  const materialId = val("exp-material");
+  const quantity = numberOrNull("exp-material-qty");
+  if (materialId && quantity) {
+    const material = state.materials.find(m => m.id === materialId);
+    const { error: materialError } = await supabase.from("lab_experiment_materials").insert({
+      experiment_id:data.id, raw_material_id:materialId, material_name_snapshot:material?.name || "Matéria-prima",
+      quantity, unit:val("exp-material-unit"), plant_part_snapshot:material?.plant_part || null
+    });
+    if (materialError) show("Experimento criado, mas o vínculo da matéria-prima falhou: " + materialError.message, "erro");
+  }
+  await supabase.from("lab_events").insert({ experiment_id:data.id, event_type:"created", title:"Experimento criado", description:"Código " + code, created_by:contexto.session.user.id });
+  if (start) await supabase.from("lab_events").insert({ experiment_id:data.id, event_type:"maceration_started", occurred_at:new Date(start).toISOString(), title:"Início da maceração", description:payload.maceration_conditions || "Maceração iniciada.", created_by:contexto.session.user.id });
+  event.target.reset();
+  await loadExperiments();
+  await loadDashboard();
+  await openExperiment(data.id);
+  switchTab("experimentos");
+  show("Experimento " + code + " criado e registrado.");
+});
+
+async function openExperiment(id) {
+  const experiment = state.experiments.find(e => e.id === id);
+  if (!experiment) return;
+  state.selected = experiment;
+  const [eventsRes, evalRes, diaryRes, materialsRes] = await Promise.all([
+    supabase.from("lab_events").select("*").eq("experiment_id",id).order("occurred_at",{ascending:false}),
+    supabase.from("lab_evaluations").select("*").eq("experiment_id",id).order("day_after_filtration"),
+    supabase.from("lab_diary_entries").select("*").eq("experiment_id",id).order("entry_at",{ascending:false}),
+    supabase.from("lab_experiment_materials").select("*").eq("experiment_id",id).order("created_at")
+  ]);
+  for (const r of [eventsRes,evalRes,diaryRes,materialsRes]) if (r.error) return show("Erro ao abrir ficha: " + r.error.message,"erro");
+  state.events=eventsRes.data||[]; state.evaluations=evalRes.data||[]; state.diary=diaryRes.data||[];
+  const materials=materialsRes.data||[];
+  const detail=$("[data-experiment-detail]");
+  detail.innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="lab-chip">' + safe(experiment.code) + '</span><h2 style="margin:9px 0 5px">' + safe(experiment.title) + '</h2><p class="lab-muted">' + safe(labelStatus[experiment.status]||experiment.status) + ' · Criado em ' + fmtDate(experiment.created_at) + '</p></div><div class="lab-actions"><button class="btn-p" type="button" data-pdf-experiment="' + safe(id) + '">Gerar ficha PDF</button></div></div>' +
+  '<div class="lab-grid"><div class="lab-stat"><small>Método</small><strong style="font-size:18px">' + safe(experiment.extraction_method||"—") + '</strong></div><div class="lab-stat"><small>Solvente</small><strong style="font-size:18px">' + safe(experiment.solvent||"—") + '</strong></div><div class="lab-stat"><small>Relação vegetal/solvente</small><strong style="font-size:18px">' + safe(experiment.plant_solvent_ratio||"—") + '</strong></div></div>' +
+  '<div class="lab-detail"><p><strong>Objetivo:</strong> ' + safe(experiment.objective||"Não informado") + '</p><p><strong>Hipótese:</strong> ' + safe(experiment.hypothesis||"Não informada") + '</p><p><strong>Condições:</strong> ' + safe(experiment.maceration_conditions||"Não informadas") + '</p><p><strong>Início da maceração:</strong> ' + fmtDateTime(experiment.maceration_start_at) + ' · <strong>Filtragem:</strong> ' + fmtDateTime(experiment.filtration_at) + '</p><p><strong>Repouso iniciado:</strong> ' + fmtDateTime(experiment.rest_started_at) + '</p></div>' +
+  '<h3>Matérias-primas utilizadas</h3>' + (materials.length ? '<ul>' + materials.map(m=>'<li>'+safe(m.material_name_snapshot)+' — '+safe(m.quantity)+' '+safe(m.unit)+'</li>').join("")+'</ul>' : '<p class="lab-muted">Nenhuma matéria-prima vinculada.</p>') +
+  '<div class="lab-card"><h3>Registrar filtragem</h3><p class="lab-muted">Ao salvar a data da filtragem, o sistema inicia o repouso e agenda automaticamente as avaliações de 7, 14 e 21 dias.</p><form id="form-filtration" class="lab-form-grid"><div class="lab-field"><label for="filtration-date">Data e hora da filtragem</label><input id="filtration-date" type="datetime-local" required value="' + localDateTime(experiment.filtration_at) + '"></div><div class="lab-field lab-actions"><button class="btn-p btn-p-dourado" type="submit">Registrar filtragem e iniciar repouso</button></div></form></div>' +
+  '<div class="lab-card"><h3>Avaliações após a filtragem</h3>' + (state.evaluations.length ? state.evaluations.map(e=>'<div class="lab-eval"><h4>'+e.day_after_filtration+'º dia · '+fmtDate(e.due_date)+' <span class="lab-chip">'+(e.status==="completed"?"Concluída":e.status==="skipped"?"Não realizada":"Pendente")+'</span></h4><form class="lab-form-grid" data-evaluation="'+safe(e.id)+'"><div class="lab-field"><label>Aparência</label><input name="appearance" value="'+safe(e.appearance||"")+'"></div><div class="lab-field"><label>Cor</label><input name="color" value="'+safe(e.color||"")+'"></div><div class="lab-field"><label>Odor</label><input name="odor" value="'+safe(e.odor||"")+'"></div><div class="lab-field"><label>Textura</label><input name="texture" value="'+safe(e.texture||"")+'"></div><div class="lab-field"><label>pH</label><input name="ph" type="number" min="0" max="14" step="0.01" value="'+(e.ph==null?"":safe(e.ph))+'"></div><div class="lab-field"><label>Fotografia (JPG, PNG ou WebP)</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div><div class="lab-field full"><label>Observações da avaliação</label><textarea name="notes">'+safe(e.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar avaliação</button></div></form><div data-photos="'+safe(e.id)+'" class="lab-actions"></div></div>').join("") : '<p class="lab-muted">As avaliações serão criadas automaticamente quando a filtragem for registrada.</p>') + '</div>' +
+  '<div class="lab-card"><h3>Diário experimental</h3><form id="form-diary" class="lab-form-grid"><div class="lab-field"><label>Título</label><input name="title" required maxlength="180"></div><div class="lab-field"><label>Tipo de registro</label><select name="entry_type"><option value="observation">Observação</option><option value="procedure">Procedimento</option><option value="measurement">Medição</option><option value="decision">Decisão</option><option value="issue">Ocorrência</option></select></div><div class="lab-field full"><label>Descrição</label><textarea name="content" required></textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Adicionar ao diário</button></div></form><div style="margin-top:14px">'+(state.diary.length?state.diary.map(d=>'<div class="lab-detail"><strong>'+safe(d.title)+'</strong><div class="lab-muted">'+fmtDateTime(d.entry_at)+' · '+safe(d.entry_type)+'</div><p>'+safe(d.content)+'</p></div>').join(""):'<p class="lab-muted">Ainda não há registros no diário.</p>')+'</div></div>' +
+  '<div class="lab-card"><h3>Linha do tempo</h3>'+(state.events.length?state.events.map(ev=>'<div class="lab-detail"><strong>'+safe(ev.title)+'</strong><div class="lab-muted">'+fmtDateTime(ev.occurred_at)+' · '+safe(ev.event_type)+'</div><p>'+safe(ev.description||"")+'</p></div>').join(""):'<p class="lab-muted">Nenhum evento registrado.</p>')+'</div>';
+  await loadEvaluationPhotos();
+  $("#form-filtration",detail).addEventListener("submit", async ev=>{
+    ev.preventDefault();
+    const date=$("#filtration-date",detail).value;
+    const {error}=await supabase.from("lab_experiments").update({filtration_at:new Date(date).toISOString(),status:"filtered"}).eq("id",id);
+    if(error)return show("Erro ao registrar filtragem: "+error.message,"erro");
+    await supabase.from("lab_events").insert({experiment_id:id,event_type:"filtration",occurred_at:new Date(date).toISOString(),title:"Filtragem registrada",description:"Início automático do período de repouso e criação das avaliações.",created_by:contexto.session.user.id});
+    await supabase.from("lab_events").insert({experiment_id:id,event_type:"rest_started",occurred_at:new Date(date).toISOString(),title:"Início do repouso",description:"Agenda de avaliações criada para 7, 14 e 21 dias após a filtragem.",created_by:contexto.session.user.id});
+    await loadExperiments(); await openExperiment(id); await loadDashboard();
+    show("Filtragem registrada. Repouso e avaliações de 7, 14 e 21 dias programados.");
+  });
+  $("#form-diary",detail).addEventListener("submit",async ev=>{
+    ev.preventDefault(); const f=ev.currentTarget;
+    const {error}=await supabase.from("lab_diary_entries").insert({experiment_id:id,title:f.elements.title.value.trim(),entry_type:f.elements.entry_type.value,content:f.elements.content.value.trim(),created_by:contexto.session.user.id});
+    if(error)return show("Erro ao salvar diário: "+error.message,"erro");
+    await supabase.from("lab_events").insert({experiment_id:id,event_type:"other",title:"Registro adicionado ao diário",description:f.elements.title.value.trim(),created_by:contexto.session.user.id});
+    await openExperiment(id); show("Registro adicionado ao diário experimental.");
+  });
+  $$("[data-evaluation]",detail).forEach(form=>form.addEventListener("submit",async ev=>{
+    ev.preventDefault(); const f=ev.currentTarget; const evaluationId=f.dataset.evaluation;
+    const phValue=f.elements.ph.value;
+    const payload={appearance:f.elements.appearance.value.trim()||null,color:f.elements.color.value.trim()||null,odor:f.elements.odor.value.trim()||null,texture:f.elements.texture.value.trim()||null,ph:phValue===""?null:Number(phValue),notes:f.elements.notes.value.trim()||null,evaluated_at:new Date().toISOString(),status:"completed",created_by:contexto.session.user.id};
+    const {error}=await supabase.from("lab_evaluations").update(payload).eq("id",evaluationId);
+    if(error)return show("Erro ao salvar avaliação: "+error.message,"erro");
+    const photo=f.elements.photo.files[0];
+    if(photo){
+      const ext=(photo.name.split(".").pop()||"jpg").toLowerCase();
+      const path=id+"/"+evaluationId+"/"+Date.now()+"."+ext;
+      const {error:uploadError}=await supabase.storage.from("laboratorio-digital").upload(path,photo,{contentType:photo.type,upsert:false});
+      if(uploadError)return show("Avaliação salva, mas a fotografia não foi enviada: "+uploadError.message,"erro");
+      const {error:photoError}=await supabase.from("lab_evaluation_photos").insert({evaluation_id:evaluationId,storage_path:path,caption:photo.name,taken_at:new Date().toISOString(),created_by:contexto.session.user.id});
+      if(photoError)return show("Avaliação salva, mas não foi possível registrar a fotografia: "+photoError.message,"erro");
+    }
+    await supabase.from("lab_events").insert({experiment_id:id,event_type:"evaluation_due",title:"Avaliação do "+(state.evaluations.find(x=>x.id===evaluationId)?.day_after_filtration||"") +"º dia registrada",description:"Avaliação sensorial e parâmetros documentados.",created_by:contexto.session.user.id});
+    await openExperiment(id); await loadDashboard(); show("Avaliação salva no histórico do experimento.");
+  }));
+  $("[data-pdf-experiment]",detail).addEventListener("click",()=>generatePdf(id));
+}
+
+async function loadEvaluationPhotos() {
+  for (const evaluation of state.evaluations) {
+    const {data,error}=await supabase.from("lab_evaluation_photos").select("*").eq("evaluation_id",evaluation.id).order("created_at");
+    if(error||!data?.length)continue;
+    const urls=await Promise.all(data.map(async photo=>{
+      const {data:signed}=await supabase.storage.from("laboratorio-digital").createSignedUrl(photo.storage_path,3600);
+      return signed?.signedUrl ? '<a href="'+safe(signed.signedUrl)+'" target="_blank" rel="noopener"><img class="lab-photo" src="'+safe(signed.signedUrl)+'" alt="'+safe(photo.caption||"Foto da avaliação")+'"></a>' : "";
+    }));
+    const target=$('[data-photos="'+evaluation.id+'"]');
+    if(target)target.innerHTML=urls.join("");
+  }
+}
+
+async function loadDashboard() {
+  const [m,e,p]=await Promise.all([
+    supabase.from("lab_raw_materials").select("id",{count:"exact",head:true}),
+    supabase.from("lab_experiments").select("id",{count:"exact",head:true}),
+    supabase.from("lab_evaluations").select("id",{count:"exact",head:true}).eq("status","pending")
+  ]);
+  $("[data-stat=materials]").textContent=m.count??"—";
+  $("[data-stat=experiments]").textContent=e.count??"—";
+  $("[data-stat=pending]").textContent=p.count??"—";
+  const {data,error}=await supabase.from("lab_evaluations").select("*").eq("status","pending").order("due_date").limit(8);
+  if(error){$("[data-upcoming]").textContent="Não foi possível carregar as avaliações.";return;}
+  if(!data?.length){$("[data-upcoming]").innerHTML='<div class="lab-empty">Nenhuma avaliação pendente no momento.</div>';return;}
+  const expIds=[...new Set(data.map(x=>x.experiment_id))];
+  const {data:exps}=await supabase.from("lab_experiments").select("id,code,title").in("id",expIds);
+  const map=new Map((exps||[]).map(x=>[x.id,x]));
+  $("[data-upcoming]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Experimento</th><th>Avaliação</th><th></th></tr></thead><tbody>'+data.map(x=>{const ex=map.get(x.experiment_id)||{};return '<tr><td>'+fmtDate(x.due_date)+'</td><td>'+safe(ex.code||"")+' — '+safe(ex.title||"")+'</td><td>'+x.day_after_filtration+'º dia</td><td><button type="button" data-upcoming-open="'+safe(x.experiment_id)+'">Abrir</button></td></tr>';}).join("")+'</tbody></table></div>';
+  $$("[data-upcoming-open]").forEach(b=>b.addEventListener("click",()=>{switchTab("experimentos");openExperiment(b.dataset.upcomingOpen);}));
+}
+
+async function loadAudit() {
+  const {data,error}=await supabase.from("lab_audit_log").select("id,table_name,record_id,action,old_data,new_data,changed_at").order("changed_at",{ascending:false}).limit(100);
+  if(error){$("[data-audit]").innerHTML='<tr><td colspan="4">Não foi possível consultar o histórico.</td></tr>';return;}
+  $("[data-audit]").innerHTML=data?.length?data.map(a=>'<tr><td>'+fmtDateTime(a.changed_at)+'</td><td>'+safe(a.table_name)+'<div class="lab-muted">'+safe(a.record_id)+'</div></td><td>'+safe(a.action)+'</td><td>'+safe(a.new_data?.title||a.new_data?.name||a.new_data?.code||a.old_data?.title||a.old_data?.name||"Alteração registrada")+'</td></tr>').join(""):'<tr><td colspan="4" class="lab-empty">Nenhuma alteração registrada.</td></tr>';
+}
+
+$("#compare-button").addEventListener("click",async()=>{
+  const a=state.experiments.find(x=>x.id===$("#compare-a").value);
+  const b=state.experiments.find(x=>x.id===$("#compare-b").value);
+  if(!a||!b)return show("Selecione dois experimentos para comparar.","erro");
+  if(a.id===b.id)return show("Escolha dois experimentos diferentes.","erro");
+  const fields=[["Método","extraction_method"],["Solvente","solvent"],["Concentração (%)","solvent_concentration"],["Volume","solvent_volume"],["Massa vegetal","plant_mass"],["Relação","plant_solvent_ratio"],["Início da maceração","maceration_start_at"],["Filtragem","filtration_at"],["Temperatura (°C)","temperature_c"],["pH inicial","ph_initial"],["Status","status"]];
+  $("[data-comparison]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Parâmetro</th><th>'+safe(a.code)+'</th><th>'+safe(b.code)+'</th></tr></thead><tbody>'+fields.map(([label,key])=>'<tr><th>'+label+'</th><td>'+safe(key==="status"?(labelStatus[a[key]]||a[key]):key.includes("_at")?fmtDateTime(a[key]):a[key]??"—")+'</td><td>'+safe(key==="status"?(labelStatus[b[key]]||b[key]):key.includes("_at")?fmtDateTime(b[key]):b[key]??"—")+'</td></tr>').join("")+'</tbody></table></div>';
+});
+
+async function generatePdf(id) {
+  const experiment=state.experiments.find(e=>e.id===id);
+  if(!experiment)return;
+  try{
+    const mod=await import("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm");
+    const doc=new mod.jsPDF();
+    let y=18;
+    const line=(text,size=10)=>{doc.setFontSize(size);const lines=doc.splitTextToSize(String(text||"—"),175);if(y+lines.length*6>280){doc.addPage();y=18;}doc.text(lines,18,y);y+=lines.length*6+2;};
+    doc.setFontSize(17);doc.text("ESPECIALISTA EM PELE",18,y);y+=9;
+    doc.setFontSize(14);doc.text("Ficha técnica de experimento",18,y);y+=10;
+    line("Código: "+experiment.code,11);line("Experimento: "+experiment.title,11);line("Status: "+(labelStatus[experiment.status]||experiment.status));
+    line("Objetivo: "+experiment.objective);line("Hipótese: "+experiment.hypothesis);
+    line("Método: "+experiment.extraction_method);line("Solvente: "+experiment.solvent);
+    line("Concentração: "+experiment.solvent_concentration+"%");line("Volume: "+experiment.solvent_volume+" "+experiment.solvent_volume_unit);
+    line("Massa vegetal: "+experiment.plant_mass+" "+experiment.plant_mass_unit);line("Relação: "+experiment.plant_solvent_ratio);
+    line("Condições: "+experiment.maceration_conditions);line("Início da maceração: "+fmtDateTime(experiment.maceration_start_at));
+    line("Filtragem: "+fmtDateTime(experiment.filtration_at));line("Início do repouso: "+fmtDateTime(experiment.rest_started_at));
+    y+=4;line("AVALIAÇÕES",12);
+    for(const e of state.evaluations){line(e.day_after_filtration+"º dia — "+fmtDate(e.due_date)+" — "+(e.status==="completed"?"Concluída":"Pendente"));line("Aparência: "+e.appearance+" | Cor: "+e.color+" | Odor: "+e.odor);line("Textura: "+e.texture+" | pH: "+e.ph);line("Observações: "+e.notes);}
+    y+=4;line("DIÁRIO EXPERIMENTAL",12);
+    for(const d of state.diary){line(fmtDateTime(d.entry_at)+" — "+d.title);line(d.content);}
+    y+=4;line("LINHA DO TEMPO",12);
+    for(const ev of state.events){line(fmtDateTime(ev.occurred_at)+" — "+ev.title);line(ev.description);}
+    doc.save(experiment.code.toLowerCase()+".pdf");
+  }catch(error){show("Não foi possível gerar o PDF. Verifique a conexão e tente novamente: "+error.message,"erro");}
+}
+
+async function init() {
+  try {
+    await loadMaterials();
+    await loadExperiments();
+    await loadDashboard();
+    await loadAudit();
+  } catch(error) {
+    console.error("Laboratório Digital:",error);
+    show("Não foi possível carregar o Laboratório Digital: "+error.message,"erro");
+  }
+}
+init();
