@@ -8,6 +8,7 @@ configurarMenuAdmin();
 const contexto = await exigirAdmin();
 if (!contexto) throw new Error("Acesso administrativo obrigatório.");
 sidebar.innerHTML = renderSidebarAdmin("laboratorio", contexto.perfil.full_name || "Administrador");
+delete sidebar.dataset.menuAdminConfigurado;
 configurarMenuAdmin();
 configurarBotaoSair();
 
