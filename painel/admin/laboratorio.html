@@ -35,6 +35,11 @@
         <button class="lab-tab" data-tab="experimentos">Experimentos</button>
         <button class="lab-tab" data-tab="pesquisa">Pesquisa e comparação</button>
         <button class="lab-tab" data-tab="historico">Histórico</button>
+        <button class="lab-tab" data-tab="biblioteca">Referências</button>
+        <button class="lab-tab" data-tab="lotes">Lotes</button>
+        <button class="lab-tab" data-tab="formulacoes">Formulações</button>
+        <button class="lab-tab" data-tab="estabilidade">Estabilidade e qualidade</button>
+        <button class="lab-tab" data-tab="calculadoras">Calculadoras</button>
       </nav>
 
       <section class="lab-panel active" id="painel-visao-geral">
@@ -105,6 +110,154 @@
           </div>
           <div class="lab-actions"><button class="btn-p btn-p-dourado" id="compare-button" type="button">Comparar experimentos</button></div>
           <div data-comparison style="margin-top:16px"></div>
+        </div>
+      </section>
+
+
+      <section class="lab-panel" id="painel-biblioteca">
+        <div class="lab-card">
+          <h2>Biblioteca técnico-científica</h2>
+          <p class="lab-muted">Cadastre artigos, livros, monografias, patentes e fontes técnicas para consulta e vinculação aos experimentos.</p>
+          <form id="form-reference" class="lab-form-grid">
+            <div class="lab-field"><label>Tipo de fonte</label><select name="source_type"><option value="article">Artigo</option><option value="paper">Estudo científico</option><option value="book">Livro</option><option value="monograph">Monografia</option><option value="patent">Patente</option><option value="website">Site técnico</option><option value="other">Outro</option></select></div>
+            <div class="lab-field"><label>Título *</label><input name="title" required maxlength="300"></div>
+            <div class="lab-field"><label>Autores</label><input name="authors"></div>
+            <div class="lab-field"><label>Periódico / Editora</label><input name="publication"></div>
+            <div class="lab-field"><label>Ano</label><input name="publication_year" type="number" min="1500" max="2200"></div>
+            <div class="lab-field"><label>DOI</label><input name="doi" placeholder="10.xxxx/xxxxx"></div>
+            <div class="lab-field full"><label>URL</label><input name="url" type="url" placeholder="https://"></div>
+            <div class="lab-field full"><label>Resumo / achados relevantes</label><textarea name="abstract"></textarea></div>
+            <div class="lab-field full"><label>Palavras-chave (separadas por vírgula)</label><input name="keywords"></div>
+            <div class="lab-field full"><label>Notas da pesquisa</label><textarea name="notes"></textarea></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Salvar referência</button></div>
+          </form>
+        </div>
+        <div class="lab-card">
+          <div class="lab-actions" style="justify-content:space-between"><h2>Referências cadastradas</h2><button type="button" data-export="references">Exportar CSV</button></div>
+          <div class="lab-field" style="max-width:420px;margin-bottom:14px"><label>Pesquisar na biblioteca</label><input id="reference-search" type="search" placeholder="Título, autor, DOI, palavra-chave…"></div>
+          <div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Referência</th><th>Tipo</th><th>Publicação</th><th>Identificador</th></tr></thead><tbody data-references><tr><td colspan="4">Carregando…</td></tr></tbody></table></div>
+        </div>
+        <div class="lab-card">
+          <h2>Vincular referência a experimento</h2>
+          <form id="form-reference-link" class="lab-form-grid">
+            <div class="lab-field"><label>Experimento</label><select name="experiment_id" id="ref-experiment" required></select></div>
+            <div class="lab-field"><label>Referência</label><select name="reference_id" id="ref-link" required></select></div>
+            <div class="lab-field full"><label>Como a fonte se relaciona à pesquisa</label><input name="relation_note" placeholder="Ex.: fundamenta a escolha do solvente"></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Vincular fonte</button></div>
+          </form>
+        </div>
+      </section>
+
+      <section class="lab-panel" id="painel-lotes">
+        <div class="lab-card">
+          <h2>Rastreabilidade de lotes</h2>
+          <p class="lab-muted">Controle de procedência, datas, validade, saldo e situação de cada lote recebido.</p>
+          <form id="form-lot" class="lab-form-grid">
+            <div class="lab-field"><label>Matéria-prima *</label><select name="raw_material_id" id="lot-material" required></select></div>
+            <div class="lab-field"><label>Código do lote *</label><input name="lot_code" required></div>
+            <div class="lab-field"><label>Fornecedor</label><input name="supplier"></div>
+            <div class="lab-field"><label>Data de recebimento</label><input name="received_at" type="date"></div>
+            <div class="lab-field"><label>Data de colheita</label><input name="harvested_at" type="date"></div>
+            <div class="lab-field"><label>Validade</label><input name="expires_at" type="date"></div>
+            <div class="lab-field"><label>Quantidade recebida</label><input name="quantity" type="number" min="0" step="0.001"></div>
+            <div class="lab-field"><label>Unidade</label><select name="unit"><option>g</option><option>kg</option><option>mL</option><option>L</option><option>un</option></select></div>
+            <div class="lab-field full"><label>Condições de armazenamento</label><input name="storage_conditions"></div>
+            <div class="lab-field full"><label>Observações / certificado</label><textarea name="notes"></textarea></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Cadastrar lote</button></div>
+          </form>
+        </div>
+        <div class="lab-card">
+          <div class="lab-actions" style="justify-content:space-between"><h2>Lotes cadastrados</h2><button type="button" data-export="lots">Exportar CSV</button></div>
+          <div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Lote / matéria-prima</th><th>Fornecedor</th><th>Recebido</th><th>Validade</th><th>Saldo</th><th>Status</th><th></th></tr></thead><tbody data-lots><tr><td colspan="7">Carregando…</td></tr></tbody></table></div>
+        </div>
+        <div class="lab-card">
+          <h2>Registrar uso de lote em experimento</h2>
+          <form id="form-lot-use" class="lab-form-grid">
+            <div class="lab-field"><label>Experimento</label><select name="experiment_id" id="lot-experiment" required></select></div>
+            <div class="lab-field"><label>Lote</label><select name="lot_id" id="lot-link" required></select></div>
+            <div class="lab-field"><label>Quantidade utilizada</label><input name="quantity_used" type="number" min="0.001" step="0.001" required></div>
+            <div class="lab-field"><label>Unidade</label><select name="unit"><option>g</option><option>kg</option><option>mL</option><option>L</option><option>un</option></select></div>
+            <div class="lab-field full"><label>Observação</label><input name="notes"></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Vincular lote ao experimento</button></div>
+          </form>
+        </div>
+      </section>
+
+      <section class="lab-panel" id="painel-formulacoes">
+        <div class="lab-card">
+          <h2>Desenvolvimento de formulações</h2>
+          <p class="lab-muted">Cada revisão cria uma nova versão, preservando a composição e o histórico da versão anterior.</p>
+          <form id="form-formulation" class="lab-form-grid">
+            <div class="lab-field"><label>Código (opcional)</label><input name="code" placeholder="Gerado automaticamente se vazio"></div>
+            <div class="lab-field"><label>Nome da formulação *</label><input name="name" required maxlength="180"></div>
+            <div class="lab-field"><label>Tipo</label><input name="formulation_type" placeholder="Ex.: sérum, creme, extrato"></div>
+            <div class="lab-field"><label>Lote-alvo</label><input name="batch_quantity" type="number" min="0.001" step="0.001"></div>
+            <div class="lab-field"><label>Unidade do lote</label><select name="batch_unit"><option>g</option><option>kg</option><option>mL</option><option>L</option></select></div>
+            <div class="lab-field full"><label>Objetivo</label><input name="objective"></div>
+            <div class="lab-field full"><label>Composição (uma linha por ingrediente: Nome | % | fase | função)</label><textarea name="ingredients" required placeholder="Água purificada | 70 | A | Veículo&#10;Glicerina vegetal | 5 | A | Umectante&#10;Extrato botânico | 2 | B | Ativo"></textarea></div>
+            <div class="lab-field full"><label>Processo de fabricação</label><textarea name="process_description"></textarea></div>
+            <div class="lab-field"><label>Embalagem</label><input name="packaging"></div>
+            <div class="lab-field"><label>Notas</label><input name="notes"></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Criar formulação v1</button></div>
+          </form>
+        </div>
+        <div class="lab-card">
+          <div class="lab-actions" style="justify-content:space-between"><h2>Formulações e versões</h2><button type="button" data-export="formulations">Exportar CSV</button></div>
+          <div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Código</th><th>Nome</th><th>Versão</th><th>Tipo</th><th>Status</th><th>Ações</th></tr></thead><tbody data-formulations><tr><td colspan="6">Carregando…</td></tr></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="lab-panel" id="painel-estabilidade">
+        <div class="lab-card">
+          <h2>Estabilidade e acompanhamento</h2>
+          <p class="lab-muted">Cadastre um estudo por lote de formulação. O banco agenda automaticamente os pontos de avaliação definidos, incluindo D0 como linha de base.</p>
+          <form id="form-stability" class="lab-form-grid">
+            <div class="lab-field"><label>Formulação / versão</label><select name="formulation_id" id="stability-formulation" required></select></div>
+            <div class="lab-field"><label>Código do lote</label><input name="batch_code" required></div>
+            <div class="lab-field"><label>Tipo de estudo</label><select name="study_type"><option value="preliminary">Preliminar</option><option value="accelerated" selected>Acelerado</option><option value="long_term">Longa duração</option><option value="photostability">Fotoestabilidade</option><option value="freeze_thaw">Ciclos térmicos</option><option value="other">Outro</option></select></div>
+            <div class="lab-field"><label>Data inicial</label><input name="start_date" type="date" required></div>
+            <div class="lab-field"><label>Dias de avaliação</label><input name="evaluation_days" value="0, 7, 14, 30, 60, 90" required></div>
+            <div class="lab-field"><label>Condição de armazenamento</label><input name="storage_condition" placeholder="Ex.: 5°C, 25°C, 40°C / 75% UR"></div>
+            <div class="lab-field"><label>Embalagem</label><input name="packaging"></div>
+            <div class="lab-field full"><label>Protocolo</label><textarea name="protocol"></textarea></div>
+            <div class="lab-field full"><label>Critérios de aceitação</label><textarea name="acceptance_criteria"></textarea></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Criar estudo e programar avaliações</button></div>
+          </form>
+        </div>
+        <div class="lab-card"><h2>Estudos cadastrados</h2><div data-studies><div class="lab-empty">Carregando estudos…</div></div></div>
+        <div class="lab-card">
+          <h2>Controle de qualidade</h2>
+          <form id="form-quality" class="lab-form-grid">
+            <div class="lab-field"><label>Vincular a</label><select name="target_kind" id="quality-target-kind"><option value="experiment">Experimento</option><option value="formulation">Formulação</option><option value="lot">Lote</option></select></div>
+            <div class="lab-field"><label>Registro</label><select name="target_id" id="quality-target" required></select></div>
+            <div class="lab-field"><label>Tipo de controle</label><select name="check_type"><option>Físico-químico</option><option>Organoléptico</option><option>Microbiológico</option><option>Embalagem</option><option>Matéria-prima</option><option>Processo</option><option>Outro</option></select></div>
+            <div class="lab-field"><label>Parâmetro</label><input name="parameter" required placeholder="Ex.: pH, cor, odor, viscosidade"></div>
+            <div class="lab-field"><label>Resultado</label><input name="result_value"></div>
+            <div class="lab-field"><label>Unidade</label><input name="unit"></div>
+            <div class="lab-field"><label>Critério de aceitação</label><input name="acceptance_criteria"></div>
+            <div class="lab-field"><label>Status</label><select name="status"><option value="pending">Pendente</option><option value="approved">Aprovado</option><option value="rejected">Reprovado</option><option value="not_applicable">Não aplicável</option></select></div>
+            <div class="lab-field full"><label>Observações</label><textarea name="notes"></textarea></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Registrar controle</button></div>
+          </form>
+          <div class="lab-actions" style="justify-content:space-between"><h3>Registros de qualidade</h3><button type="button" data-export="quality">Exportar CSV</button></div>
+          <div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Tipo</th><th>Parâmetro</th><th>Referência</th><th>Resultado</th><th>Status</th><th>Data</th></tr></thead><tbody data-quality><tr><td colspan="6">Carregando…</td></tr></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="lab-panel" id="painel-calculadoras">
+        <div class="lab-card">
+          <h2>Calculadora de relação planta : solvente</h2>
+          <p class="lab-muted">Cálculo matemático simples com massa em gramas e volume em mililitros; não substitui protocolo técnico.</p>
+          <form id="ratio-calc" class="lab-form-grid"><div class="lab-field"><label>Massa vegetal (g)</label><input name="plant_mass" type="number" min="0.001" step="0.001" required></div><div class="lab-field"><label>Volume de solvente (mL)</label><input name="solvent_volume" type="number" min="0.001" step="0.001" required></div><div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Calcular relação</button></div></form><p id="ratio-result" class="lab-detail">Informe os valores para calcular.</p>
+        </div>
+        <div class="lab-card">
+          <h2>Calculadora de diluição (C1 × V1 = C2 × V2)</h2>
+          <form id="dilution-calc" class="lab-form-grid"><div class="lab-field"><label>Concentração inicial (%)</label><input name="stock" type="number" min="0.001" step="0.001" required></div><div class="lab-field"><label>Concentração desejada (%)</label><input name="target" type="number" min="0.001" step="0.001" required></div><div class="lab-field"><label>Volume final (mL)</label><input name="final_volume" type="number" min="0.001" step="0.001" required></div><div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Calcular diluição</button></div></form><p id="dilution-result" class="lab-detail">Informe as concentrações e o volume final.</p>
+        </div>
+        <div class="lab-card">
+          <h2>Escalonamento de fórmula</h2>
+          <p class="lab-muted">Informe a massa final desejada e a composição percentual para calcular a quantidade teórica de cada componente.</p>
+          <form id="batch-calc" class="lab-form-grid"><div class="lab-field"><label>Massa total do lote (g)</label><input name="batch_total" type="number" min="0.001" step="0.001" required></div><div class="lab-field full"><label>Ingredientes (uma linha por item: Nome | %)</label><textarea name="batch_percentages" required placeholder="Água | 70&#10;Glicerina | 5&#10;Extrato | 2&#10;Base | 23"></textarea></div><div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Escalonar quantidades</button></div></form><div id="batch-result" class="lab-detail"></div>
         </div>
       </section>
 
