@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Laboratório Digital — Especialista em Pele</title>
+<link rel="stylesheet" href="/painel/assets/css/painel.css">
+<link rel="icon" href="/assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="512x512" href="/assets/favicon-512.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<style>
+.lab-wrap{max-width:1400px;margin:0 auto}.lab-intro{color:#69736d;max-width:760px;line-height:1.55}
+.lab-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}.lab-tab{border:1px solid #d8d9d1;background:#fff;color:#34423b;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer}.lab-tab.active{background:#26312d;color:#f4eee3;border-color:#26312d}
+.lab-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.lab-stat{background:#fff;border:1px solid #e4e3dc;border-radius:14px;padding:18px}.lab-stat small{color:#7a817c}.lab-stat strong{display:block;font:30px Georgia,serif;margin-top:8px;color:#26312d}
+.lab-panel{display:none}.lab-panel.active{display:block}.lab-card{background:#fff;border:1px solid #e4e3dc;border-radius:14px;padding:20px;margin-bottom:18px}.lab-card h2,.lab-card h3{margin-bottom:12px}.lab-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.lab-field{display:flex;flex-direction:column;gap:6px}.lab-field.full{grid-column:1/-1}.lab-field label{font-size:12px;font-weight:700;color:#4c5851}.lab-field input,.lab-field select,.lab-field textarea{width:100%;border:1px solid #d8dcd6;border-radius:8px;padding:10px 11px;font:14px Arial;background:#fff;color:#26312d}.lab-field textarea{min-height:84px;resize:vertical}.lab-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.lab-table-wrap{overflow-x:auto}.lab-table{width:100%;border-collapse:collapse;font-size:13px}.lab-table th,.lab-table td{padding:11px 9px;border-bottom:1px solid #ecece7;text-align:left;vertical-align:top}.lab-table th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#788078}.lab-table button{border:0;background:none;color:#876a32;font-weight:700;cursor:pointer}
+.lab-muted{color:#788078;font-size:13px}.lab-chip{display:inline-block;padding:4px 8px;border-radius:999px;background:#f2efe7;color:#6c5730;font-size:11px;font-weight:700}.lab-detail{border-left:3px solid #c9a45b;padding-left:15px;margin:14px 0}.lab-eval{border:1px solid #e5e5de;border-radius:10px;padding:14px;margin:12px 0}.lab-eval h4{margin:0 0 8px;font-size:15px}.lab-photo{width:100px;height:100px;object-fit:cover;border-radius:8px;border:1px solid #ddd}.lab-empty{padding:22px;text-align:center;color:#7c857e;background:#fafaf7;border-radius:10px}
+@media(max-width:900px){.lab-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.lab-grid,.lab-form-grid{grid-template-columns:1fr}.lab-card{padding:15px}.lab-tab{padding:9px 12px;font-size:12px}}
+@media print{.painel-sidebar,.painel-topo,.lab-tabs,.lab-actions,.btn-p{display:none!important}.painel-main{padding:0!important}.lab-panel{display:block!important}.lab-card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="painel-layout">
+  <aside class="painel-sidebar" data-sidebar></aside>
+  <main class="painel-main">
+    <div class="lab-wrap">
+      <div class="painel-topo">
+        <div><h1>Laboratório Digital</h1><p class="lab-intro">Documentação, acompanhamento e memória técnica dos experimentos botânicos e cosméticos da Especialista em Pele.</p></div>
+      </div>
+      <div class="aviso-flash" data-flash></div>
+      <nav class="lab-tabs" aria-label="Seções do laboratório">
+        <button class="lab-tab active" data-tab="visao-geral">Visão geral</button>
+        <button class="lab-tab" data-tab="materias-primas">Matérias-primas</button>
+        <button class="lab-tab" data-tab="experimentos">Experimentos</button>
+        <button class="lab-tab" data-tab="pesquisa">Pesquisa e comparação</button>
+        <button class="lab-tab" data-tab="historico">Histórico</button>
+      </nav>
+
+      <section class="lab-panel active" id="painel-visao-geral">
+        <div class="lab-grid">
+          <div class="lab-stat"><small>Matérias-primas cadastradas</small><strong data-stat="materials">—</strong></div>
+          <div class="lab-stat"><small>Experimentos registrados</small><strong data-stat="experiments">—</strong></div>
+          <div class="lab-stat"><small>Avaliações pendentes</small><strong data-stat="pending">—</strong></div>
+        </div>
+        <div class="lab-card" style="margin-top:18px"><h2>Próximas avaliações</h2><div data-upcoming class="lab-empty">Carregando agenda experimental…</div></div>
+        <div class="lab-card"><h2>Experimentos recentes</h2><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Código</th><th>Experimento</th><th>Etapa</th><th>Início</th></tr></thead><tbody data-recent><tr><td colspan="4">Carregando…</td></tr></tbody></table></div></div>
+      </section>
+
+      <section class="lab-panel" id="painel-materias-primas">
+        <div class="lab-card">
+          <h2>Cadastrar matéria-prima</h2>
+          <form id="form-material" class="lab-form-grid">
+            <div class="lab-field"><label for="mat-name">Nome da matéria-prima *</label><input id="mat-name" required maxlength="180" placeholder="Ex.: Alecrim"></div>
+            <div class="lab-field"><label for="mat-botanical">Nome botânico</label><input id="mat-botanical" placeholder="Ex.: Salvia rosmarinus"></div>
+            <div class="lab-field"><label for="mat-part">Parte utilizada</label><input id="mat-part" placeholder="Folhas, flores, cascas…"></div>
+            <div class="lab-field"><label for="mat-origin">Origem / procedência</label><input id="mat-origin"></div>
+            <div class="lab-field"><label for="mat-supplier">Fornecedor</label><input id="mat-supplier"></div>
+            <div class="lab-field"><label for="mat-lot">Lote</label><input id="mat-lot"></div>
+            <div class="lab-field"><label for="mat-harvest">Data de colheita</label><input id="mat-harvest" type="date"></div>
+            <div class="lab-field"><label for="mat-received">Data de recebimento</label><input id="mat-received" type="date"></div>
+            <div class="lab-field full"><label for="mat-storage">Condições de armazenamento</label><input id="mat-storage"></div>
+            <div class="lab-field full"><label for="mat-notes">Observações</label><textarea id="mat-notes"></textarea></div>
+            <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar matéria-prima</button></div>
+          </form>
+        </div>
+        <div class="lab-card"><h2>Biblioteca de matérias-primas</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-materials">Pesquisar</label><input id="search-materials" type="search" placeholder="Nome, espécie, fornecedor…"></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Matéria-prima</th><th>Parte</th><th>Origem / lote</th><th>Status</th><th>Ação</th></tr></thead><tbody data-materials><tr><td colspan="5">Carregando…</td></tr></tbody></table></div></div>
+      </section>
+
+      <section class="lab-panel" id="painel-experimentos">
+        <div class="lab-card">
+          <h2>Novo experimento</h2>
+          <form id="form-experiment" class="lab-form-grid">
+            <div class="lab-field"><label for="exp-title">Nome do experimento *</label><input id="exp-title" required maxlength="180" placeholder="Ex.: Maceração hidroalcoólica de alecrim"></div>
+            <div class="lab-field"><label for="exp-objective">Objetivo da pesquisa</label><input id="exp-objective"></div>
+            <div class="lab-field"><label for="exp-method">Método de extração</label><select id="exp-method"><option value="">Selecione…</option><option>Maceração</option><option>Infusão</option><option>Decocção</option><option>Percolação</option><option>Outro</option></select></div>
+            <div class="lab-field"><label for="exp-solvent">Solvente / veículo</label><input id="exp-solvent" placeholder="Ex.: Etanol, água, glicerina vegetal"></div>
+            <div class="lab-field"><label for="exp-concentration">Concentração do solvente (%)</label><input id="exp-concentration" type="number" min="0" max="100" step="0.01"></div>
+            <div class="lab-field"><label for="exp-volume">Volume do solvente</label><input id="exp-volume" type="number" min="0" step="0.01"></div>
+            <div class="lab-field"><label for="exp-volume-unit">Unidade do volume</label><select id="exp-volume-unit"><option>mL</option><option>L</option><option>g</option></select></div>
+            <div class="lab-field"><label for="exp-plant-mass">Massa vegetal</label><input id="exp-plant-mass" type="number" min="0" step="0.001"></div>
+            <div class="lab-field"><label for="exp-mass-unit">Unidade da massa</label><select id="exp-mass-unit"><option>g</option><option>kg</option></select></div>
+            <div class="lab-field"><label for="exp-ratio">Relação planta:solvente</label><input id="exp-ratio" placeholder="Ex.: 1:5"></div>
+            <div class="lab-field"><label for="exp-start">Início da maceração</label><input id="exp-start" type="datetime-local"></div>
+            <div class="lab-field"><label for="exp-days">Duração prevista (dias)</label><input id="exp-days" type="number" min="1" step="1"></div>
+            <div class="lab-field"><label for="exp-temp">Temperatura (°C)</label><input id="exp-temp" type="number" step="0.1"></div>
+            <div class="lab-field"><label for="exp-ph">pH inicial</label><input id="exp-ph" type="number" min="0" max="14" step="0.01"></div>
+            <div class="lab-field full"><label for="exp-conditions">Condições de maceração</label><textarea id="exp-conditions" placeholder="Recipiente, proteção da luz, temperatura, frequência de agitação…"></textarea></div>
+            <div class="lab-field full"><label for="exp-hypothesis">Hipótese / observações iniciais</label><textarea id="exp-hypothesis"></textarea></div>
+            <div class="lab-field full"><label for="exp-material">Matéria-prima principal</label><select id="exp-material"><option value="">Não vincular agora</option></select></div>
+            <div class="lab-field"><label for="exp-material-qty">Quantidade utilizada</label><input id="exp-material-qty" type="number" min="0.001" step="0.001"></div>
+            <div class="lab-field"><label for="exp-material-unit">Unidade</label><select id="exp-material-unit"><option>g</option><option>kg</option><option>mL</option><option>L</option></select></div>
+            <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Criar experimento</button></div>
+          </form>
+        </div>
+        <div class="lab-card"><h2>Experimentos registrados</h2><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Código</th><th>Experimento</th><th>Método</th><th>Status</th><th>Data</th><th></th></tr></thead><tbody data-experiments><tr><td colspan="6">Carregando…</td></tr></tbody></table></div></div>
+        <div class="lab-card" data-experiment-detail><div class="lab-empty">Selecione um experimento para consultar a ficha, registrar etapas e acompanhar as avaliações.</div></div>
+      </section>
+
+      <section class="lab-panel" id="painel-pesquisa">
+        <div class="lab-card"><h2>Pesquisa e comparação</h2><p class="lab-muted">Localize experimentos anteriores e compare os principais parâmetros registrados. Os dados originais permanecem preservados.</p>
+          <div class="lab-form-grid">
+            <div class="lab-field"><label for="compare-a">Experimento A</label><select id="compare-a"></select></div>
+            <div class="lab-field"><label for="compare-b">Experimento B</label><select id="compare-b"></select></div>
+          </div>
+          <div class="lab-actions"><button class="btn-p btn-p-dourado" id="compare-button" type="button">Comparar experimentos</button></div>
+          <div data-comparison style="margin-top:16px"></div>
+        </div>
+      </section>
+
+      <section class="lab-panel" id="painel-historico">
+        <div class="lab-card"><h2>Histórico e rastreabilidade</h2><p class="lab-muted">Registro cronológico das alterações realizadas nas fichas e nos experimentos.</p><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Registro</th><th>Ação</th><th>Detalhes</th></tr></thead><tbody data-audit><tr><td colspan="4">Carregando…</td></tr></tbody></table></div></div>
+      </section>
+    </div>
+  </main>
+</div>
+<script type="module" src="/painel/assets/js/laboratorio-digital.js"></script>
+</body>
+</html>
