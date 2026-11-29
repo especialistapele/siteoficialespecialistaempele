@@ -74,7 +74,6 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     const r=await supabase.from("lab_formulations").select("*").order("code").order("version",{ascending:false});
     if(r.error)throw r.error;state.formulations=r.data||[];
     $("#stability-formulation").innerHTML=opts(state.formulations,x=>x.code+" v"+x.version+" — "+x.name);
-    $("#quality-formulation").innerHTML=opts(state.formulations,x=>x.code+" v"+x.version+" — "+x.name);
     renderFormulations();
   };
   function renderFormulations(){
