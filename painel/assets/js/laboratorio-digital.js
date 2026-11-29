@@ -1,6 +1,7 @@
 import { supabase, exigirAdmin, configurarBotaoSair, mostrarFlash } from "/painel/assets/js/painel-auth.js";
 import { renderSidebarAdmin, configurarMenuAdmin } from "/painel/assets/js/admin-sidebar.js";
 import { escapeHtml } from "/painel/assets/js/sanitize.js";
+import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js";
 
 const sidebar = document.querySelector("[data-sidebar]");
 sidebar.innerHTML = renderSidebarAdmin("laboratorio", "Administrador");
@@ -273,6 +274,7 @@ async function init() {
     await loadExperiments();
     await loadDashboard();
     await loadAudit();
+    await initLaboratorioPesquisa({ supabase, userId: contexto.session.user.id, show });
   } catch(error) {
     console.error("Laboratório Digital:",error);
     show("Não foi possível carregar o Laboratório Digital: "+error.message,"erro");
