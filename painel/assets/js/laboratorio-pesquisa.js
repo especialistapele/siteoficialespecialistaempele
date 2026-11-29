@@ -192,10 +192,116 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     await pdfDoc("Relatório de estabilidade",lines,"estabilidade-"+s.batch_code.toLowerCase()+".pdf");
   }
 
-  // Calculadoras orientativas: registram cálculos locais, sem alterar fórmulas ou experimentos.
-  $("#ratio-calc").addEventListener("submit",ev=>{ev.preventDefault();const f=ev.currentTarget;const m=Number(val(f,"plant_mass"));const v=Number(val(f,"solvent_volume"));if(!(m>0&&v>0))return notify(show,"Informe massa vegetal e volume do solvente maiores que zero.","erro");$("#ratio-result").textContent="Relação aproximada: 1 : "+numberBR(v/m)+" (massa em g / volume em mL).";});
-  $("#dilution-calc").addEventListener("submit",ev=>{ev.preventDefault();const f=ev.currentTarget;const c1=Number(val(f,"stock"));const c2=Number(val(f,"target"));const v2=Number(val(f,"final_volume"));if(!(c1>0&&c2>0&&v2>0&&c2<=c1))return notify(show,"Confira as concentrações e o volume final. A concentração-alvo deve ser menor ou igual à inicial.","erro");const v1=c2*v2/c1;$("#dilution-result").textContent="Volume da solução concentrada: "+numberBR(v1)+" mL. Completar com veículo até "+numberBR(v2)+" mL (volume teórico).";});
-  $("#batch-calc").addEventListener("submit",ev=>{ev.preventDefault();const f=ev.currentTarget;const total=Number(val(f,"batch_total"));const lines=val(f,"batch_percentages").split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const p=x.split("|");return {name:p[0]?.trim(),pct:Number(p[1])};});if(!(total>0)||!lines.length||lines.some(x=>!x.name||!Number.isFinite(x.pct)||x.pct<0||x.pct>100))return notify(show,"Use uma linha por ingrediente no formato Nome | percentual.","erro");const sum=lines.reduce((s,x)=>s+x.pct,0);$("#batch-result").innerHTML='<p><strong>Soma:</strong> '+numberBR(sum)+'%</p><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Ingrediente</th><th>%</th><th>Quantidade</th></tr></thead><tbody>'+lines.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+numberBR(x.pct)+'%</td><td>'+numberBR(total*x.pct/100)+' g</td></tr>').join("")+'</tbody></table></div>'+(Math.abs(sum-100)>0.01?'<p class="lab-muted">Atenção: a soma não fecha 100%. Confira a composição antes de usar.</p>':'<p class="lab-muted">Soma da composição: 100%.</p>');});
+  // Calculadoras técnicas: resultados matemáticos rastreáveis, sem prescrever formulações.
+  const pendingCalculations = new Map();
+  const calculationLabels = {
+    plant_solvent_ratio: "Relação planta : solvente",
+    concentration_percent: "Concentração percentual (% m/m)",
+    dilution: "Diluição",
+    batch_scaling: "Escalonamento de fórmula",
+    unit_conversion: "Conversão de unidades"
+  };
+  const fmt = value => Number(value).toLocaleString("pt-BR",{maximumFractionDigits:6});
+  const saveButtons = type => $$('[data-save-calc="'+type+'"]');
+  const setPending = (type, payload, output) => {
+    pendingCalculations.set(type,payload);
+    saveButtons(type).forEach(button=>button.disabled=false);
+    output.dataset.ready="true";
+  };
+  const resetPending = type => {
+    pendingCalculations.delete(type);
+    saveButtons(type).forEach(button=>button.disabled=true);
+  };
+  const reloadCalculationHistory = async () => {
+    const {data,error}=await supabase.from("lab_calculation_records")
+      .select("id,calculation_type,title,inputs,result,notes,created_at,linked_experiment_id,lab_experiments(code,title)")
+      .order("created_at",{ascending:false}).limit(100);
+    if(error){$("[data-calculation-history]").innerHTML='<tr><td colspan="5" class="lab-empty">Não foi possível carregar o histórico: '+esc(error.message)+'</td></tr>';return;}
+    state.calculations=data||[];
+    $("[data-calculation-history]").innerHTML=state.calculations.length?state.calculations.map(row=>{
+      const result=row.result||{};
+      const summary=result.summary||JSON.stringify(result);
+      const exp=row.lab_experiments?row.lab_experiments.code+" — "+row.lab_experiments.title:"—";
+      return '<tr><td>'+dateBR(row.created_at.slice(0,10))+'</td><td><strong>'+esc(row.title)+'</strong><div class="lab-muted">'+esc(calculationLabels[row.calculation_type]||row.calculation_type)+'</div></td><td>'+esc(summary)+'</td><td>'+esc(exp)+'</td><td>'+esc(row.notes||"—")+'</td></tr>';
+    }).join(""):'<tr><td colspan="5" class="lab-empty">Nenhum cálculo salvo ainda.</td></tr>';
+  };
+  async function persistCalculation(type){
+    const pending=pendingCalculations.get(type);
+    if(!pending)return notify(show,"Faça o cálculo antes de salvá-lo.","erro");
+    const button=saveButtons(type)[0];if(button)button.disabled=true;
+    const payload={
+      calculation_type:type,
+      title:pending.title,
+      inputs:pending.inputs,
+      result:pending.result,
+      notes:$("#calc-notes").value.trim()||null,
+      linked_experiment_id:$("#calc-experiment").value||null,
+      created_by:userId
+    };
+    const {error}=await supabase.from("lab_calculation_records").insert(payload);
+    if(error){if(button)button.disabled=false;return notify(show,"Não foi possível salvar o cálculo: "+error.message,"erro");}
+    resetPending(type);$("#calc-notes").value="";
+    await reloadCalculationHistory();
+    notify(show,"Cálculo salvo no histórico técnico do laboratório.");
+  }
+  $$("[data-save-calc]").forEach(button=>button.addEventListener("click",()=>persistCalculation(button.dataset.saveCalc)));
+
+  $("#ratio-calc").addEventListener("submit",ev=>{
+    ev.preventDefault();const f=ev.currentTarget,m=Number(val(f,"plant_mass")),v=Number(val(f,"solvent_volume"));
+    if(!(m>0&&v>0))return notify(show,"Informe massa vegetal e volume do solvente maiores que zero.","erro");
+    const ratio=v/m,summary="1 g : "+fmt(ratio)+" mL";
+    $("#ratio-result").textContent="Relação aproximada: "+summary+" (m/v).";
+    setPending("plant_solvent_ratio",{title:"Relação planta : solvente",inputs:{plant_mass_g:m,solvent_volume_ml:v},result:{ratio_ml_per_g:ratio,summary}},$("#ratio-result"));
+  });
+  $("#concentration-calc").addEventListener("submit",ev=>{
+    ev.preventDefault();const f=ev.currentTarget,a=Number(val(f,"active_mass")),t=Number(val(f,"total_mass"));
+    if(!(a>=0&&t>0&&a<=t))return notify(show,"A massa do componente deve ser igual ou inferior à massa total da preparação.","erro");
+    const pct=a/t*100,summary=fmt(pct)+"% m/m";
+    $("#concentration-result").textContent="Concentração calculada: "+summary+".";
+    setPending("concentration_percent",{title:"Concentração percentual (% m/m)",inputs:{component_mass_g:a,total_preparation_mass_g:t},result:{percentage:pct,summary}},$("#concentration-result"));
+  });
+  $("#dilution-calc").addEventListener("submit",ev=>{
+    ev.preventDefault();const f=ev.currentTarget,c1=Number(val(f,"stock")),c2=Number(val(f,"target")),v2=Number(val(f,"final_volume"));
+    if(!(c1>0&&c2>0&&v2>0&&c2<=c1))return notify(show,"Confira os valores: as concentrações devem ser positivas e a concentração-alvo não pode superar a inicial.","erro");
+    const v1=c2*v2/c1,vehicle=v2-v1,summary="Usar "+fmt(v1)+" mL da solução inicial; completar até "+fmt(v2)+" mL";
+    $("#dilution-result").textContent=summary+". Volume de veículo estimado: "+fmt(vehicle)+" mL. Completar até o volume final; a aditividade dos volumes não é garantida.";
+    setPending("dilution",{title:"Cálculo de diluição",inputs:{initial_concentration_percent:c1,target_concentration_percent:c2,final_volume_ml:v2},result:{stock_volume_ml:v1,vehicle_volume_estimate_ml:vehicle,summary}},$("#dilution-result"));
+  });
+  $("#batch-calc").addEventListener("submit",ev=>{
+    ev.preventDefault();const f=ev.currentTarget,total=Number(val(f,"batch_total"));
+    const lines=val(f,"batch_percentages").split("\n").map(x=>x.trim()).filter(Boolean).map(line=>{
+      const parts=line.split("|");return {name:parts[0]?.trim(),percentage:Number(parts[1])};
+    });
+    if(!(total>0)||!lines.length||lines.some(x=>!x.name||!Number.isFinite(x.percentage)||x.percentage<0||x.percentage>100))
+      return notify(show,"Use uma linha por ingrediente no formato Nome | percentual, com valores entre 0 e 100.","erro");
+    const sum=lines.reduce((acc,x)=>acc+x.percentage,0);
+    const scaled=lines.map(x=>({...x,quantity_g:total*x.percentage/100}));
+    const summary=scaled.map(x=>x.name+": "+fmt(x.quantity_g)+" g").join("; ");
+    $("#batch-result").innerHTML='<p><strong>Soma dos percentuais:</strong> '+fmt(sum)+'%</p><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Ingrediente</th><th>%</th><th>Quantidade</th></tr></thead><tbody>'+scaled.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+fmt(x.percentage)+'%</td><td>'+fmt(x.quantity_g)+' g</td></tr>').join("")+'</tbody></table></div>'+(Math.abs(sum-100)>0.01?'<p class="lab-muted">Atenção: a soma não fecha 100%. As quantidades foram calculadas como informadas; revise antes de preparar.</p>':'<p class="lab-muted">Soma dos percentuais: 100%.</p>');
+    setPending("batch_scaling",{title:"Escalonamento de fórmula",inputs:{batch_total_g:total,ingredients:lines},result:{percentage_sum:sum,ingredients:scaled,summary}},$("#batch-result"));
+  });
+  const unitFactors={mg:{group:"mass",factor:0.001},g:{group:"mass",factor:1},kg:{group:"mass",factor:1000},mL:{group:"volume",factor:1},L:{group:"volume",factor:1000}};
+  $("#unit-calc").addEventListener("submit",ev=>{
+    ev.preventDefault();const f=ev.currentTarget,value=Number(val(f,"value")),from=val(f,"from"),to=val(f,"to");
+    if(!Number.isFinite(value)||value<0)return notify(show,"Informe um valor válido e não negativo.","erro");
+    if(unitFactors[from].group!==unitFactors[to].group)return notify(show,"Não é possível converter massa em volume sem informar a densidade da substância.","erro");
+    const converted=value*unitFactors[from].factor/unitFactors[to].factor,summary=fmt(value)+" "+from+" = "+fmt(converted)+" "+to;
+    $("#unit-result").textContent=summary+".";
+    setPending("unit_conversion",{title:"Conversão de unidades",inputs:{value,from_unit:from,to_unit:to},result:{converted_value:converted,summary}},$("#unit-result"));
+  });
+  $$("[data-export]").forEach(button=>{
+    if(button.dataset.export!=="calculations")return;
+    button.addEventListener("click",()=>{
+      const rows=state.calculations||[];
+      const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+      const csv=["Data;Tipo;Título;Entradas;Resultado;Observações",...rows.map(x=>[
+        x.created_at,calculationLabels[x.calculation_type]||x.calculation_type,x.title,
+        JSON.stringify(x.inputs),JSON.stringify(x.result),x.notes||""
+      ].map(quote).join(";"))].join("\n");
+      const blob=new Blob(["\\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+      const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="historico-calculos-laboratorio.csv";a.click();URL.revokeObjectURL(url);
+    });
+  });
 
   await Promise.all([reloadMaterials(),reloadExperiments(),reloadReferences(),reloadLots(),reloadFormulations(),reloadStudies()]);
   fillQualityTarget();await reloadQuality();
