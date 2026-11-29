@@ -62,6 +62,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
   $("#form-lot-use").addEventListener("submit",async ev=>{
     ev.preventDefault();const f=ev.currentTarget;const lot=state.lots.find(x=>x.id===val(f,"lot_id"));
     if(!lot)return notify(show,"Selecione um lote.","erro");
+    if(val(f,"unit")!==lot.unit)return notify(show,"A unidade informada precisa ser igual à unidade do saldo do lote ("+lot.unit+").","erro");
     const qty=Number(val(f,"quantity_used"));
     if(lot.quantity_available!=null&&qty>Number(lot.quantity_available))return notify(show,"A quantidade informada supera o saldo disponível do lote.","erro");
     const {error}=await supabase.from("lab_experiment_lots").insert({experiment_id:val(f,"experiment_id"),lot_id:lot.id,quantity_used:qty,unit:val(f,"unit"),lot_code_snapshot:lot.lot_code,material_name_snapshot:lot.lab_raw_materials?.name||"Matéria-prima",notes:val(f,"notes")||null,created_by:userId});
@@ -80,7 +81,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     $("[data-formulations]").innerHTML=state.formulations.length?state.formulations.map(x=>'<tr><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status)+'</span></td><td><button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button></td></tr>').join(""):'<tr><td colspan="6" class="lab-empty">Nenhuma formulação cadastrada.</td></tr>';
   }
   $("#form-formulation").addEventListener("submit",async ev=>{
-    ev.preventDefault();const f=ev.currentTarget;const code=val(f,"code")||"FORM-"+new Date().toISOString().slice(0,10).replaceAll("-","");
+    ev.preventDefault();const f=ev.currentTarget;const code=val(f,"code")||"FORM-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
     const lines=val(f,"ingredients").split("\n").map(x=>x.trim()).filter(Boolean).map((line,i)=>{const p=line.split("|").map(x=>x.trim());return {ingredient_name_snapshot:p[0]||"Ingrediente",percentage:Number(p[1]||0),phase:p[2]||null,function:p[3]||null,sort_order:i};});
     if(!lines.length)return notify(show,"Inclua ao menos um ingrediente no formato indicado.","erro");
     if(lines.some(x=>!Number.isFinite(x.percentage)||x.percentage<0||x.percentage>100))return notify(show,"Confira os percentuais dos ingredientes (0 a 100).","erro");
