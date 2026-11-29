@@ -11,7 +11,7 @@ const notify = (show, msg, type) => show(msg, type || "sucesso");
 export async function initLaboratorioPesquisa({supabase,userId,show}) {
   const state={materials:[],experiments:[],references:[],lots:[],formulations:[],studies:[],quality:[]};
   const reloadMaterials=async()=>{const r=await supabase.from("lab_raw_materials").select("id,name,botanical_name").eq("active",true).order("name");if(r.error)throw r.error;state.materials=r.data||[];$("#lot-material").innerHTML=opts(state.materials,x=>x.name);};
-  const reloadExperiments=async()=>{const r=await supabase.from("lab_experiments").select("id,code,title").order("created_at",{ascending:false});if(r.error)throw r.error;state.experiments=r.data||[];$("#ref-experiment").innerHTML=opts(state.experiments,x=>x.code+" — "+x.title);};
+  const reloadExperiments=async()=>{const r=await supabase.from("lab_experiments").select("id,code,title").order("created_at",{ascending:false});if(r.error)throw r.error;state.experiments=r.data||[];$("#ref-experiment").innerHTML=opts(state.experiments,x=>x.code+" — "+x.title);$("#lot-experiment").innerHTML=opts(state.experiments,x=>x.code+" — "+x.title);};
   const reloadReferences=async()=>{const r=await supabase.from("lab_references").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;state.references=r.data||[];renderReferences();$("#ref-link").innerHTML=opts(state.references,x=>x.title);};
   function renderReferences(){
     const term=($("#reference-search").value||"").toLocaleLowerCase("pt-BR");
