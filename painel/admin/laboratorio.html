@@ -246,18 +246,73 @@
 
       <section class="lab-panel" id="painel-calculadoras">
         <div class="lab-card">
-          <h2>Calculadora de relação planta : solvente</h2>
-          <p class="lab-muted">Cálculo matemático simples com massa em gramas e volume em mililitros; não substitui protocolo técnico.</p>
-          <form id="ratio-calc" class="lab-form-grid"><div class="lab-field"><label>Massa vegetal (g)</label><input name="plant_mass" type="number" min="0.001" step="0.001" required></div><div class="lab-field"><label>Volume de solvente (mL)</label><input name="solvent_volume" type="number" min="0.001" step="0.001" required></div><div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Calcular relação</button></div></form><p id="ratio-result" class="lab-detail">Informe os valores para calcular.</p>
+          <h2>Relação planta : solvente</h2>
+          <p class="lab-muted">Expressa a relação massa/volume (m/v). O resultado é uma proporção matemática, não uma recomendação de extração.</p>
+          <form id="ratio-calc" class="lab-form-grid">
+            <div class="lab-field"><label>Massa vegetal (g)</label><input name="plant_mass" type="number" min="0.001" step="0.001" required></div>
+            <div class="lab-field"><label>Volume de solvente (mL)</label><input name="solvent_volume" type="number" min="0.001" step="0.001" required></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Calcular relação</button></div>
+          </form>
+          <p id="ratio-result" class="lab-detail">Informe os valores para calcular.</p>
+          <div class="lab-actions"><button class="btn-p btn-p-secundario" type="button" data-save-calc="plant_solvent_ratio" disabled>Salvar cálculo</button></div>
         </div>
         <div class="lab-card">
-          <h2>Calculadora de diluição (C1 × V1 = C2 × V2)</h2>
-          <form id="dilution-calc" class="lab-form-grid"><div class="lab-field"><label>Concentração inicial (%)</label><input name="stock" type="number" min="0.001" step="0.001" required></div><div class="lab-field"><label>Concentração desejada (%)</label><input name="target" type="number" min="0.001" step="0.001" required></div><div class="lab-field"><label>Volume final (mL)</label><input name="final_volume" type="number" min="0.001" step="0.001" required></div><div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Calcular diluição</button></div></form><p id="dilution-result" class="lab-detail">Informe as concentrações e o volume final.</p>
+          <h2>Concentração percentual (% m/m)</h2>
+          <p class="lab-muted">Calcula a fração em massa de um componente em relação à massa total da preparação. Não converte massa em volume.</p>
+          <form id="concentration-calc" class="lab-form-grid">
+            <div class="lab-field"><label>Massa do ativo/componente (g)</label><input name="active_mass" type="number" min="0" step="0.0001" required></div>
+            <div class="lab-field"><label>Massa total da preparação (g)</label><input name="total_mass" type="number" min="0.0001" step="0.0001" required></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Calcular concentração</button></div>
+          </form>
+          <p id="concentration-result" class="lab-detail">Informe as massas para calcular.</p>
+          <div class="lab-actions"><button class="btn-p btn-p-secundario" type="button" data-save-calc="concentration_percent" disabled>Salvar cálculo</button></div>
+        </div>
+        <div class="lab-card">
+          <h2>Diluição (C1 × V1 = C2 × V2)</h2>
+          <p class="lab-muted">Use a mesma unidade de concentração para C1 e C2 e a mesma unidade de volume para V1 e V2.</p>
+          <form id="dilution-calc" class="lab-form-grid">
+            <div class="lab-field"><label>Concentração inicial (%)</label><input name="stock" type="number" min="0.0001" step="0.0001" required></div>
+            <div class="lab-field"><label>Concentração desejada (%)</label><input name="target" type="number" min="0.0001" step="0.0001" required></div>
+            <div class="lab-field"><label>Volume final (mL)</label><input name="final_volume" type="number" min="0.001" step="0.001" required></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Calcular diluição</button></div>
+          </form>
+          <p id="dilution-result" class="lab-detail">Informe as concentrações e o volume final.</p>
+          <div class="lab-actions"><button class="btn-p btn-p-secundario" type="button" data-save-calc="dilution" disabled>Salvar cálculo</button></div>
         </div>
         <div class="lab-card">
           <h2>Escalonamento de fórmula</h2>
-          <p class="lab-muted">Informe a massa final desejada e a composição percentual para calcular a quantidade teórica de cada componente.</p>
-          <form id="batch-calc" class="lab-form-grid"><div class="lab-field"><label>Massa total do lote (g)</label><input name="batch_total" type="number" min="0.001" step="0.001" required></div><div class="lab-field full"><label>Ingredientes (uma linha por item: Nome | %)</label><textarea name="batch_percentages" required placeholder="Água | 70&#10;Glicerina | 5&#10;Extrato | 2&#10;Base | 23"></textarea></div><div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Escalonar quantidades</button></div></form><div id="batch-result" class="lab-detail"></div>
+          <p class="lab-muted">Converte percentuais em quantidades para o tamanho de lote informado. A soma da fórmula deve ser conferida antes da preparação.</p>
+          <form id="batch-calc" class="lab-form-grid">
+            <div class="lab-field"><label>Massa total do lote (g)</label><input name="batch_total" type="number" min="0.001" step="0.001" required></div>
+            <div class="lab-field full"><label>Ingredientes (uma linha por item: Nome | %)</label><textarea name="batch_percentages" required placeholder="Água | 70&#10;Glicerina | 5&#10;Extrato | 2&#10;Base | 23"></textarea></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Escalonar quantidades</button></div>
+          </form>
+          <div id="batch-result" class="lab-detail">Informe o lote e os percentuais.</div>
+          <div class="lab-actions"><button class="btn-p btn-p-secundario" type="button" data-save-calc="batch_scaling" disabled>Salvar cálculo</button></div>
+        </div>
+        <div class="lab-card">
+          <h2>Conversor de unidades</h2>
+          <p class="lab-muted">Conversões diretas de massa (mg, g, kg) ou volume (mL, L). Não faz conversão entre massa e volume sem densidade conhecida.</p>
+          <form id="unit-calc" class="lab-form-grid">
+            <div class="lab-field"><label>Valor</label><input name="value" type="number" step="any" required></div>
+            <div class="lab-field"><label>Unidade de origem</label><select name="from"><option>mg</option><option>g</option><option>kg</option><option>mL</option><option>L</option></select></div>
+            <div class="lab-field"><label>Unidade de destino</label><select name="to"><option>g</option><option>mg</option><option>kg</option><option>mL</option><option>L</option></select></div>
+            <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Converter unidade</button></div>
+          </form>
+          <p id="unit-result" class="lab-detail">Informe o valor e as unidades.</p>
+          <div class="lab-actions"><button class="btn-p btn-p-secundario" type="button" data-save-calc="unit_conversion" disabled>Salvar cálculo</button></div>
+        </div>
+        <div class="lab-card">
+          <h2>Contexto e registro</h2>
+          <p class="lab-muted">Vincule um cálculo a um experimento, quando aplicável. Os registros ficam restritos aos administradores do laboratório.</p>
+          <div class="lab-form-grid">
+            <div class="lab-field"><label for="calc-experiment">Experimento relacionado (opcional)</label><select id="calc-experiment"><option value="">Não vincular</option></select></div>
+            <div class="lab-field"><label for="calc-notes">Observações</label><input id="calc-notes" maxlength="500" placeholder="Ex.: cálculo preliminar para lote piloto"></div>
+          </div>
+        </div>
+        <div class="lab-card">
+          <div class="lab-actions" style="justify-content:space-between"><h2>Histórico de cálculos técnicos</h2><button type="button" data-export="calculations">Exportar CSV</button></div>
+          <div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Cálculo</th><th>Resultado</th><th>Experimento</th><th>Observações</th></tr></thead><tbody data-calculation-history><tr><td colspan="5">Carregando histórico…</td></tr></tbody></table></div>
         </div>
       </section>
 
