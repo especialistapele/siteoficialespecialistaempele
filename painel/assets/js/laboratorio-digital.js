@@ -239,6 +239,20 @@ $("#compare-button").addEventListener("click",async()=>{
   if(a.id===b.id)return show("Escolha dois experimentos diferentes.","erro");
   const fields=[["Método","extraction_method"],["Solvente","solvent"],["Concentração (%)","solvent_concentration"],["Volume","solvent_volume"],["Massa vegetal","plant_mass"],["Relação","plant_solvent_ratio"],["Início da maceração","maceration_start_at"],["Filtragem","filtration_at"],["Temperatura (°C)","temperature_c"],["pH inicial","ph_initial"],["Status","status"]];
   $("[data-comparison]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Parâmetro</th><th>'+safe(a.code)+'</th><th>'+safe(b.code)+'</th></tr></thead><tbody>'+fields.map(([label,key])=>'<tr><th>'+label+'</th><td>'+safe(key==="status"?(labelStatus[a[key]]||a[key]):key.includes("_at")?fmtDateTime(a[key]):a[key]??"—")+'</td><td>'+safe(key==="status"?(labelStatus[b[key]]||b[key]):key.includes("_at")?fmtDateTime(b[key]):b[key]??"—")+'</td></tr>').join("")+'</tbody></table></div>';
+  const [evalA,evalB]=await Promise.all([
+    supabase.from("lab_evaluations").select("day_after_filtration,ph").eq("experiment_id",a.id).order("day_after_filtration"),
+    supabase.from("lab_evaluations").select("day_after_filtration,ph").eq("experiment_id",b.id).order("day_after_filtration")
+  ]);
+  if(evalA.error||evalB.error)return show("Não foi possível carregar os dados de pH para o gráfico.","erro");
+  const days=[7,14,21], xAt=i=>120+i*200, yAt=v=>210-(Number(v)/14)*160;
+  const points=(rows)=>days.map((day,i)=>{const item=(rows||[]).find(x=>x.day_after_filtration===day);return item&&item.ph!==null?{x:xAt(i),y:yAt(item.ph),v:Number(item.ph),day}:null;}).filter(Boolean);
+  const pa=points(evalA.data),pb=points(evalB.data);
+  const grid=[0,3.5,7,10.5,14].map(v=>'<line x1="78" y1="'+yAt(v)+'" x2="540" y2="'+yAt(v)+'" stroke="#e8e8e2"/><text x="62" y="'+(yAt(v)+4)+'" text-anchor="end" font-size="11" fill="#788078">'+v+'</text>').join("");
+  const series=(pts,color)=>pts.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="5" fill="'+color+'"><title>D'+p.day+': pH '+p.v+'</title></circle>').join("");
+  const poly=(pts,color)=>pts.length>1?'<polyline points="'+pts.map(p=>p.x+","+p.y).join(" ")+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>':"";
+  const xlabels=days.map((d,i)=>'<text x="'+xAt(i)+'" y="235" text-anchor="middle" font-size="12" fill="#788078">D'+d+'</text>').join("");
+  const chart=(pa.length||pb.length)?'<div class="lab-card" style="margin-top:16px"><h3>Evolução comparativa do pH</h3><svg viewBox="0 0 600 250" role="img" aria-label="Gráfico comparativo de pH nas avaliações de 7, 14 e 21 dias" style="width:100%;max-width:760px;height:auto">'+grid+'<line x1="78" y1="50" x2="78" y2="210" stroke="#aeb4ac"/>'+xlabels+poly(pa,"#b58a45")+poly(pb,"#55786a")+series(pa,"#b58a45")+series(pb,"#55786a")+'</svg><p class="lab-muted"><span style="color:#b58a45">●</span> '+safe(a.code)+' &nbsp; <span style="color:#55786a">●</span> '+safe(b.code)+' · Escala de pH: 0 a 14</p></div>':'<div class="lab-card" style="margin-top:16px"><h3>Evolução comparativa do pH</h3><p class="lab-muted">O gráfico será exibido quando houver valores de pH registrados nas avaliações de 7, 14 ou 21 dias.</p></div>';
+  $("[data-comparison]").insertAdjacentHTML("beforeend",chart);
 });
 
 async function generatePdf(id) {
