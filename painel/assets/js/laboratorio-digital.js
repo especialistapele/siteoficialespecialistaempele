@@ -16,7 +16,7 @@ configurarBotaoSair();
 const flash = document.querySelector("[data-flash]");
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const state = { materials: [], equipment: [], movements: [], experiments: [], selected: null, editingMaterialId: null, events: [], evaluations: [], diary: [] };
+const state = { materials: [], equipment: [], movements: [], experiments: [], selected: null, editingMaterialId: null, events: [], evaluations: [], diary: [], pendingExperimentPayload: null };
 const labelStatus = { draft:"Rascunho", macerating:"Em maceração", filtered:"Filtrado", resting:"Em repouso", completed:"Concluído", archived:"Arquivado" };
 const fmtDate = value => value ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T12:00:00" : value).toLocaleDateString("pt-BR") : "—";
 const fmtDateTime = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
@@ -62,7 +62,8 @@ async function loadMaterials() {
   if (error) throw error;
   state.materials = data || [];
   renderMaterials();
-  $("#exp-material").innerHTML = '<option value="">Não vincular agora</option>' + state.materials.filter(x => x.active).map(x => '<option value="' + safe(x.id) + '">' + safe(x.name) + (x.botanical_name ? " — " + safe(x.botanical_name) : "") + "</option>").join("");
+  $("#exp-material").innerHTML = '<option value="">Não vincular agora</option>' + state.materials.filter(x => x.active).map(x => '<option value="' + safe(x.id) + '">' + safe(x.name) + (x.botanical_name ? " — " + safe(x.botanical_name) : "") + '</option>').join("");
+  updateExperimentMaterialAvailability();
   renderStockAlerts(); refreshStockItemOptions();
 }
 function renderMaterials() {
@@ -118,7 +119,7 @@ function beginMaterialEdit(id) {
   $("#mat-storage").value=m.storage_conditions||"";
   $("#mat-notes").value=m.notes||"";
   $("#mat-stock-quantity").value=m.stock_quantity??0;
-  $("#mat-stock-quantity").disabled=true;
+  $("#mat-stock-quantity").disabled=false;
   $("#form-material button[type=submit]").textContent="Salvar alterações";
   $("#cancel-material-edit").hidden=false;
   $("#form-material").scrollIntoView({behavior:"smooth",block:"start"});
@@ -156,11 +157,14 @@ $("#form-material").addEventListener("submit", async event => {
   };
   if(state.editingMaterialId) {
     const current=state.materials.find(m=>m.id===state.editingMaterialId);
-    if(current&&current.stock_unit!==payload.stock_unit) {
-      const {count,error:countError}=await supabase.from("lab_stock_movements").select("id",{count:"exact",head:true}).eq("raw_material_id",current.id);
-      if(countError)return show("Não foi possível validar o histórico de estoque.","erro");
-      if((count||0)>0)return show("A unidade não pode ser alterada porque já existem movimentações registradas. Isso preserva a consistência do histórico.","erro");
-    }
+    const targetQuantity = numberOrNull("mat-stock-quantity") ?? 0;
+    const {error:stockError}=await supabase.rpc("lab_adjust_raw_material_stock",{
+      p_raw_material_id:state.editingMaterialId,
+      p_target_quantity:targetQuantity,
+      p_target_unit:payload.stock_unit,
+      p_reason:"Ajuste realizado na edição do cadastro da matéria-prima"
+    });
+    if(stockError)return show("Não foi possível ajustar o estoque: "+stockError.message,"erro");
     const {error}=await supabase.from("lab_raw_materials").update(payload).eq("id",state.editingMaterialId);
     if(error)return show("Erro ao atualizar matéria-prima: "+error.message,"erro");
     const {data:updatedMaterial,error:materialReadError}=await supabase.from("lab_raw_materials").select("*").eq("id",state.editingMaterialId).single();
@@ -219,41 +223,106 @@ $("[data-experiments]").addEventListener("click", event => {
   if (button) openExperiment(button.dataset.openExperiment);
 });
 
-$("#form-experiment").addEventListener("submit", async event => {
-  event.preventDefault();
-  const start = val("exp-start");
-  const code = "LAB-" + new Date().toISOString().replace(/[-:TZ.]/g,"").slice(2,14) + "-" + Math.random().toString(36).slice(2,5).toUpperCase();
-  const payload = {
-    code, title:val("exp-title"), objective:val("exp-objective") || null,
-    hypothesis:val("exp-hypothesis") || null, extraction_method:val("exp-method") || null,
-    solvent:val("exp-solvent") || null, solvent_concentration:numberOrNull("exp-concentration"),
-    solvent_volume:numberOrNull("exp-volume"), solvent_volume_unit:val("exp-volume-unit"),
-    plant_mass:numberOrNull("exp-plant-mass"), plant_mass_unit:val("exp-mass-unit"),
-    plant_solvent_ratio:val("exp-ratio") || null, maceration_start_at:start ? new Date(start).toISOString() : null,
-    planned_maceration_days:numberOrNull("exp-days"), maceration_conditions:val("exp-conditions") || null,
-    temperature_c:numberOrNull("exp-temp"), ph_initial:numberOrNull("exp-ph"),
-    status:start ? "macerating" : "draft", created_by:contexto.session.user.id
-  };
-  const { data, error } = await supabase.from("lab_experiments").insert(payload).select().single();
-  if (error) return show("Não foi possível criar o experimento: " + error.message, "erro");
-  const materialId = val("exp-material");
-  const quantity = numberOrNull("exp-material-qty");
-  if (materialId && quantity) {
-    const material = state.materials.find(m => m.id === materialId);
-    const { error: materialError } = await supabase.from("lab_experiment_materials").insert({
-      experiment_id:data.id, raw_material_id:materialId, material_name_snapshot:material?.name || "Matéria-prima",
-      quantity, unit:val("exp-material-unit"), plant_part_snapshot:material?.plant_part || null
-    });
-    if (materialError) show("Experimento criado, mas o vínculo da matéria-prima falhou: " + materialError.message, "erro");
+function updateExperimentMaterialAvailability() {
+  const id=val("exp-material");
+  const material=state.materials.find(m=>m.id===id);
+  const info=$("#exp-material-availability");
+  const unit=$("#exp-material-unit");
+  if(!material){
+    info.textContent="Selecione uma matéria-prima para consultar o saldo disponível.";
+    unit.value="";
+    $("#exp-material-qty").removeAttribute("max");
+    return;
   }
-  await supabase.from("lab_events").insert({ experiment_id:data.id, event_type:"created", title:"Experimento criado", description:"Código " + code, created_by:contexto.session.user.id });
-  if (start) await supabase.from("lab_events").insert({ experiment_id:data.id, event_type:"maceration_started", occurred_at:new Date(start).toISOString(), title:"Início da maceração", description:payload.maceration_conditions || "Maceração iniciada.", created_by:contexto.session.user.id });
-  event.target.reset();
-  await loadExperiments();
-  await loadDashboard();
-  await openExperiment(data.id);
-  switchTab("experimentos");
-  show("Experimento " + code + " criado e registrado.");
+  const balance=Number(material.stock_quantity||0);
+  info.textContent="Disponível: "+balance+" "+material.stock_unit+" · Estoque mínimo: "+Number(material.minimum_stock||0)+" "+material.stock_unit;
+  unit.value=material.stock_unit||"";
+  $("#exp-material-qty").max=String(balance);
+  $("#exp-material-qty").step="0.001";
+}
+$("#exp-material").addEventListener("change",updateExperimentMaterialAvailability);
+$("#exp-material-qty").addEventListener("input",()=>{
+  const material=state.materials.find(m=>m.id===val("exp-material"));
+  const qty=numberOrNull("exp-material-qty");
+  const info=$("#exp-material-availability");
+  if(material&&qty!==null&&qty>Number(material.stock_quantity||0)){
+    info.textContent="Saldo insuficiente: disponível "+Number(material.stock_quantity||0)+" "+material.stock_unit+".";
+    info.style.color="#a33";
+  } else {
+    info.style.color="";
+    updateExperimentMaterialAvailability();
+  }
+});
+
+function buildExperimentPayload() {
+  const start=val("exp-start");
+  const code="LAB-"+new Date().toISOString().replace(/[-:TZ.]/g,"").slice(2,14)+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
+  return {
+    code,title:val("exp-title"),objective:val("exp-objective")||null,
+    hypothesis:val("exp-hypothesis")||null,extraction_method:val("exp-method")||null,
+    solvent:val("exp-solvent")||null,solvent_concentration:numberOrNull("exp-concentration"),
+    solvent_volume:numberOrNull("exp-volume"),solvent_volume_unit:val("exp-volume-unit"),
+    plant_mass:numberOrNull("exp-plant-mass"),plant_mass_unit:val("exp-mass-unit"),
+    plant_solvent_ratio:val("exp-ratio")||null,maceration_start_at:start?new Date(start).toISOString():null,
+    planned_maceration_days:numberOrNull("exp-days"),maceration_conditions:val("exp-conditions")||null,
+    temperature_c:numberOrNull("exp-temp"),ph_initial:numberOrNull("exp-ph"),
+    status:start?"macerating":"draft"
+  };
+}
+$("#form-experiment").addEventListener("submit",event=>{
+  event.preventDefault();
+  const materialId=val("exp-material");
+  const quantity=numberOrNull("exp-material-qty");
+  const material=state.materials.find(m=>m.id===materialId);
+  if(materialId&&!material)return show("Matéria-prima selecionada não está disponível. Atualize a biblioteca e tente novamente.","erro");
+  if(materialId&&(!quantity||quantity<=0))return show("Informe a quantidade da matéria-prima que será utilizada.","erro");
+  if(!materialId&&quantity)return show("Selecione a matéria-prima correspondente à quantidade informada.","erro");
+  if(material&&quantity>Number(material.stock_quantity||0))return show("Saldo insuficiente. Disponível: "+material.stock_quantity+" "+material.stock_unit+".","erro");
+  if(material&&material.expires_at&&new Date(material.expires_at+"T23:59:59")<new Date())return show("A matéria-prima está vencida e não pode ser utilizada no experimento.","erro");
+  state.pendingExperimentPayload=buildExperimentPayload();
+  const summary=material
+    ? '<p><strong>Experimento:</strong> '+safe(state.pendingExperimentPayload.title)+'</p><p><strong>Matéria-prima:</strong> '+safe(material.name)+'</p><p><strong>Quantidade:</strong> '+safe(quantity)+' '+safe(material.stock_unit)+'</p><p><strong>Saldo atual:</strong> '+safe(material.stock_quantity)+' '+safe(material.stock_unit)+'</p><p><strong>Saldo após a baixa:</strong> '+safe(Number(material.stock_quantity)-quantity)+' '+safe(material.stock_unit)+'</p>'
+    : '<p><strong>Experimento:</strong> '+safe(state.pendingExperimentPayload.title)+'</p><p>Nenhuma matéria-prima será consumida neste experimento.</p>';
+  $("#experiment-stock-confirmation").innerHTML=summary;
+  $("#experiment-stock-confirm").showModal();
+});
+$("#cancel-experiment-create").addEventListener("click",()=>{
+  state.pendingExperimentPayload=null;
+  $("#experiment-stock-confirm").close();
+});
+$("#confirm-experiment-create").addEventListener("click",async()=>{
+  const payload=state.pendingExperimentPayload;
+  if(!payload)return;
+  const materialId=val("exp-material");
+  const quantity=numberOrNull("exp-material-qty");
+  const material=state.materials.find(m=>m.id===materialId);
+  const button=$("#confirm-experiment-create");
+  button.disabled=true;
+  button.textContent="Registrando…";
+  try{
+    const {data,error}=await supabase.rpc("lab_create_experiment_with_material",{
+      p_experiment:payload,
+      p_raw_material_id:materialId||null,
+      p_quantity:materialId?quantity:null,
+      p_unit:materialId?material?.stock_unit:null
+    });
+    if(error)throw error;
+    const experimentId=data?.id||data?.[0]?.id;
+    if(!experimentId)throw new Error("O banco não retornou o identificador do experimento.");
+    state.pendingExperimentPayload=null;
+    $("#experiment-stock-confirm").close();
+    $("#form-experiment").reset();
+    updateExperimentMaterialAvailability();
+    await Promise.all([loadMaterials(),loadStockMovements(),loadExperiments(),loadDashboard()]);
+    await openExperiment(experimentId);
+    switchTab("experimentos");
+    show("Experimento "+(data.code||payload.code)+" criado. Consumo e baixa do estoque registrados automaticamente.");
+  }catch(error){
+    show("Não foi possível concluir o experimento e a baixa do estoque: "+error.message,"erro");
+  }finally{
+    button.disabled=false;
+    button.textContent="Confirmar e baixar estoque";
+  }
 });
 
 async function openExperiment(id) {
