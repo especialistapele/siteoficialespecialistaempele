@@ -2,6 +2,7 @@ const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateBR = v => v ? new Date(v+"T12:00:00").toLocaleDateString("pt-BR") : "—";
+const expiryText = lot => lot.expiry_indefinite ? "Prazo indeterminado" : lot.expires_at ? dateBR(lot.expires_at) : "Não informada";
 const numberBR = v => v == null || v === "" ? "—" : Number(v).toLocaleString("pt-BR",{maximumFractionDigits:4});
 const opts = (rows, label) => '<option value="">Selecione…</option>' + rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(label(x))+'</option>').join("");
 const formData = form => Object.fromEntries(new FormData(form).entries());
@@ -39,13 +40,15 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     $("#lot-link").innerHTML=opts(state.lots,x=>(x.lot_code+" — "+(x.lab_raw_materials?.name||"Matéria-prima")));
     renderLots();
   };
+  document.addEventListener("lab:lots-refresh",reloadLots);
   function renderLots(){
-    $("[data-lots]").innerHTML=state.lots.length?state.lots.map(x=>'<tr><td><strong>'+esc(x.lot_code)+'</strong><div class="lab-muted">'+esc(x.lab_raw_materials?.name||"")+'</div></td><td>'+esc(x.supplier||"—")+'</td><td>'+dateBR(x.received_at)+'</td><td>'+dateBR(x.expires_at)+'</td><td>'+numberBR(x.quantity_available)+' '+esc(x.unit)+'</td><td><span class="lab-chip">'+esc(x.status)+'</span></td><td><button type="button" data-lot-status="'+esc(x.id)+'">Alterar status</button></td></tr>').join(""):'<tr><td colspan="7" class="lab-empty">Nenhum lote cadastrado.</td></tr>';
+    $("[data-lots]").innerHTML=state.lots.length?state.lots.map(x=>'<tr><td><strong>'+esc(x.lot_code)+'</strong><div class="lab-muted">'+esc(x.lab_raw_materials?.name||"")+'</div></td><td>'+esc(x.supplier||"—")+'</td><td>'+dateBR(x.received_at)+'</td><td>'+expiryText(x)+(x.source_material_record?'<div class="lab-muted">Vinculado à biblioteca</div>':'')+'</td><td>'+numberBR(x.quantity_available)+' '+esc(x.unit)+'</td><td><span class="lab-chip">'+esc(x.status)+'</span></td><td><button type="button" data-lot-status="'+esc(x.id)+'">Alterar status</button></td></tr>').join(""):'<tr><td colspan="7" class="lab-empty">Nenhum lote cadastrado.</td></tr>';
   }
+  $("#lot-expiry-type").addEventListener("change",()=>{$("#lot-expires-at").disabled=$("#lot-expiry-type").value!=="date";if($("#lot-expiry-type").value!=="date")$("#lot-expires-at").value="";});
   $("#form-lot").addEventListener("submit",async ev=>{
     ev.preventDefault();const f=ev.currentTarget;
     const qty=val(f,"quantity");
-    const payload={raw_material_id:val(f,"raw_material_id"),lot_code:val(f,"lot_code"),supplier:val(f,"supplier")||null,received_at:val(f,"received_at")||null,harvested_at:val(f,"harvested_at")||null,expires_at:val(f,"expires_at")||null,quantity_received:qty?Number(qty):null,quantity_available:qty?Number(qty):null,unit:val(f,"unit"),storage_conditions:val(f,"storage_conditions")||null,notes:val(f,"notes")||null,created_by:userId};
+    const payload={raw_material_id:val(f,"raw_material_id"),lot_code:val(f,"lot_code"),supplier:val(f,"supplier")||null,received_at:val(f,"received_at")||null,harvested_at:val(f,"harvested_at")||null,expires_at:val(f,"expiry_type")==="date"?(val(f,"expires_at")||null):null,expiry_indefinite:val(f,"expiry_type")==="indefinite",quantity_received:qty?Number(qty):null,quantity_available:qty?Number(qty):null,unit:val(f,"unit"),storage_conditions:val(f,"storage_conditions")||null,notes:val(f,"notes")||null,created_by:userId};
     const {error}=await supabase.from("lab_material_lots").insert(payload);
     if(error)return notify(show,"Não foi possível cadastrar o lote: "+error.message,"erro");
     f.reset();await reloadLots();notify(show,"Lote cadastrado e disponível para rastreabilidade.");
