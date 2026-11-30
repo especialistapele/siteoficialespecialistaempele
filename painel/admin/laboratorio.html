@@ -79,7 +79,7 @@
             <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar matéria-prima</button><button class="btn-p" id="cancel-material-edit" type="button" hidden>Cancelar edição</button></div>
           </form>
         </div>
-        <div class="lab-card"><h2>Biblioteca de matérias-primas</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-materials">Pesquisar</label><input id="search-materials" type="search" placeholder="Nome, espécie, fornecedor…"></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Matéria-prima</th><th>Parte</th><th>Origem / lote</th><th>Validade</th><th>Saldo / mínimo</th><th>Status</th><th>Ação</th></tr></thead><tbody data-materials><tr><td colspan="7">Carregando…</td></tr></tbody></table></div></div>
+        <div class="lab-card"><h2>Biblioteca de matérias-primas</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-materials">Pesquisar</label><input id="search-materials" type="search" placeholder="Nome, espécie, fornecedor…"></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Matéria-prima</th><th>Parte</th><th>Origem / lote</th><th>Validade</th><th>Saldo / mínimo</th><th>Compra</th><th>Status</th><th>Ação</th></tr></thead><tbody data-materials><tr><td colspan="7">Carregando…</td></tr></tbody></table></div></div>
       </section>
 
 <section class="lab-panel" id="painel-estoque">
@@ -93,9 +93,9 @@
 <div class="lab-field"><label>Quantidade por embalagem</label><input name="purchase_pack_quantity" type="number" min="0.001" step="0.001" value="1"><small class="lab-muted">Na mesma unidade do estoque.</small></div>
 <input type="hidden" name="id">
 <div class="lab-field full"><label>Descrição</label><input name="description" maxlength="500"></div><div class="lab-field full"><label>Observações</label><textarea name="notes"></textarea></div>
-<div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Cadastrar material</button></div></form></div>
+<div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Cadastrar material</button><button class="btn-p" id="cancel-equipment-edit" type="button" hidden>Cancelar edição</button></div></form></div>
 <div class="lab-card"><h2>Estoque de utensílios e materiais</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-equipment">Pesquisar</label><input id="search-equipment" type="search" placeholder="Nome ou categoria…"></div>
-<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Material</th><th>Saldo / mínimo</th><th>Situação</th><th>Status</th><th>Ação</th></tr></thead><tbody data-equipment><tr><td colspan="5">Carregando…</td></tr></tbody></table></div></div>
+<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Material</th><th>Saldo / mínimo</th><th>Compra</th><th>Situação</th><th>Status</th><th>Ação</th></tr></thead><tbody data-equipment><tr><td colspan="5">Carregando…</td></tr></tbody></table></div></div>
 <div class="lab-card"><h2>Registrar entrada ou saída</h2><form id="form-stock-movement" class="lab-form-grid">
 <div class="lab-field"><label>Tipo de item</label><select id="stock-item-type" name="item_type"><option value="raw_material">Matéria-prima</option><option value="equipment">Utensílio / material</option></select></div>
 <div class="lab-field"><label>Item</label><select id="stock-item" name="item_id" required><option value="">Selecione o item…</option></select></div>
