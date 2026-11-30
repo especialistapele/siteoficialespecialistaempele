@@ -159,6 +159,7 @@ $('[data-movement-item]').addEventListener("change",updateMovementUnit);
 $('[data-sterile-item]').addEventListener("change",()=>{$("#sterilization-form").elements.cycle_number.dataset.touched="";updateSterileCycle();});
 $("#sterilization-form").elements.cycle_number.addEventListener("input",e=>e.target.dataset.touched="1");
 $('[data-search-items]').addEventListener("input",renderItems);
+$('[data-search-equipment]').addEventListener("input",renderEquipmentList);
 updateItemCategoryFields();
 $('[data-lot-item]').addEventListener("change",()=>{const id=$('[data-lot-item]').value;const item=state.items.find(x=>x.id===id);const lotForm=$("#lot-form");const policy=lotForm.elements.expiry_policy;if(item&&item.expiry_policy!=="not_informed")policy.value=item.expiry_policy;if(item?.expires_at&&item.expiry_policy==="date")lotForm.elements.expires_at.value=item.expires_at;});
 $("#item-form").addEventListener("submit",async e=>{
