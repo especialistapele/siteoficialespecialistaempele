@@ -99,6 +99,8 @@ function resetMaterialForm() {
   state.editingMaterialId=null;
   $("#mat-stock-quantity").disabled=false;
   $("#mat-stock-quantity").value="0";
+  $("#form-material label[for=mat-stock-quantity]").textContent="Quantidade inicial";
+  $("#mat-stock-unit-help").textContent="A unidade define como o saldo será controlado.";
   $("#form-material button[type=submit]").textContent="Salvar matéria-prima";
   $("#cancel-material-edit").hidden=true;
 }
@@ -123,6 +125,8 @@ function beginMaterialEdit(id) {
   $("#mat-notes").value=m.notes||"";
   $("#mat-stock-quantity").value=m.stock_quantity??0;
   $("#mat-stock-quantity").disabled=false;
+  $("#form-material label[for=mat-stock-quantity]").textContent="Saldo atual / novo saldo";
+  $("#mat-stock-unit-help").textContent="Se alterar a unidade, informe novamente o saldo na nova unidade. O sistema não fará conversão automática.";
   $("#form-material button[type=submit]").textContent="Salvar alterações";
   $("#cancel-material-edit").hidden=false;
   $("#form-material").scrollIntoView({behavior:"smooth",block:"start"});
@@ -130,6 +134,13 @@ function beginMaterialEdit(id) {
 }
 $("#cancel-material-edit").addEventListener("click",resetMaterialForm);
 $("#mat-expiry-type").addEventListener("change",()=>{$("#mat-expires-at").disabled=$("#mat-expiry-type").value!=="date";if($("#mat-expiry-type").value!=="date")$("#mat-expires-at").value="";});
+$("#mat-stock-unit").addEventListener("change",()=>{
+  const current=state.materials.find(m=>m.id===state.editingMaterialId);
+  if(!current||current.stock_unit===$("#mat-stock-unit").value)return;
+  $("#mat-stock-quantity").value="";
+  $("#mat-min-stock").value="0";
+  $("#mat-stock-unit-help").textContent="Unidade alterada. Informe o novo saldo e revise o estoque mínimo na unidade "+$("#mat-stock-unit").value+". Nenhuma conversão será presumida.";
+});
 async function deleteMaterial(id) {
   const m=state.materials.find(item=>item.id===id);
   if(!m)return;
@@ -161,6 +172,7 @@ $("#form-material").addEventListener("submit", async event => {
   if(state.editingMaterialId) {
     const current=state.materials.find(m=>m.id===state.editingMaterialId);
     const targetQuantity = numberOrNull("mat-stock-quantity") ?? 0;
+    if(current&&current.stock_unit!==payload.stock_unit&&!window.confirm("A unidade será alterada de "+current.stock_unit+" para "+payload.stock_unit+". O saldo antigo será zerado e os lotes anteriores ficarão encerrados. O novo saldo será registrado como "+targetQuantity+" "+payload.stock_unit+". Não haverá conversão automática. Deseja continuar?"))return;
     const {error:stockError}=await supabase.rpc("lab_adjust_raw_material_stock",{
       p_raw_material_id:state.editingMaterialId,
       p_target_quantity:targetQuantity,
