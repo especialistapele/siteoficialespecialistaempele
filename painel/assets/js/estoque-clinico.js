@@ -140,8 +140,8 @@ function updateMovementUnit(){const item=state.items.find(x=>x.id===$('[data-mov
 function updateSterileCycle(){const itemId=$('[data-sterile-item]').value;const cycles=state.sterilizations.filter(x=>x.item_id===itemId);const next=cycles.reduce((n,x)=>Math.max(n,Number(x.cycle_number)),0)+1;const f=$("#sterilization-form");if(itemId&&!f.elements.cycle_number.dataset.touched)f.elements.cycle_number.value=next;}
 function updateItemCategoryFields(){
  const f=$("#item-form"),isEquipment=f.elements.category.value==="equipamento";
- $("[data-equipment-field]",f).forEach(el=>el.hidden=!isEquipment);
- $("[data-expiry-field]",f).forEach(el=>el.hidden=isEquipment);
+ $$("[data-equipment-field]",f).forEach(el=>el.hidden=!isEquipment);
+ $$("[data-expiry-field]",f).forEach(el=>el.hidden=isEquipment);
  if(isEquipment){f.elements.expiry_policy.value="not_applicable";f.elements.expires_at.value="";}
  
  f.elements.expires_at.required=!isEquipment&&f.elements.expiry_policy.value==="date";
