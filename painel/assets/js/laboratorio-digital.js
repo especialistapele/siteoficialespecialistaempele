@@ -24,6 +24,31 @@ const val = id => $("#" + id).value.trim();
 const numberOrNull = id => val(id) === "" ? null : Number(val(id));
 const show = (message, type="sucesso") => mostrarFlash(flash, message, type);
 const safe = value => escapeHtml(value == null ? "" : String(value));
+const expiryLabel = item => item.expiry_indefinite ? "Prazo indeterminado" : item.expires_at ? fmtDate(item.expires_at) : "Não informada";
+async function syncPrimaryMaterialLot(material) {
+  if (!material?.lot_number?.trim()) return;
+  const { data: existing, error: readError } = await supabase.from("lab_material_lots").select("id")
+    .eq("raw_material_id", material.id).eq("source_material_record", true).maybeSingle();
+  if (readError) throw readError;
+  const payload = {
+    raw_material_id: material.id, lot_code: material.lot_number.trim(),
+    supplier: material.supplier || null, received_at: material.received_date || null,
+    harvested_at: material.harvest_date || null, expires_at: material.expires_at || null,
+    expiry_indefinite: Boolean(material.expiry_indefinite), unit: material.stock_unit,
+    storage_conditions: material.storage_conditions || null, notes: material.notes || null,
+    created_by: material.created_by || contexto.session.user.id, source_material_record: true
+  };
+  if (existing) {
+    const { error } = await supabase.from("lab_material_lots").update(payload).eq("id", existing.id);
+    if (error) throw error;
+  } else {
+    payload.quantity_received = Number(material.stock_quantity || 0);
+    payload.quantity_available = Number(material.stock_quantity || 0);
+    const { error } = await supabase.from("lab_material_lots").insert(payload);
+    if (error) throw error;
+  }
+  document.dispatchEvent(new Event("lab:lots-refresh"));
+}
 const localDateTime = value => { if (!value) return ""; const d = new Date(value); const pad = n => String(n).padStart(2,"0"); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes()); };
 
 function switchTab(name) {
@@ -43,7 +68,7 @@ async function loadMaterials() {
 function renderMaterials() {
   const term = ($("#search-materials")?.value || "").toLocaleLowerCase("pt-BR");
   const list = state.materials.filter(m => [m.name,m.botanical_name,m.supplier,m.origin,m.lot_number].join(" ").toLocaleLowerCase("pt-BR").includes(term));
-  $("[data-materials]").innerHTML = list.length ? list.map(m => { const low=Number(m.stock_quantity||0)<=Number(m.minimum_stock||0); return '<tr><td><strong>' + safe(m.name) + '</strong><div class="lab-muted">' + safe(m.botanical_name || "") + '</div></td><td>' + safe(m.plant_part || "—") + '</td><td>' + safe(m.origin || "—") + '<div class="lab-muted">' + safe(m.lot_number || "") + '</div></td><td><strong>' + safe(m.stock_quantity||0) + ' ' + safe(m.stock_unit||"g") + '</strong><div class="lab-muted">Mínimo: ' + safe(m.minimum_stock||0) + ' ' + safe(m.stock_unit||"g") + '</div><span class="lab-chip" style="background:' + (low?"#f8e8e5":"#e8f1e9") + ';color:' + (low?"#9b3428":"#32633d") + '">' + (low?(Number(m.stock_quantity||0)<=0?"Sem estoque":"Estoque baixo"):"Estoque normal") + '</span></td><td><span class="lab-chip">' + (m.active ? "Ativa" : "Inativa") + '</span></td><td><button type="button" data-stock-material="' + safe(m.id) + '">Movimentar</button> · <button type="button" data-edit-material="' + safe(m.id) + '">Editar</button> · <button type="button" data-delete-material="' + safe(m.id) + '">Excluir</button> · <button type="button" data-toggle-material="' + safe(m.id) + '">' + (m.active ? "Desativar" : "Reativar") + '</button></td></tr>'; }).join("") : '<tr><td colspan="6" class="lab-empty">Nenhuma matéria-prima encontrada.</td></tr>';
+  $("[data-materials]").innerHTML = list.length ? list.map(m => { const low=Number(m.stock_quantity||0)<=Number(m.minimum_stock||0); return '<tr><td><strong>' + safe(m.name) + '</strong><div class="lab-muted">' + safe(m.botanical_name || "") + '</div></td><td>' + safe(m.plant_part || "—") + '</td><td>' + safe(m.origin || "—") + '<div class="lab-muted">' + safe(m.lot_number || "") + '</div></td><td>' + safe(expiryLabel(m)) + '</td><td><strong>' + safe(m.stock_quantity||0) + ' ' + safe(m.stock_unit||"g") + '</strong><div class="lab-muted">Mínimo: ' + safe(m.minimum_stock||0) + ' ' + safe(m.stock_unit||"g") + '</div><span class="lab-chip" style="background:' + (low?"#f8e8e5":"#e8f1e9") + ';color:' + (low?"#9b3428":"#32633d") + '">' + (low?(Number(m.stock_quantity||0)<=0?"Sem estoque":"Estoque baixo"):"Estoque normal") + '</span></td><td><span class="lab-chip">' + (m.active ? "Ativa" : "Inativa") + '</span></td><td><button type="button" data-stock-material="' + safe(m.id) + '">Movimentar</button> · <button type="button" data-edit-material="' + safe(m.id) + '">Editar</button> · <button type="button" data-delete-material="' + safe(m.id) + '">Excluir</button> · <button type="button" data-toggle-material="' + safe(m.id) + '">' + (m.active ? "Desativar" : "Reativar") + '</button></td></tr>'; }).join("") : '<tr><td colspan="6" class="lab-empty">Nenhuma matéria-prima encontrada.</td></tr>';
 }
 $("#search-materials").addEventListener("input", renderMaterials);
 $("[data-materials]").addEventListener("click", async event => {
@@ -66,6 +91,7 @@ $("[data-materials]").addEventListener("click", async event => {
 function resetMaterialForm() {
   const form=$("#form-material");
   form.reset();
+  $("#mat-expires-at").disabled=true;
   state.editingMaterialId=null;
   $("#mat-stock-quantity").disabled=false;
   $("#mat-stock-quantity").value="0";
@@ -84,6 +110,9 @@ function beginMaterialEdit(id) {
   $("#mat-lot").value=m.lot_number||"";
   $("#mat-harvest").value=m.harvest_date||"";
   $("#mat-received").value=m.received_date||"";
+  $("#mat-expiry-type").value=m.expiry_indefinite?"indefinite":m.expires_at?"date":"not_informed";
+  $("#mat-expires-at").value=m.expires_at||"";
+  $("#mat-expires-at").disabled=$("#mat-expiry-type").value!=="date";
   $("#mat-stock-unit").value=m.stock_unit||"g";
   $("#mat-min-stock").value=m.minimum_stock??0;
   $("#mat-storage").value=m.storage_conditions||"";
@@ -96,6 +125,7 @@ function beginMaterialEdit(id) {
   $("#mat-name").focus();
 }
 $("#cancel-material-edit").addEventListener("click",resetMaterialForm);
+$("#mat-expiry-type").addEventListener("change",()=>{$("#mat-expires-at").disabled=$("#mat-expiry-type").value!=="date";if($("#mat-expiry-type").value!=="date")$("#mat-expires-at").value="";});
 async function deleteMaterial(id) {
   const m=state.materials.find(item=>item.id===id);
   if(!m)return;
@@ -119,6 +149,8 @@ $("#form-material").addEventListener("submit", async event => {
     plant_part: val("mat-part") || null, origin: val("mat-origin") || null,
     supplier: val("mat-supplier") || null, lot_number: val("mat-lot") || null,
     harvest_date: val("mat-harvest") || null, received_date: val("mat-received") || null,
+    expires_at: $("#mat-expiry-type").value==="date" ? (val("mat-expires-at")||null) : null,
+    expiry_indefinite: $("#mat-expiry-type").value==="indefinite",
     storage_conditions: val("mat-storage") || null, notes: val("mat-notes") || null,
     stock_unit: val("mat-stock-unit"), minimum_stock: numberOrNull("mat-min-stock") ?? 0
   };
@@ -131,6 +163,9 @@ $("#form-material").addEventListener("submit", async event => {
     }
     const {error}=await supabase.from("lab_raw_materials").update(payload).eq("id",state.editingMaterialId);
     if(error)return show("Erro ao atualizar matéria-prima: "+error.message,"erro");
+    const {data:updatedMaterial,error:materialReadError}=await supabase.from("lab_raw_materials").select("*").eq("id",state.editingMaterialId).single();
+    if(materialReadError)return show("Matéria-prima atualizada, mas não foi possível sincronizar seu lote: "+materialReadError.message,"erro");
+    try { await syncPrimaryMaterialLot(updatedMaterial); } catch(syncError) { return show("Matéria-prima atualizada, mas houve falha ao sincronizar a rastreabilidade: "+syncError.message,"erro"); }
     resetMaterialForm();
     await Promise.all([loadMaterials(),loadDashboard()]);
     return show("Matéria-prima atualizada.");
@@ -140,6 +175,9 @@ $("#form-material").addEventListener("submit", async event => {
   const { data: createdMaterial, error } = await supabase.from("lab_raw_materials").insert(payload).select("id").single();
   if (error) return show("Erro ao salvar matéria-prima: " + error.message, "erro");
   if (initialQuantity > 0) { const { error: movementError } = await supabase.from("lab_stock_movements").insert({item_type:"raw_material",raw_material_id:createdMaterial.id,movement_type:"entry",quantity:initialQuantity,unit:payload.stock_unit,reason:"Saldo inicial do cadastro",created_by:contexto.session.user.id}); if (movementError) return show("Matéria-prima cadastrada, mas o saldo inicial não foi lançado: "+movementError.message,"erro"); }
+  const {data:createdRecord,error:createdReadError}=await supabase.from("lab_raw_materials").select("*").eq("id",createdMaterial.id).single();
+  if(createdReadError)return show("Matéria-prima cadastrada, mas não foi possível preparar a rastreabilidade: "+createdReadError.message,"erro");
+  try { await syncPrimaryMaterialLot(createdRecord); } catch(syncError) { return show("Matéria-prima cadastrada, mas houve falha ao sincronizar a rastreabilidade: "+syncError.message,"erro"); }
   resetMaterialForm();
   await loadMaterials();
   await loadDashboard();
