@@ -19,6 +19,16 @@
 @media(max-width:900px){.lab-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.lab-grid,.lab-form-grid{grid-template-columns:1fr}.lab-card{padding:15px}.lab-tab{padding:9px 12px;font-size:12px}}
 @media print{.painel-sidebar,.painel-topo,.lab-tabs,.lab-actions,.btn-p{display:none!important}.painel-main{padding:0!important}.lab-panel{display:block!important}.lab-card{break-inside:avoid}}
 </style>
+
+        <style>
+          .lab-evaluation-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0 22px}
+          .lab-evaluation-shortcut{display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;padding:15px;border:1px solid #d8c8ae;border-radius:12px;background:#fffdf9;color:#40372d;cursor:pointer;min-height:132px}
+          .lab-evaluation-shortcut:hover:not(:disabled){border-color:#a77c45;box-shadow:0 4px 16px #0000000d}
+          .lab-evaluation-shortcut:disabled{opacity:.65;cursor:not-allowed}
+          .lab-evaluation-icon{font-size:23px;color:#a77c45}
+          .lab-evaluation-shortcut small{color:#766d63}
+          .lab-eval{scroll-margin-top:24px}
+        </style>
 </head>
 <body>
 <div class="painel-layout">
@@ -404,6 +414,6 @@
     </div>
   </main>
 </div>
-<script type="module" src="/painel/assets/js/laboratorio-digital.js?v=20261130-complete-evaluation-sheet"></script>
+<script type="module" src="/painel/assets/js/laboratorio-digital.js?v=20261130-evaluation-shortcuts"></script>
 </body>
 </html>
