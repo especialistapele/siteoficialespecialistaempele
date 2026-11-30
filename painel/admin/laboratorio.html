@@ -71,7 +71,7 @@
             <div class="lab-field"><label for="mat-min-stock">Estoque mínimo</label><input id="mat-min-stock" type="number" min="0" step="0.001" value="0"></div>
             <div class="lab-field full"><label for="mat-storage">Condições de armazenamento</label><input id="mat-storage"></div>
             <div class="lab-field full"><label for="mat-notes">Observações</label><textarea id="mat-notes"></textarea></div>
-            <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar matéria-prima</button></div>
+            <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar matéria-prima</button><button class="btn-p" id="cancel-material-edit" type="button" hidden>Cancelar edição</button></div>
           </form>
         </div>
         <div class="lab-card"><h2>Biblioteca de matérias-primas</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-materials">Pesquisar</label><input id="search-materials" type="search" placeholder="Nome, espécie, fornecedor…"></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Matéria-prima</th><th>Parte</th><th>Origem / lote</th><th>Saldo / mínimo</th><th>Status</th><th>Ação</th></tr></thead><tbody data-materials><tr><td colspan="6">Carregando…</td></tr></tbody></table></div></div>
