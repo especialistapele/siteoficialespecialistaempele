@@ -33,6 +33,7 @@
         <button class="lab-tab active" data-tab="visao-geral">Visão geral</button>
         <button class="lab-tab" data-tab="materias-primas">Matérias-primas</button>
         <button class="lab-tab" data-tab="estoque">Estoque de utensílios e movimentações</button>
+        <button class="lab-tab" data-tab="compras">Compras</button>
         <button class="lab-tab" data-tab="experimentos">Experimentos</button>
         <button class="lab-tab" data-tab="pesquisa">Pesquisa e comparação</button>
         <button class="lab-tab" data-tab="historico">Histórico</button>
@@ -71,6 +72,8 @@
             <div class="lab-field"><label for="mat-stock-quantity">Quantidade inicial</label><input id="mat-stock-quantity" type="number" min="0" step="0.001" value="0"></div>
             <div class="lab-field"><label for="mat-stock-unit">Unidade de estoque</label><select id="mat-stock-unit"><option>g</option><option>kg</option><option>mg</option><option>mL</option><option>L</option><option>un</option></select><small id="mat-stock-unit-help" class="lab-muted">A unidade define como o saldo será controlado.</small></div>
             <div class="lab-field"><label for="mat-min-stock">Estoque mínimo</label><input id="mat-min-stock" type="number" min="0" step="0.001" value="0"></div>
+            <div class="lab-field"><label for="mat-purchase-price">Preço por embalagem (R$)</label><input id="mat-purchase-price" type="number" min="0" step="0.01" placeholder="Ex.: 35,00"></div>
+            <div class="lab-field"><label for="mat-purchase-pack-quantity">Quantidade por embalagem</label><input id="mat-purchase-pack-quantity" type="number" min="0.001" step="0.001" value="1"><small class="lab-muted">Na mesma unidade do estoque (g, mL, un…).</small></div>
             <div class="lab-field full"><label for="mat-storage">Condições de armazenamento</label><input id="mat-storage"></div>
             <div class="lab-field full"><label for="mat-notes">Observações</label><textarea id="mat-notes"></textarea></div>
             <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar matéria-prima</button><button class="btn-p" id="cancel-material-edit" type="button" hidden>Cancelar edição</button></div>
@@ -86,6 +89,9 @@
 <div class="lab-field"><label>Quantidade inicial</label><input name="initial_quantity" type="number" min="0" step="0.001" value="0"></div>
 <div class="lab-field"><label>Unidade</label><select name="stock_unit"><option>un</option><option>g</option><option>kg</option><option>mg</option><option>mL</option><option>L</option></select></div>
 <div class="lab-field"><label>Estoque mínimo</label><input name="minimum_stock" type="number" min="0" step="0.001" value="0"></div>
+<div class="lab-field"><label>Preço por embalagem (R$)</label><input name="purchase_price" type="number" min="0" step="0.01" placeholder="Ex.: 35,00"></div>
+<div class="lab-field"><label>Quantidade por embalagem</label><input name="purchase_pack_quantity" type="number" min="0.001" step="0.001" value="1"><small class="lab-muted">Na mesma unidade do estoque.</small></div>
+<input type="hidden" name="id">
 <div class="lab-field full"><label>Descrição</label><input name="description" maxlength="500"></div><div class="lab-field full"><label>Observações</label><textarea name="notes"></textarea></div>
 <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Cadastrar material</button></div></form></div>
 <div class="lab-card"><h2>Estoque de utensílios e materiais</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-equipment">Pesquisar</label><input id="search-equipment" type="search" placeholder="Nome ou categoria…"></div>
@@ -101,6 +107,18 @@
 <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Registrar movimentação</button></div></form></div>
 <div class="lab-card"><h2>Histórico de entradas e saídas</h2><p class="lab-muted">As movimentações são preservadas para rastreabilidade. Saídas acima do saldo disponível são bloqueadas.</p><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Item</th><th>Tipo</th><th>Quantidade</th><th>Motivo</th></tr></thead><tbody data-stock-movements><tr><td colspan="5">Carregando…</td></tr></tbody></table></div></div>
 </section>
+      <section class="lab-panel" id="painel-compras">
+        <div class="lab-grid">
+          <div class="lab-stat"><small>Itens para reposição</small><strong data-purchase-count>—</strong></div>
+          <div class="lab-stat"><small>Orçamento estimado</small><strong data-purchase-total>—</strong></div>
+          <div class="lab-stat"><small>Itens sem preço cadastrado</small><strong data-purchase-missing>—</strong></div>
+        </div>
+        <div class="lab-card" style="margin-top:18px">
+          <h2>Lista de compras do laboratório</h2>
+          <p class="lab-muted">A lista considera itens ativos com saldo igual ou abaixo do estoque mínimo. A quantidade sugerida recompõe o saldo até o mínimo, arredondando para embalagens inteiras. O orçamento é calculado pelo preço por embalagem.</p>
+          <div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Item</th><th>Tipo</th><th>Saldo atual</th><th>Estoque mínimo</th><th>Comprar</th><th>Embalagens</th><th>Preço / embalagem</th><th>Subtotal</th></tr></thead><tbody data-purchase-rows><tr><td colspan="8">Calculando…</td></tr></tbody></table></div>
+        </div>
+      </section>
       <section class="lab-panel" id="painel-experimentos">
         <div class="lab-card">
           <h2>Novo experimento</h2>
