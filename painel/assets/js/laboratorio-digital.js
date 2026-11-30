@@ -39,7 +39,10 @@ async function syncPrimaryMaterialLot(material) {
     created_by: material.created_by || contexto.session.user.id, source_material_record: true
   };
   if (existing) {
-    const { error } = await supabase.from("lab_material_lots").update(payload).eq("id", existing.id);
+    // Preserve the historical unit of the original lot if the material's stock unit is reclassified.
+    const existingPayload = { ...payload };
+    delete existingPayload.unit;
+    const { error } = await supabase.from("lab_material_lots").update(existingPayload).eq("id", existing.id);
     if (error) throw error;
   } else {
     payload.quantity_received = Number(material.stock_quantity || 0);
@@ -329,20 +332,23 @@ async function openExperiment(id) {
   const experiment = state.experiments.find(e => e.id === id);
   if (!experiment) return;
   state.selected = experiment;
-  const [eventsRes, evalRes, diaryRes, materialsRes] = await Promise.all([
+  const [eventsRes, evalRes, diaryRes, materialsRes, lotsRes] = await Promise.all([
     supabase.from("lab_events").select("*").eq("experiment_id",id).order("occurred_at",{ascending:false}),
     supabase.from("lab_evaluations").select("*").eq("experiment_id",id).order("day_after_filtration"),
     supabase.from("lab_diary_entries").select("*").eq("experiment_id",id).order("entry_at",{ascending:false}),
-    supabase.from("lab_experiment_materials").select("*").eq("experiment_id",id).order("created_at")
+    supabase.from("lab_experiment_materials").select("*").eq("experiment_id",id).order("created_at"),
+    supabase.from("lab_experiment_lots").select("*, lot:lab_material_lots(lot_code)").eq("experiment_id",id).order("created_at")
   ]);
-  for (const r of [eventsRes,evalRes,diaryRes,materialsRes]) if (r.error) return show("Erro ao abrir ficha: " + r.error.message,"erro");
+  for (const r of [eventsRes,evalRes,diaryRes,materialsRes,lotsRes]) if (r.error) return show("Erro ao abrir ficha: " + r.error.message,"erro");
   state.events=eventsRes.data||[]; state.evaluations=evalRes.data||[]; state.diary=diaryRes.data||[];
   const materials=materialsRes.data||[];
+  const usedLots=lotsRes.data||[];
   const detail=$("[data-experiment-detail]");
   detail.innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="lab-chip">' + safe(experiment.code) + '</span><h2 style="margin:9px 0 5px">' + safe(experiment.title) + '</h2><p class="lab-muted">' + safe(labelStatus[experiment.status]||experiment.status) + ' · Criado em ' + fmtDate(experiment.created_at) + '</p></div><div class="lab-actions"><button class="btn-p" type="button" data-pdf-experiment="' + safe(id) + '">Gerar ficha PDF</button></div></div>' +
   '<div class="lab-grid"><div class="lab-stat"><small>Método</small><strong style="font-size:18px">' + safe(experiment.extraction_method||"—") + '</strong></div><div class="lab-stat"><small>Solvente</small><strong style="font-size:18px">' + safe(experiment.solvent||"—") + '</strong></div><div class="lab-stat"><small>Relação vegetal/solvente</small><strong style="font-size:18px">' + safe(experiment.plant_solvent_ratio||"—") + '</strong></div></div>' +
   '<div class="lab-detail"><p><strong>Objetivo:</strong> ' + safe(experiment.objective||"Não informado") + '</p><p><strong>Hipótese:</strong> ' + safe(experiment.hypothesis||"Não informada") + '</p><p><strong>Condições:</strong> ' + safe(experiment.maceration_conditions||"Não informadas") + '</p><p><strong>Início da maceração:</strong> ' + fmtDateTime(experiment.maceration_start_at) + ' · <strong>Filtragem:</strong> ' + fmtDateTime(experiment.filtration_at) + '</p><p><strong>Repouso iniciado:</strong> ' + fmtDateTime(experiment.rest_started_at) + '</p></div>' +
   '<h3>Matérias-primas utilizadas</h3>' + (materials.length ? '<ul>' + materials.map(m=>'<li>'+safe(m.material_name_snapshot)+' — '+safe(m.quantity)+' '+safe(m.unit)+'</li>').join("")+'</ul>' : '<p class="lab-muted">Nenhuma matéria-prima vinculada.</p>') +
+  (usedLots.length ? '<h4>Lotes consumidos</h4><ul>' + usedLots.map(l=>'<li>'+safe(l.material_name_snapshot)+' · Lote '+safe(l.lot_code_snapshot)+' — '+safe(l.quantity_used)+' '+safe(l.unit)+'</li>').join("")+'</ul>' : '') +
   '<div class="lab-card"><h3>Registrar filtragem</h3><p class="lab-muted">Ao salvar a data da filtragem, o sistema inicia o repouso e agenda automaticamente as avaliações de 7, 14 e 21 dias.</p><form id="form-filtration" class="lab-form-grid"><div class="lab-field"><label for="filtration-date">Data e hora da filtragem</label><input id="filtration-date" type="datetime-local" required value="' + localDateTime(experiment.filtration_at) + '"></div><div class="lab-field lab-actions"><button class="btn-p btn-p-dourado" type="submit">Registrar filtragem e iniciar repouso</button></div></form></div>' +
   '<div class="lab-card"><h3>Avaliações após a filtragem</h3>' + (state.evaluations.length ? state.evaluations.map(e=>'<div class="lab-eval"><h4>'+e.day_after_filtration+'º dia · '+fmtDate(e.due_date)+' <span class="lab-chip">'+(e.status==="completed"?"Concluída":e.status==="skipped"?"Não realizada":"Pendente")+'</span></h4><form class="lab-form-grid" data-evaluation="'+safe(e.id)+'"><div class="lab-field"><label>Aparência</label><input name="appearance" value="'+safe(e.appearance||"")+'"></div><div class="lab-field"><label>Cor</label><input name="color" value="'+safe(e.color||"")+'"></div><div class="lab-field"><label>Odor</label><input name="odor" value="'+safe(e.odor||"")+'"></div><div class="lab-field"><label>Textura</label><input name="texture" value="'+safe(e.texture||"")+'"></div><div class="lab-field"><label>pH</label><input name="ph" type="number" min="0" max="14" step="0.01" value="'+(e.ph==null?"":safe(e.ph))+'"></div><div class="lab-field"><label>Fotografia (JPG, PNG ou WebP)</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div><div class="lab-field full"><label>Observações da avaliação</label><textarea name="notes">'+safe(e.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar avaliação</button></div></form><div data-photos="'+safe(e.id)+'" class="lab-actions"></div></div>').join("") : '<p class="lab-muted">As avaliações serão criadas automaticamente quando a filtragem for registrada.</p>') + '</div>' +
   '<div class="lab-card"><h3>Diário experimental</h3><form id="form-diary" class="lab-form-grid"><div class="lab-field"><label>Título</label><input name="title" required maxlength="180"></div><div class="lab-field"><label>Tipo de registro</label><select name="entry_type"><option value="observation">Observação</option><option value="procedure">Procedimento</option><option value="measurement">Medição</option><option value="decision">Decisão</option><option value="issue">Ocorrência</option></select></div><div class="lab-field full"><label>Descrição</label><textarea name="content" required></textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Adicionar ao diário</button></div></form><div style="margin-top:14px">'+(state.diary.length?state.diary.map(d=>'<div class="lab-detail"><strong>'+safe(d.title)+'</strong><div class="lab-muted">'+fmtDateTime(d.entry_at)+' · '+safe(d.entry_type)+'</div><p>'+safe(d.content)+'</p></div>').join(""):'<p class="lab-muted">Ainda não há registros no diário.</p>')+'</div></div>' +
