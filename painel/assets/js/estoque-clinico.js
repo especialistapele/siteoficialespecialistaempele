@@ -116,10 +116,10 @@ function updateItemCategoryFields(){
  $("[data-equipment-field]",f).forEach(el=>el.hidden=!isEquipment);
  $("[data-expiry-field]",f).forEach(el=>el.hidden=isEquipment);
  if(isEquipment){f.elements.expiry_policy.value="not_applicable";f.elements.expires_at.value="";}
- else if(f.elements.expiry_policy.value==="not_applicable")f.elements.expiry_policy.value="date";
+ 
  f.elements.expires_at.required=!isEquipment&&f.elements.expiry_policy.value==="date";
 }
-$("#item-form").elements.category.addEventListener("change",updateItemCategoryFields);
+$("#item-form").elements.category.addEventListener("change",()=>{if($("#item-form").elements.category.value!=="equipamento"&&$("#item-form").elements.expiry_policy.value==="not_applicable")$("#item-form").elements.expiry_policy.value="date";updateItemCategoryFields();});
 $("#item-form").elements.expiry_policy.addEventListener("change",updateItemCategoryFields);
 $('[data-movement-item]').addEventListener("change",updateMovementUnit);
 $('[data-sterile-item]').addEventListener("change",()=>{$("#sterilization-form").elements.cycle_number.dataset.touched="";updateSterileCycle();});
