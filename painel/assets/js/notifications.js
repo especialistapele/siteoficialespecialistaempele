@@ -207,14 +207,10 @@ export async function carregarNotificacoes(supabase) {
 
   // Análises olfativas da segunda etapa: alertar 3 dias antes, no dia previsto e enquanto estiverem atrasadas.
   // O aviso é persistente: só desaparece quando a avaliação for concluída no Laboratório Digital.
-  const limiteAnalises = new Date(hoje);
-  limiteAnalises.setDate(limiteAnalises.getDate() + 3);
-  const limiteISO = `${limiteAnalises.getFullYear()}-${String(limiteAnalises.getMonth()+1).padStart(2,"0")}-${String(limiteAnalises.getDate()).padStart(2,"0")}`;
   const { data: analises, error: analisesError } = await supabase
     .from("lab_evaluations")
     .select("id, experiment_id, day_after_filtration, due_date, status")
     .eq("status", "pending")
-    .lte("due_date", limiteISO)
     .order("due_date", { ascending: true });
   if (analisesError) throw analisesError;
 
@@ -223,7 +219,7 @@ export async function carregarNotificacoes(supabase) {
   if (idsExperimentos.length) {
     const { data, error } = await supabase
       .from("lab_experiments")
-      .select("id, code, title")
+      .select("id, code, title, evaluation_alert_days_before")
       .in("id", idsExperimentos);
     if (error) throw error;
     experimentosLab = data || [];
@@ -233,6 +229,8 @@ export async function carregarNotificacoes(supabase) {
     const experimento = mapaExperimentos.get(analise.experiment_id) || {};
     const dataAnalise = new Date(`${analise.due_date}T12:00:00`);
     const dias = diferencaDias(dataAnalise);
+    const antecedencia = Math.max(0, Number(experimento.evaluation_alert_days_before ?? 3));
+    if (dias > antecedencia) return;
     const etapa = Number(analise.day_after_filtration);
     const quando = dias < 0 ? `Atrasada há ${Math.abs(dias)} dia(s)` : dias === 0 ? "Realizar hoje" : `Programada para daqui a ${dias} dia(s)`;
     itens.push({
