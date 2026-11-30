@@ -312,6 +312,26 @@ function parseOlfactoryDays() {
 function formatOrdinalDays(days) {
   return (days||[7,14,21]).map(day=>day+"º dia").join(", ");
 }
+function updateExperimentProcessPreview() {
+  const host=$("#exp-process-preview");
+  if(!host)return;
+  const filtrationDays=numberOrNull("exp-days")??30;
+  const restDays=numberOrNull("exp-rest-days")??7;
+  let days;
+  try{days=parseOlfactoryDays();}catch(_){host.textContent="Revise os dias das análises olfativas. Use números inteiros positivos, sem repetição.";return;}
+  const start=val("exp-start");
+  let expected="";
+  if(start){
+    const date=new Date(start);
+    if(!Number.isNaN(date.getTime())){
+      const filtration=new Date(date);filtration.setDate(filtration.getDate()+filtrationDays);
+      const fmt=d=>d.toLocaleDateString("pt-BR");
+      expected=" · Filtragem prevista: "+fmt(filtration);
+      expected+=" · Análises: "+days.map(day=>{const d=new Date(filtration);d.setDate(d.getDate()+day);return day+"º dia ("+fmt(d)+")";}).join(" · ");
+    }
+  }
+  host.textContent="Cronograma: filtragem após "+filtrationDays+" dias · repouso de "+restDays+" dias · análises "+formatOrdinalDays(days)+" após a filtragem"+expected+".";
+}
 function buildExperimentPayload() {
   const start=val("exp-start");
   const code="LAB-"+new Date().toISOString().replace(/[-:TZ.]/g,"").slice(2,14)+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
@@ -402,6 +422,8 @@ function collectExperimentMaterials() {
   }
   return materials;
 }
+["#exp-start","#exp-days","#exp-rest-days","#exp-olfactory-days"].forEach(selector=>$(selector).addEventListener("input",updateExperimentProcessPreview));
+updateExperimentProcessPreview();
 $("#form-experiment").addEventListener("submit",event=>{
   event.preventDefault();
   let materials;
