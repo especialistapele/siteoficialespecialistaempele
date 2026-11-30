@@ -9,6 +9,7 @@ const ICONES = {
   resultado: "📸",
   ga4: "📊",
   estoque: "📦",
+  laboratorio: "🧪",
 };
 
 function chave(item) {
@@ -204,6 +205,49 @@ export async function carregarNotificacoes(supabase) {
   }
 
 
+  // Análises olfativas da segunda etapa: alertar 3 dias antes, no dia previsto e enquanto estiverem atrasadas.
+  // O aviso é persistente: só desaparece quando a avaliação for concluída no Laboratório Digital.
+  const limiteAnalises = new Date(hoje);
+  limiteAnalises.setDate(limiteAnalises.getDate() + 3);
+  const limiteISO = `${limiteAnalises.getFullYear()}-${String(limiteAnalises.getMonth()+1).padStart(2,"0")}-${String(limiteAnalises.getDate()).padStart(2,"0")}`;
+  const { data: analises, error: analisesError } = await supabase
+    .from("lab_evaluations")
+    .select("id, experiment_id, day_after_filtration, due_date, status")
+    .eq("status", "pending")
+    .lte("due_date", limiteISO)
+    .order("due_date", { ascending: true });
+  if (analisesError) throw analisesError;
+
+  const idsExperimentos = [...new Set((analises || []).map(item => item.experiment_id))];
+  let experimentosLab = [];
+  if (idsExperimentos.length) {
+    const { data, error } = await supabase
+      .from("lab_experiments")
+      .select("id, code, title")
+      .in("id", idsExperimentos);
+    if (error) throw error;
+    experimentosLab = data || [];
+  }
+  const mapaExperimentos = new Map(experimentosLab.map(item => [item.id, item]));
+  (analises || []).forEach((analise) => {
+    const experimento = mapaExperimentos.get(analise.experiment_id) || {};
+    const dataAnalise = new Date(`${analise.due_date}T12:00:00`);
+    const dias = diferencaDias(dataAnalise);
+    const etapa = Number(analise.day_after_filtration);
+    const quando = dias < 0 ? `Atrasada há ${Math.abs(dias)} dia(s)` : dias === 0 ? "Realizar hoje" : `Programada para daqui a ${dias} dia(s)`;
+    itens.push({
+      id: `laboratorio:avaliacao:${analise.id}`,
+      tipo: "laboratorio",
+      titulo: `Análise olfativa — ${etapa}º dia`,
+      descricao: `${experimento.code || "Experimento"} · ${experimento.title || "Sem título"}`,
+      detalhe: `${quando} · Data prevista: ${formatarData(dataAnalise)} · Após a filtragem`,
+      href: "/painel/admin/laboratorio.html",
+      data: dataAnalise,
+      prioridade: dias <= 1 ? "alta" : "normal",
+      persistente: true,
+    });
+  });
+
   const [materiasRes, equipamentosRes] = await Promise.all([
     supabase.from("lab_raw_materials").select("id,name,stock_quantity,stock_unit,minimum_stock").eq("active",true),
     supabase.from("lab_equipment").select("id,name,stock_quantity,stock_unit,minimum_stock").eq("active",true),
@@ -233,7 +277,7 @@ export function renderNotificacao(item) {
       <div class="notificacao-item__corpo">
         <div class="notificacao-item__topo">
           <strong>${escapeHtml(item.titulo)}</strong>
-          <button type="button" class="notificacao-item__fechar" data-dispensar-notificacao="${escapeHtml(item.id)}" aria-label="Dispensar">×</button>
+          ${item.persistente ? "" : `<button type="button" class="notificacao-item__fechar" data-dispensar-notificacao="${escapeHtml(item.id)}" aria-label="Dispensar">×</button>`}
         </div>
         <p>${escapeHtml(item.descricao)}</p>
         <small>${escapeHtml(item.detalhe)}</small>
