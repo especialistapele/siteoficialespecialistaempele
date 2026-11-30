@@ -29,7 +29,7 @@ const optionRows=(rows,first="Selecione…")=>'<option value="">'+first+'</optio
 
 async function loadItems(){
  const r=await supabase.from("clinic_stock_items").select("*").order("name");
- if(r.error)throw r.error; state.items=r.data||[]; renderItems(); renderPurchases(); fillSelects();
+ if(r.error)throw r.error; state.items=r.data||[]; renderItems(); renderEquipmentList(); renderPurchases(); fillSelects();
 }
 async function loadLots(){
  const r=await supabase.from("clinic_stock_lots").select("*").order("created_at",{ascending:false});
@@ -59,9 +59,16 @@ function fillSelects(){
 }
 function renderItems(){
  const term=($("[data-search-items]").value||"").toLocaleLowerCase("pt-BR");
+ $('[data-search-equipment]').addEventListener("input",renderEquipmentList);
  const rows=state.items.filter(x=>[x.name,x.code,x.brand,x.subcategory,labels[x.category]].join(" ").toLocaleLowerCase("pt-BR").includes(term));
  $("[data-item-count]").textContent=rows.length+" item(ns)";
  $("[data-items]").innerHTML=rows.length?rows.map(x=>'<tr><td><strong>'+esc(x.name)+'</strong><div class="ec-muted">'+esc(x.code||"Sem código")+(x.brand?" · "+esc(x.brand):"")+'</div></td><td>'+esc(labels[x.category]||x.category)+'</td><td>'+fmt(x.stock_quantity)+' '+esc(x.stock_unit)+'<div class="ec-muted">Mínimo: '+fmt(x.minimum_stock)+'</div></td><td>'+esc(expiryLabel(x))+'</td><td><span class="ec-chip '+(x.status==="active"?"green":x.status==="maintenance"?"blue":"red")+'">'+esc(({active:"Ativo",inactive:"Inativo",maintenance:"Em manutenção",discarded:"Baixado"})[x.status]||x.status)+'</span></td><td><button data-edit-item="'+x.id+'">Editar</button><button data-toggle-item="'+x.id+'">'+(x.status==="active"?"Inativar":"Reativar")+'</button></td></tr>').join(""):'<tr><td colspan="6" class="ec-empty">Nenhum item encontrado.</td></tr>';
+}
+function renderEquipmentList(){
+ const term=($("[data-search-equipment]").value||"").trim().toLocaleLowerCase("pt-BR");
+ const rows=state.items.filter(x=>x.category==="equipamento"&&[x.name,x.brand,x.manufacturer,x.subcategory,x.asset_serial,x.storage_location].join(" ").toLocaleLowerCase("pt-BR").includes(term));
+ $("[data-equipment-count]").textContent=rows.length+" equipamento(s) cadastrado(s)";
+ $("[data-equipment-list]").innerHTML=rows.length?rows.map(x=>'<tr><td><strong>'+esc(x.name)+'</strong><div class="ec-muted">'+esc(x.subcategory||"Equipamento")+'</div></td><td>'+esc([x.brand,x.manufacturer].filter(Boolean).join(" · ")||"—")+'</td><td>'+esc(x.asset_serial||"—")+'</td><td>'+dateBR(x.acquisition_date)+(x.acquisition_cost!=null?'<div class="ec-muted">'+Number(x.acquisition_cost).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+'</div>':"")+'</td><td>'+dateBR(x.warranty_until)+'</td><td>'+dateBR(x.next_maintenance_at)+'</td><td><span class="ec-chip '+(x.status==="active"?"green":x.status==="maintenance"?"blue":"red")+'">'+esc(({active:"Ativo",inactive:"Inativo",maintenance:"Em manutenção",discarded:"Baixado"})[x.status]||x.status)+'</span></td><td><button data-edit-equipment="'+x.id+'">Editar</button></td></tr>').join(""):'<tr><td colspan="8" class="ec-empty">Nenhum equipamento encontrado.</td></tr>';
 }
 function renderPurchases(){
  const rows=state.items.filter(x=>x.status==="active"&&Number(x.minimum_stock||0)>0&&Number(x.stock_quantity||0)<=Number(x.minimum_stock||0));
@@ -165,6 +172,14 @@ $("#item-form").addEventListener("submit",async e=>{
 });
 function resetItemForm(){const f=$("#item-form");f.reset();f.elements.id.value="";f.elements.stock_quantity.disabled=false;f.elements.stock_quantity.value="0";f.elements.minimum_stock.value="0";state.editingId=null;$("#item-form-title").textContent="Cadastrar item";$("#cancel-item-edit").hidden=true;updateItemCategoryFields();}
 $("#cancel-item-edit").addEventListener("click",resetItemForm);
+$("[data-equipment-list]").addEventListener("click",e=>{
+  const button=e.target.closest("[data-edit-equipment]");if(!button)return;
+  const x=state.items.find(i=>i.id===button.dataset.editEquipment);if(!x)return;
+  const f=$("#item-form");Object.entries(x).forEach(([k,v])=>{if(f.elements[k]&&k!=="stock_quantity")f.elements[k].value=v??"";});
+  f.elements.id.value=x.id;f.elements.stock_quantity.value=x.stock_quantity;f.elements.stock_quantity.disabled=true;
+  updateItemCategoryFields();$("#item-form-title").textContent="Editar equipamento";$("#cancel-item-edit").hidden=false;
+  switchTab("items");$("#item-form").scrollIntoView({behavior:"smooth",block:"start"});
+});
 $("[data-items]").addEventListener("click",async e=>{
  const edit=e.target.closest("[data-edit-item]");const toggle=e.target.closest("[data-toggle-item]");
  if(edit){const x=state.items.find(i=>i.id===edit.dataset.editItem);if(!x)return;const f=$("#item-form");Object.entries(x).forEach(([k,v])=>{if(f.elements[k]&&k!=="stock_quantity")f.elements[k].value=v??"";});f.elements.id.value=x.id;f.elements.stock_quantity.value=x.stock_quantity;f.elements.stock_quantity.disabled=true;updateItemCategoryFields();$("#item-form-title").textContent="Editar cadastro";$("#cancel-item-edit").hidden=false;switchTab("items");$("#item-form").scrollIntoView({behavior:"smooth",block:"start"});}
