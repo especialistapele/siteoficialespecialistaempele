@@ -307,7 +307,10 @@ function parseOlfactoryDays() {
   if(!days.length||days.some(day=>!Number.isInteger(day)||day<1||day>365)||new Set(days).size!==days.length) {
     throw new Error("Informe os dias das análises olfativas como números inteiros positivos e sem repetição (ex.: 7, 14, 21).");
   }
-  return days.sort((a,b)=>a-b);
+  days.sort((a,b)=>a-b);
+  const repouso=numberOrNull("exp-rest-days")??7;
+  if(days[0]<repouso)throw new Error("A primeira análise olfativa deve ocorrer somente após o período de repouso configurado ("+repouso+" dia(s)).");
+  return days;
 }
 function formatOrdinalDays(days) {
   return (days||[7,14,21]).map(day=>day+"º dia").join(", ");
