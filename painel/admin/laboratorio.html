@@ -121,14 +121,20 @@
             <div class="lab-field"><label for="exp-ph">pH inicial</label><input id="exp-ph" type="number" min="0" max="14" step="0.01"></div>
             <div class="lab-field full"><label for="exp-conditions">Condições de maceração</label><textarea id="exp-conditions" placeholder="Recipiente, proteção da luz, temperatura, frequência de agitação…"></textarea></div>
             <div class="lab-field full"><label for="exp-hypothesis">Hipótese / observações iniciais</label><textarea id="exp-hypothesis"></textarea></div>
-            <div class="lab-field full"><label for="exp-material">Matéria-prima principal</label><select id="exp-material"><option value="">Não vincular agora</option></select></div>
-            <div class="lab-field"><label for="exp-material-qty">Quantidade utilizada</label><input id="exp-material-qty" type="number" min="0.001" step="0.001"></div>
-            <div class="lab-field"><label for="exp-material-unit">Unidade</label><select id="exp-material-unit"><option>g</option><option>kg</option><option>mL</option><option>L</option></select></div>
+            <div class="lab-field full"><label for="exp-material">Matéria-prima principal</label><select id="exp-material"><option value="">Não vincular agora</option></select><small id="exp-material-availability" class="lab-muted">Selecione uma matéria-prima para consultar o saldo disponível.</small></div>
+            <div class="lab-field"><label for="exp-material-qty">Quantidade utilizada</label><input id="exp-material-qty" type="number" min="0.001" step="0.001" placeholder="Informe a quantidade"></div>
+            <div class="lab-field"><label for="exp-material-unit">Unidade do estoque</label><input id="exp-material-unit" readonly placeholder="Automática conforme cadastro"></div>
             <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Criar experimento</button></div>
           </form>
         </div>
         <div class="lab-card"><h2>Experimentos registrados</h2><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Código</th><th>Experimento</th><th>Método</th><th>Status</th><th>Data</th><th></th></tr></thead><tbody data-experiments><tr><td colspan="6">Carregando…</td></tr></tbody></table></div></div>
         <div class="lab-card" data-experiment-detail><div class="lab-empty">Selecione um experimento para consultar a ficha, registrar etapas e acompanhar as avaliações.</div></div>
+        <dialog id="experiment-stock-confirm" style="border:0;border-radius:16px;padding:24px;max-width:480px;width:calc(100% - 32px);box-shadow:0 18px 60px #0003">
+          <h2 style="margin-top:0">Confirmar experimento e consumo</h2>
+          <div id="experiment-stock-confirmation" class="lab-detail"></div>
+          <p class="lab-muted">Ao confirmar, a matéria-prima será baixada do estoque e o consumo ficará vinculado ao experimento e ao lote utilizado, quando houver rastreabilidade por lote.</p>
+          <div class="lab-actions" style="justify-content:flex-end"><button type="button" id="cancel-experiment-create">Voltar</button><button type="button" class="btn-p btn-p-dourado" id="confirm-experiment-create">Confirmar e baixar estoque</button></div>
+        </dialog>
       </section>
 
       <section class="lab-panel" id="painel-pesquisa">
