@@ -148,6 +148,33 @@
         </div>
         <div class="lab-card"><h2>Experimentos registrados</h2><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Código</th><th>Experimento</th><th>Método</th><th>Status</th><th>Data</th><th></th></tr></thead><tbody data-experiments><tr><td colspan="6">Carregando…</td></tr></tbody></table></div></div>
         <div class="lab-card" data-experiment-detail><div class="lab-empty">Selecione um experimento para consultar a ficha, registrar etapas e acompanhar as avaliações.</div></div>
+
+        <dialog id="edit-experiment-dialog" style="border:0;border-radius:16px;padding:24px;max-width:760px;width:calc(100% - 32px);max-height:90vh;overflow:auto;box-shadow:0 18px 60px #0003">
+          <h2>Editar experimento</h2><p class="lab-muted">Os consumos de estoque e os registros históricos não serão modificados.</p>
+          <form id="form-edit-experiment" class="lab-form-grid">
+            <input type="hidden" name="id">
+            <div class="lab-field"><label>Nome *</label><input name="title" required maxlength="180"></div>
+            <div class="lab-field"><label>Objetivo</label><input name="objective"></div>
+            <div class="lab-field"><label>Método</label><select name="method"><option value="">Selecione…</option><option>Maceração</option><option>Infusão</option><option>Decocção</option><option>Percolação</option><option>Outro</option></select></div>
+            <div class="lab-field"><label>Solvente / veículo</label><input name="solvent"></div>
+            <div class="lab-field"><label>Concentração (%)</label><input name="concentration" type="number" min="0" max="100" step="0.01"></div>
+            <div class="lab-field"><label>Volume</label><input name="volume" type="number" min="0" step="0.01"></div>
+            <div class="lab-field"><label>Unidade do volume</label><select name="volume_unit"><option>mL</option><option>L</option><option>g</option></select></div>
+            <div class="lab-field"><label>Massa vegetal</label><input name="plant_mass" type="number" min="0" step="0.001"></div>
+            <div class="lab-field"><label>Unidade da massa</label><select name="mass_unit"><option>g</option><option>kg</option></select></div>
+            <div class="lab-field"><label>Relação planta:solvente</label><input name="ratio"></div>
+            <div class="lab-field"><label>Início da maceração</label><input name="start" type="datetime-local"><small class="lab-muted" data-edit-start-help></small></div>
+            <div class="lab-field"><label>Prazo de maceração (dias)</label><input name="days" type="number" min="1" max="365" required></div>
+            <div class="lab-field"><label>Repouso após filtragem (dias)</label><input name="rest" type="number" min="0" max="365" required></div>
+            <div class="lab-field"><label>Dias das análises olfativas</label><input name="olfactory" required placeholder="7, 14, 21"></div>
+            <div class="lab-field"><label>Antecedência dos alertas (dias)</label><input name="alert" type="number" min="0" max="30" required></div>
+            <div class="lab-field"><label>Temperatura (°C)</label><input name="temperature" type="number" step="0.1"></div>
+            <div class="lab-field"><label>pH inicial</label><input name="ph" type="number" min="0" max="14" step="0.01"></div>
+            <div class="lab-field full"><label>Hipótese / observações iniciais</label><textarea name="hypothesis"></textarea></div>
+            <div class="lab-field full"><label>Condições de maceração</label><textarea name="conditions"></textarea></div>
+            <div class="lab-field full lab-actions" style="justify-content:flex-end"><button type="button" id="cancel-edit-experiment">Cancelar</button><button class="btn-p btn-p-dourado" type="submit">Salvar alterações</button></div>
+          </form>
+        </dialog>
         <dialog id="experiment-stock-confirm" style="border:0;border-radius:16px;padding:24px;max-width:480px;width:calc(100% - 32px);box-shadow:0 18px 60px #0003">
           <h2 style="margin-top:0">Confirmar experimento e consumo</h2>
           <div id="experiment-stock-confirmation" class="lab-detail"></div>
@@ -377,6 +404,6 @@
     </div>
   </main>
 </div>
-<script type="module" src="/painel/assets/js/laboratorio-digital.js?v=20261130-process-plan"></script>
+<script type="module" src="/painel/assets/js/laboratorio-digital.js?v=20261130-edit-experiment"></script>
 </body>
 </html>
