@@ -59,7 +59,6 @@ function fillSelects(){
 }
 function renderItems(){
  const term=($("[data-search-items]").value||"").toLocaleLowerCase("pt-BR");
- $('[data-search-equipment]').addEventListener("input",renderEquipmentList);
  const rows=state.items.filter(x=>[x.name,x.code,x.brand,x.subcategory,labels[x.category]].join(" ").toLocaleLowerCase("pt-BR").includes(term));
  $("[data-item-count]").textContent=rows.length+" item(ns)";
  $("[data-items]").innerHTML=rows.length?rows.map(x=>'<tr><td><strong>'+esc(x.name)+'</strong><div class="ec-muted">'+esc(x.code||"Sem código")+(x.brand?" · "+esc(x.brand):"")+'</div></td><td>'+esc(labels[x.category]||x.category)+'</td><td>'+fmt(x.stock_quantity)+' '+esc(x.stock_unit)+'<div class="ec-muted">Mínimo: '+fmt(x.minimum_stock)+'</div></td><td>'+esc(expiryLabel(x))+'</td><td><span class="ec-chip '+(x.status==="active"?"green":x.status==="maintenance"?"blue":"red")+'">'+esc(({active:"Ativo",inactive:"Inativo",maintenance:"Em manutenção",discarded:"Baixado"})[x.status]||x.status)+'</span></td><td><button data-edit-item="'+x.id+'">Editar</button><button data-toggle-item="'+x.id+'">'+(x.status==="active"?"Inativar":"Reativar")+'</button></td></tr>').join(""):'<tr><td colspan="6" class="ec-empty">Nenhum item encontrado.</td></tr>';
