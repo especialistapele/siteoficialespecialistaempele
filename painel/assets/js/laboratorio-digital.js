@@ -16,7 +16,7 @@ configurarBotaoSair();
 const flash = document.querySelector("[data-flash]");
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const state = { materials: [], equipment: [], movements: [], experiments: [], selected: null, editingMaterialId: null, editingEquipmentId: null, events: [], evaluations: [], diary: [], pendingExperimentPayload: null };
+const state = { materials: [], equipment: [], movements: [], experiments: [], selected: null, editingMaterialId: null, editingEquipmentId: null, events: [], evaluations: [], diary: [], pendingExperimentPayload: null, pendingExperimentMaterials: null };
 const labelStatus = { draft:"Rascunho", macerating:"Em maceração", filtered:"Filtrado", resting:"Em repouso", completed:"Concluído", archived:"Arquivado" };
 const fmtDate = value => value ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T12:00:00" : value).toLocaleDateString("pt-BR") : "—";
 const fmtDateTime = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
@@ -316,59 +316,128 @@ function buildExperimentPayload() {
     status:start?"macerating":"draft"
   };
 }
+
+function materialOptionsHtml() {
+  return '<option value="">Selecione uma matéria-prima…</option>' + state.materials.filter(x=>x.active).map(x=>'<option value="'+safe(x.id)+'">'+safe(x.name)+(x.botanical_name?' — '+safe(x.botanical_name):'')+'</option>').join("");
+}
+function renderAdditionalMaterialRows() {
+  const host=$("#additional-experiment-materials");
+  if(!host)return;
+  host.innerHTML=[...host.querySelectorAll("[data-additional-experiment-material]")].length
+    ? host.innerHTML : "";
+}
+function addAdditionalExperimentMaterial() {
+  const host=$("#additional-experiment-materials");
+  const row=document.createElement("div");
+  row.dataset.additionalExperimentMaterial="true";
+  row.className="lab-detail";
+  row.style.cssText="display:grid;grid-template-columns:minmax(180px,2fr) minmax(120px,1fr) minmax(100px,.7fr) auto;gap:10px;align-items:end";
+  row.innerHTML='<div class="lab-field"><label>Matéria-prima complementar</label><select data-add-material>'+materialOptionsHtml()+'</select><small data-add-availability class="lab-muted">Selecione um item para consultar o saldo.</small></div><div class="lab-field"><label>Quantidade utilizada</label><input data-add-quantity type="number" min="0.001" step="0.001" placeholder="Quantidade"></div><div class="lab-field"><label>Unidade</label><input data-add-unit readonly placeholder="Automática"></div><button type="button" data-remove-material aria-label="Remover matéria-prima" class="btn-p">Remover</button>';
+  host.appendChild(row);
+}
+function refreshAdditionalMaterialRow(row) {
+  const id=$("[data-add-material]",row).value;
+  const material=state.materials.find(m=>m.id===id);
+  $("[data-add-unit]",row).value=material?.stock_unit||"";
+  $("[data-add-availability]",row).textContent=material
+    ? "Disponível: "+Number(material.stock_quantity||0)+" "+material.stock_unit+" · Mínimo: "+Number(material.minimum_stock||0)+" "+material.stock_unit
+    : "Selecione um item para consultar o saldo.";
+  const input=$("[data-add-quantity]",row);
+  if(material)input.max=String(Number(material.stock_quantity||0));else input.removeAttribute("max");
+}
+$("#add-experiment-material").addEventListener("click",addAdditionalExperimentMaterial);
+$("#additional-experiment-materials").addEventListener("change",event=>{
+  const row=event.target.closest("[data-additional-experiment-material]");
+  if(row&&event.target.matches("[data-add-material]"))refreshAdditionalMaterialRow(row);
+});
+$("#additional-experiment-materials").addEventListener("input",event=>{
+  const row=event.target.closest("[data-additional-experiment-material]");
+  if(!row||!event.target.matches("[data-add-quantity]"))return;
+  const material=state.materials.find(m=>m.id===$("[data-add-material]",row).value);
+  const qty=Number(event.target.value);
+  if(material&&qty>Number(material.stock_quantity||0)){
+    $("[data-add-availability]",row).textContent="Saldo insuficiente: disponível "+material.stock_quantity+" "+material.stock_unit+".";
+    $("[data-add-availability]",row).style.color="#a33";
+  }else refreshAdditionalMaterialRow(row);
+});
+$("#additional-experiment-materials").addEventListener("click",event=>{
+  const button=event.target.closest("[data-remove-material]");
+  if(button)button.closest("[data-additional-experiment-material]").remove();
+});
+function collectExperimentMaterials() {
+  const materials=[];
+  const primaryId=val("exp-material");
+  const primaryQty=numberOrNull("exp-material-qty");
+  const primary=state.materials.find(m=>m.id===primaryId);
+  if(primaryId){
+    if(!primary)throw new Error("Matéria-prima principal não está disponível. Atualize a biblioteca.");
+    if(!primaryQty||primaryQty<=0)throw new Error("Informe a quantidade da matéria-prima principal.");
+    materials.push({raw_material_id:primary.id,quantity:primaryQty,unit:primary.stock_unit,is_primary:true,material:primary});
+  }else if(primaryQty)throw new Error("Selecione a matéria-prima principal correspondente à quantidade informada.");
+  $$("#additional-experiment-materials [data-additional-experiment-material]").forEach(row=>{
+    const id=$("[data-add-material]",row).value;
+    const rawQty=$("[data-add-quantity]",row).value;
+    if(!id&&!rawQty)return;
+    const material=state.materials.find(m=>m.id===id);
+    const quantity=Number(rawQty);
+    if(!material)throw new Error("Selecione uma matéria-prima em cada linha complementar preenchida.");
+    if(!Number.isFinite(quantity)||quantity<=0)throw new Error("Informe uma quantidade positiva para "+material.name+".");
+    materials.push({raw_material_id:material.id,quantity,unit:material.stock_unit,is_primary:false,material});
+  });
+  const seen=new Set();
+  for(const item of materials){
+    if(seen.has(item.raw_material_id))throw new Error("A matéria-prima "+item.material.name+" aparece mais de uma vez. Mantenha uma única linha e some as quantidades.");
+    seen.add(item.raw_material_id);
+    if(item.quantity>Number(item.material.stock_quantity||0))throw new Error("Saldo insuficiente de "+item.material.name+". Disponível: "+item.material.stock_quantity+" "+item.material.stock_unit+".");
+    if(item.material.expires_at&&new Date(item.material.expires_at+"T23:59:59")<new Date())throw new Error("A matéria-prima "+item.material.name+" está vencida e não pode ser utilizada.");
+  }
+  return materials;
+}
 $("#form-experiment").addEventListener("submit",event=>{
   event.preventDefault();
-  const materialId=val("exp-material");
-  const quantity=numberOrNull("exp-material-qty");
-  const material=state.materials.find(m=>m.id===materialId);
-  if(materialId&&!material)return show("Matéria-prima selecionada não está disponível. Atualize a biblioteca e tente novamente.","erro");
-  if(materialId&&(!quantity||quantity<=0))return show("Informe a quantidade da matéria-prima que será utilizada.","erro");
-  if(!materialId&&quantity)return show("Selecione a matéria-prima correspondente à quantidade informada.","erro");
-  if(material&&quantity>Number(material.stock_quantity||0))return show("Saldo insuficiente. Disponível: "+material.stock_quantity+" "+material.stock_unit+".","erro");
-  if(material&&material.expires_at&&new Date(material.expires_at+"T23:59:59")<new Date())return show("A matéria-prima está vencida e não pode ser utilizada no experimento.","erro");
+  let materials;
+  try{materials=collectExperimentMaterials();}catch(error){return show(error.message,"erro");}
   state.pendingExperimentPayload=buildExperimentPayload();
-  const summary=material
-    ? '<p><strong>Experimento:</strong> '+safe(state.pendingExperimentPayload.title)+'</p><p><strong>Matéria-prima:</strong> '+safe(material.name)+'</p><p><strong>Quantidade:</strong> '+safe(quantity)+' '+safe(material.stock_unit)+'</p><p><strong>Saldo atual:</strong> '+safe(material.stock_quantity)+' '+safe(material.stock_unit)+'</p><p><strong>Saldo após a baixa:</strong> '+safe(Number(material.stock_quantity)-quantity)+' '+safe(material.stock_unit)+'</p>'
-    : '<p><strong>Experimento:</strong> '+safe(state.pendingExperimentPayload.title)+'</p><p>Nenhuma matéria-prima será consumida neste experimento.</p>';
+  state.pendingExperimentMaterials=materials.map(({material,...item})=>item);
+  const summary='<p><strong>Experimento:</strong> '+safe(state.pendingExperimentPayload.title)+'</p>'+
+    (materials.length?'<h3>Itens que serão consumidos</h3><ul>'+materials.map(item=>{
+      const after=Number(item.material.stock_quantity)-item.quantity;
+      return '<li><strong>'+(item.is_primary?'Principal · ':'Complementar · ')+safe(item.material.name)+'</strong><br>Quantidade: '+safe(item.quantity)+' '+safe(item.unit)+' · Saldo atual: '+safe(item.material.stock_quantity)+' '+safe(item.unit)+' · Após a baixa: '+safe(after)+' '+safe(item.unit)+'</li>';
+    }).join("")+'</ul>':'<p>Nenhuma matéria-prima será consumida neste experimento.</p>');
   $("#experiment-stock-confirmation").innerHTML=summary;
   $("#experiment-stock-confirm").showModal();
 });
 $("#cancel-experiment-create").addEventListener("click",()=>{
-  state.pendingExperimentPayload=null;
+  state.pendingExperimentPayload=null;state.pendingExperimentMaterials=null;
   $("#experiment-stock-confirm").close();
 });
 $("#confirm-experiment-create").addEventListener("click",async()=>{
   const payload=state.pendingExperimentPayload;
   if(!payload)return;
-  const materialId=val("exp-material");
-  const quantity=numberOrNull("exp-material-qty");
-  const material=state.materials.find(m=>m.id===materialId);
+  const materials=state.pendingExperimentMaterials||[];
   const button=$("#confirm-experiment-create");
-  button.disabled=true;
-  button.textContent="Registrando…";
+  button.disabled=true;button.textContent="Registrando…";
   try{
-    const {data,error}=await supabase.rpc("lab_create_experiment_with_material",{
+    const {data,error}=await supabase.rpc("lab_create_experiment_with_materials",{
       p_experiment:payload,
-      p_raw_material_id:materialId||null,
-      p_quantity:materialId?quantity:null,
-      p_unit:materialId?material?.stock_unit:null
+      p_materials:materials
     });
     if(error)throw error;
     const experimentId=data?.id||data?.[0]?.id;
     if(!experimentId)throw new Error("O banco não retornou o identificador do experimento.");
-    state.pendingExperimentPayload=null;
+    state.pendingExperimentPayload=null;state.pendingExperimentMaterials=null;
     $("#experiment-stock-confirm").close();
     $("#form-experiment").reset();
+    $("#additional-experiment-materials").innerHTML="";
     updateExperimentMaterialAvailability();
     await Promise.all([loadMaterials(),loadStockMovements(),loadExperiments(),loadDashboard()]);
     await openExperiment(experimentId);
     switchTab("experimentos");
-    show("Experimento "+(data.code||payload.code)+" criado. Consumo e baixa do estoque registrados automaticamente.");
+    show("Experimento "+(data.code||payload.code)+" criado. "+materials.length+" matéria(s)-prima(s) e suas baixas foram registradas automaticamente.");
   }catch(error){
-    show("Não foi possível concluir o experimento e a baixa do estoque: "+error.message,"erro");
+    show("Não foi possível concluir o experimento e as baixas do estoque: "+error.message,"erro");
   }finally{
-    button.disabled=false;
-    button.textContent="Confirmar e baixar estoque";
+    button.disabled=false;button.textContent="Confirmar e baixar estoque";
   }
 });
 
