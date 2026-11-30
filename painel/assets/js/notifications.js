@@ -8,6 +8,7 @@ const ICONES = {
   artigo: "📝",
   resultado: "📸",
   ga4: "📊",
+  estoque: "📦",
 };
 
 function chave(item) {
@@ -202,6 +203,21 @@ export async function carregarNotificacoes(supabase) {
     }
   }
 
+
+  const [materiasRes, equipamentosRes] = await Promise.all([
+    supabase.from("lab_raw_materials").select("id,name,stock_quantity,stock_unit,minimum_stock").eq("active",true),
+    supabase.from("lab_equipment").select("id,name,stock_quantity,stock_unit,minimum_stock").eq("active",true),
+  ]);
+  if (materiasRes.error) throw materiasRes.error;
+  if (equipamentosRes.error) throw equipamentosRes.error;
+  const estoqueBaixo = [
+    ...(materiasRes.data || []).map(x => ({...x, grupo:"Matéria-prima", chave:"materia-prima"})),
+    ...(equipamentosRes.data || []).map(x => ({...x, grupo:"Utensílio/material", chave:"utensilio"})),
+  ].filter(x => Number(x.stock_quantity || 0) <= Number(x.minimum_stock || 0));
+  estoqueBaixo.forEach(item => {
+    const saldo = Number(item.stock_quantity || 0), minimo = Number(item.minimum_stock || 0);
+    itens.push({id:`estoque:${item.chave}:${item.id}:${saldo}`,tipo:"estoque",titulo:saldo<=0?"Estoque zerado — "+item.name:"Estoque abaixo do mínimo — "+item.name,descricao:`${item.grupo}: ${saldo} ${item.stock_unit}. Limite mínimo: ${minimo} ${item.stock_unit}.`,detalhe:"Atualize o estoque no Laboratório Digital · Controle de estoque.",href:"/painel/admin/laboratorio.html",data:hoje,prioridade:"alta"});
+  });
   return itens.sort((a, b) => {
     const peso = { alta: 0, normal: 1 };
     return (peso[a.prioridade] - peso[b.prioridade]) || ((b.data?.getTime?.() || 0) - (a.data?.getTime?.() || 0));
