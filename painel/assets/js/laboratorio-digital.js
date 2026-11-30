@@ -325,7 +325,7 @@ function addAdditionalExperimentMaterial() {
   const row=document.createElement("div");
   row.dataset.additionalExperimentMaterial="true";
   row.className="lab-detail";
-  row.style.cssText="display:grid;grid-template-columns:minmax(180px,2fr) minmax(120px,1fr) minmax(100px,.7fr) auto;gap:10px;align-items:end";
+  row.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end";
   row.innerHTML='<div class="lab-field"><label>Matéria-prima complementar</label><select data-add-material>'+materialOptionsHtml()+'</select><small data-add-availability class="lab-muted">Selecione um item para consultar o saldo.</small></div><div class="lab-field"><label>Quantidade utilizada</label><input data-add-quantity type="number" min="0.001" step="0.001" placeholder="Quantidade"></div><div class="lab-field"><label>Unidade</label><input data-add-unit readonly placeholder="Automática"></div><button type="button" data-remove-material aria-label="Remover matéria-prima" class="btn-p">Remover</button>';
   host.appendChild(row);
 }
