@@ -29,7 +29,7 @@ const optionRows=(rows,first="Selecione…")=>'<option value="">'+first+'</optio
 
 async function loadItems(){
  const r=await supabase.from("clinic_stock_items").select("*").order("name");
- if(r.error)throw r.error; state.items=r.data||[]; renderItems(); fillSelects();
+ if(r.error)throw r.error; state.items=r.data||[]; renderItems(); renderPurchases(); fillSelects();
 }
 async function loadLots(){
  const r=await supabase.from("clinic_stock_lots").select("*").order("created_at",{ascending:false});
@@ -62,6 +62,15 @@ function renderItems(){
  const rows=state.items.filter(x=>[x.name,x.code,x.brand,x.subcategory,labels[x.category]].join(" ").toLocaleLowerCase("pt-BR").includes(term));
  $("[data-item-count]").textContent=rows.length+" item(ns)";
  $("[data-items]").innerHTML=rows.length?rows.map(x=>'<tr><td><strong>'+esc(x.name)+'</strong><div class="ec-muted">'+esc(x.code||"Sem código")+(x.brand?" · "+esc(x.brand):"")+'</div></td><td>'+esc(labels[x.category]||x.category)+'</td><td>'+fmt(x.stock_quantity)+' '+esc(x.stock_unit)+'<div class="ec-muted">Mínimo: '+fmt(x.minimum_stock)+'</div></td><td>'+esc(x.expiry_policy==="not_applicable"?"Não se aplica":x.expiry_policy==="indefinite"?"Indeterminado":x.expiry_policy==="date"?"Por lote":"Não informado")+'</td><td><span class="ec-chip '+(x.status==="active"?"green":x.status==="maintenance"?"blue":"red")+'">'+esc(({active:"Ativo",inactive:"Inativo",maintenance:"Em manutenção",discarded:"Baixado"})[x.status]||x.status)+'</span></td><td><button data-edit-item="'+x.id+'">Editar</button><button data-toggle-item="'+x.id+'">'+(x.status==="active"?"Inativar":"Reativar")+'</button></td></tr>').join(""):'<tr><td colspan="6" class="ec-empty">Nenhum item encontrado.</td></tr>';
+}
+function renderPurchases(){
+ const rows=state.items.filter(x=>x.status==="active"&&Number(x.minimum_stock||0)>0&&Number(x.stock_quantity||0)<=Number(x.minimum_stock||0));
+ let total=0,missing=0;
+ const html=rows.map(x=>{const deficit=Math.max(0,Number(x.minimum_stock)-Number(x.stock_quantity||0));const pack=Number(x.purchase_pack_quantity||1);const packs=Math.ceil(deficit/pack);const subtotal=x.purchase_price==null?null:packs*Number(x.purchase_price);if(subtotal==null)missing++;else total+=subtotal;return '<tr><td><strong>'+esc(x.name)+'</strong><div class="ec-muted">'+esc(x.supplier||"Fornecedor não informado")+'</div></td><td>'+esc(labels[x.category]||x.category)+'</td><td>'+fmt(x.stock_quantity)+' '+esc(x.stock_unit)+'</td><td>'+fmt(x.minimum_stock)+' '+esc(x.stock_unit)+'</td><td>'+fmt(packs*pack)+' '+esc(x.stock_unit)+'</td><td>'+packs+'</td><td>'+(x.purchase_price==null?'<span class="ec-chip">Cadastrar preço</span>':Number(x.purchase_price).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}))+'<div class="ec-muted">'+fmt(pack)+' '+esc(x.stock_unit)+'/embalagem</div></td><td>'+(subtotal==null?"—":subtotal.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}))+'</td></tr>';}).join("");
+ $('[data-purchase-rows]').innerHTML=html||'<tr><td colspan="8" class="ec-empty">Nenhum item precisa de reposição no momento.</td></tr>';
+ $('[data-purchase-count]').textContent=rows.length;
+ $('[data-purchase-total]').textContent=total.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+ $('[data-purchase-missing]').textContent=missing;
 }
 function renderLots(){
  const map=new Map(state.items.map(x=>[x.id,x]));
@@ -107,7 +116,7 @@ $("#sterilization-form").elements.cycle_number.addEventListener("input",e=>e.tar
 $('[data-search-items]').addEventListener("input",renderItems);
 $('[data-lot-item]').addEventListener("change",()=>{const id=$('[data-lot-item]').value;const item=state.items.find(x=>x.id===id);const policy=$("#lot-form").elements.expiry_policy;if(item&&item.expiry_policy!=="not_informed")policy.value=item.expiry_policy;});
 $("#item-form").addEventListener("submit",async e=>{
- e.preventDefault();const f=e.currentTarget;const d=formObj(f);const id=d.id;const payload={name:d.name.trim(),category:d.category,subcategory:nullable(d.subcategory),brand:nullable(d.brand),manufacturer:nullable(d.manufacturer),supplier:nullable(d.supplier),description:nullable(d.description),stock_unit:d.stock_unit,minimum_stock:Number(d.minimum_stock||0),expiry_policy:d.expiry_policy,storage_location:nullable(d.storage_location),asset_serial:nullable(d.asset_serial),acquisition_date:nullable(d.acquisition_date),acquisition_cost:numberNull(d.acquisition_cost),warranty_until:nullable(d.warranty_until),maintenance_interval_days:numberNull(d.maintenance_interval_days),next_maintenance_at:nullable(d.next_maintenance_at),notes:nullable(d.notes)};
+ e.preventDefault();const f=e.currentTarget;const d=formObj(f);const id=d.id;const payload={name:d.name.trim(),category:d.category,subcategory:nullable(d.subcategory),brand:nullable(d.brand),manufacturer:nullable(d.manufacturer),supplier:nullable(d.supplier),description:nullable(d.description),stock_unit:d.stock_unit,minimum_stock:Number(d.minimum_stock||0),expiry_policy:d.expiry_policy,storage_location:nullable(d.storage_location),asset_serial:nullable(d.asset_serial),acquisition_date:nullable(d.acquisition_date),acquisition_cost:numberNull(d.acquisition_cost),purchase_price:numberNull(d.purchase_price),purchase_pack_quantity:Number(d.purchase_pack_quantity||1),warranty_until:nullable(d.warranty_until),maintenance_interval_days:numberNull(d.maintenance_interval_days),next_maintenance_at:nullable(d.next_maintenance_at),notes:nullable(d.notes)};
  try{
   if(id){const {error}=await supabase.from("clinic_stock_items").update(payload).eq("id",id);if(error)throw error;show("Cadastro atualizado. O saldo permanece preservado.");}
   else{payload.stock_quantity=0;payload.created_by=ctx.session.user.id;const {data,error}=await supabase.from("clinic_stock_items").insert(payload).select().single();if(error)throw error;const initial=Number(d.stock_quantity||0);if(initial>0){const {error:me}=await supabase.from("clinic_stock_movements").insert({item_id:data.id,movement_type:"entry",quantity:initial,unit:data.stock_unit,reason:"Saldo inicial do cadastro",created_by:ctx.session.user.id});if(me)throw me;}show("Item cadastrado no estoque central.");}
