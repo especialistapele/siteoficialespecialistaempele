@@ -301,6 +301,17 @@ $("#exp-material-qty").addEventListener("input",()=>{
   }
 });
 
+function parseOlfactoryDays() {
+  const raw=val("exp-olfactory-days");
+  const days=raw.split(/[;,\\s]+/).filter(Boolean).map(Number);
+  if(!days.length||days.some(day=>!Number.isInteger(day)||day<1||day>365)||new Set(days).size!==days.length) {
+    throw new Error("Informe os dias das análises olfativas como números inteiros positivos e sem repetição (ex.: 7, 14, 21).");
+  }
+  return days.sort((a,b)=>a-b);
+}
+function formatOrdinalDays(days) {
+  return (days||[7,14,21]).map(day=>day+"º dia").join(", ");
+}
 function buildExperimentPayload() {
   const start=val("exp-start");
   const code="LAB-"+new Date().toISOString().replace(/[-:TZ.]/g,"").slice(2,14)+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
@@ -311,7 +322,11 @@ function buildExperimentPayload() {
     solvent_volume:numberOrNull("exp-volume"),solvent_volume_unit:val("exp-volume-unit"),
     plant_mass:numberOrNull("exp-plant-mass"),plant_mass_unit:val("exp-mass-unit"),
     plant_solvent_ratio:val("exp-ratio")||null,maceration_start_at:start?new Date(start).toISOString():null,
-    planned_maceration_days:numberOrNull("exp-days"),maceration_conditions:val("exp-conditions")||null,
+    planned_maceration_days:numberOrNull("exp-days"),
+    planned_rest_days:numberOrNull("exp-rest-days") ?? 7,
+    olfactory_analysis_days:parseOlfactoryDays(),
+    evaluation_alert_days_before:numberOrNull("exp-alert-days") ?? 3,
+    maceration_conditions:val("exp-conditions")||null,
     temperature_c:numberOrNull("exp-temp"),ph_initial:numberOrNull("exp-ph"),
     status:start?"macerating":"draft"
   };
@@ -391,9 +406,10 @@ $("#form-experiment").addEventListener("submit",event=>{
   event.preventDefault();
   let materials;
   try{materials=collectExperimentMaterials();}catch(error){return show(error.message,"erro");}
-  state.pendingExperimentPayload=buildExperimentPayload();
+  try{state.pendingExperimentPayload=buildExperimentPayload();}catch(error){return show(error.message,"erro");}
   state.pendingExperimentMaterials=materials.map(({material,...item})=>item);
-  const summary='<p><strong>Experimento:</strong> '+safe(state.pendingExperimentPayload.title)+'</p>'+
+  const plan=state.pendingExperimentPayload;
+  const summary='<p><strong>Experimento:</strong> '+safe(plan.title)+'</p><p><strong>Planejamento:</strong> filtragem após '+safe(plan.planned_maceration_days||"—")+' dias · repouso de '+safe(plan.planned_rest_days)+' dias · análises olfativas: '+safe(formatOrdinalDays(plan.olfactory_analysis_days))+' após a filtragem · alertas '+safe(plan.evaluation_alert_days_before)+' dia(s) antes.</p>'+
     (materials.length?'<h3>Itens que serão consumidos</h3><ul>'+materials.map(item=>{
       const after=Number(item.material.stock_quantity)-item.quantity;
       return '<li><strong>'+(item.is_primary?'Principal · ':'Complementar · ')+safe(item.material.name)+'</strong><br>Quantidade: '+safe(item.quantity)+' '+safe(item.unit)+' · Saldo atual: '+safe(item.material.stock_quantity)+' '+safe(item.unit)+' · Após a baixa: '+safe(after)+' '+safe(item.unit)+'</li>';
@@ -422,6 +438,7 @@ $("#confirm-experiment-create").addEventListener("click",async()=>{
     state.pendingExperimentPayload=null;state.pendingExperimentMaterials=null;
     $("#experiment-stock-confirm").close();
     $("#form-experiment").reset();
+    $("#exp-days").value="30";$("#exp-rest-days").value="7";$("#exp-olfactory-days").value="7, 14, 21";$("#exp-alert-days").value="3";
     $("#additional-experiment-materials").innerHTML="";
     updateExperimentMaterialAvailability();
     await Promise.all([loadMaterials(),loadStockMovements(),loadExperiments(),loadDashboard()]);
@@ -453,10 +470,10 @@ async function openExperiment(id) {
   const detail=$("[data-experiment-detail]");
   detail.innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="lab-chip">' + safe(experiment.code) + '</span><h2 style="margin:9px 0 5px">' + safe(experiment.title) + '</h2><p class="lab-muted">' + safe(labelStatus[experiment.status]||experiment.status) + ' · Criado em ' + fmtDate(experiment.created_at) + '</p></div><div class="lab-actions"><button class="btn-p" type="button" data-pdf-experiment="' + safe(id) + '">Gerar ficha PDF</button></div></div>' +
   '<div class="lab-grid"><div class="lab-stat"><small>Método</small><strong style="font-size:18px">' + safe(experiment.extraction_method||"—") + '</strong></div><div class="lab-stat"><small>Solvente</small><strong style="font-size:18px">' + safe(experiment.solvent||"—") + '</strong></div><div class="lab-stat"><small>Relação vegetal/solvente</small><strong style="font-size:18px">' + safe(experiment.plant_solvent_ratio||"—") + '</strong></div></div>' +
-  '<div class="lab-detail"><p><strong>Objetivo:</strong> ' + safe(experiment.objective||"Não informado") + '</p><p><strong>Hipótese:</strong> ' + safe(experiment.hypothesis||"Não informada") + '</p><p><strong>Condições:</strong> ' + safe(experiment.maceration_conditions||"Não informadas") + '</p><p><strong>Início da maceração:</strong> ' + fmtDateTime(experiment.maceration_start_at) + ' · <strong>Filtragem:</strong> ' + fmtDateTime(experiment.filtration_at) + '</p><p><strong>Repouso iniciado:</strong> ' + fmtDateTime(experiment.rest_started_at) + '</p></div>' +
+  '<div class="lab-detail"><p><strong>Planejamento das etapas:</strong> filtragem após '+safe(experiment.planned_maceration_days??"—")+' dias · repouso após filtragem: '+safe(experiment.planned_rest_days??7)+' dias · análises olfativas: '+safe(formatOrdinalDays(experiment.olfactory_analysis_days||[7,14,21]))+' após a filtragem · alerta antecipado: '+safe(experiment.evaluation_alert_days_before??3)+' dia(s).</p><p><strong>Objetivo:</strong> ' + safe(experiment.objective||"Não informado") + '</p><p><strong>Hipótese:</strong> ' + safe(experiment.hypothesis||"Não informada") + '</p><p><strong>Condições:</strong> ' + safe(experiment.maceration_conditions||"Não informadas") + '</p><p><strong>Início da maceração:</strong> ' + fmtDateTime(experiment.maceration_start_at) + ' · <strong>Filtragem:</strong> ' + fmtDateTime(experiment.filtration_at) + '</p><p><strong>Repouso iniciado:</strong> ' + fmtDateTime(experiment.rest_started_at) + '</p></div>' +
   '<h3>Matérias-primas utilizadas</h3>' + (materials.length ? '<ul>' + materials.map(m=>'<li>'+(m.is_primary?'<strong>Principal · </strong>':'<strong>Complementar · </strong>')+safe(m.material_name_snapshot)+' — '+safe(m.quantity)+' '+safe(m.unit)+'</li>').join("")+'</ul>' : '<p class="lab-muted">Nenhuma matéria-prima vinculada.</p>') +
   (usedLots.length ? '<h4>Lotes consumidos</h4><ul>' + usedLots.map(l=>'<li>'+safe(l.material_name_snapshot)+' · Lote '+safe(l.lot_code_snapshot)+' — '+safe(l.quantity_used)+' '+safe(l.unit)+'</li>').join("")+'</ul>' : '') +
-  '<div class="lab-card"><h3>Registrar filtragem</h3><p class="lab-muted">Ao salvar a data da filtragem, o sistema inicia o repouso e agenda automaticamente as avaliações de 7, 14 e 21 dias.</p><form id="form-filtration" class="lab-form-grid"><div class="lab-field"><label for="filtration-date">Data e hora da filtragem</label><input id="filtration-date" type="datetime-local" required value="' + localDateTime(experiment.filtration_at) + '"></div><div class="lab-field lab-actions"><button class="btn-p btn-p-dourado" type="submit">Registrar filtragem e iniciar repouso</button></div></form></div>' +
+  '<div class="lab-card"><h3>Registrar filtragem</h3><p class="lab-muted">Ao salvar a data real da filtragem, o sistema inicia o repouso e agenda as análises nos dias configurados para este experimento.</p><form id="form-filtration" class="lab-form-grid"><div class="lab-field"><label for="filtration-date">Data e hora da filtragem</label><input id="filtration-date" type="datetime-local" required value="' + localDateTime(experiment.filtration_at) + '"></div><div class="lab-field lab-actions"><button class="btn-p btn-p-dourado" type="submit">Registrar filtragem e iniciar repouso</button></div></form></div>' +
   '<div class="lab-card"><h3>Avaliações após a filtragem</h3>' + (state.evaluations.length ? state.evaluations.map(e=>'<div class="lab-eval"><h4>'+e.day_after_filtration+'º dia · '+fmtDate(e.due_date)+' <span class="lab-chip">'+(e.status==="completed"?"Concluída":e.status==="skipped"?"Não realizada":"Pendente")+'</span></h4><form class="lab-form-grid" data-evaluation="'+safe(e.id)+'"><div class="lab-field"><label>Aparência</label><input name="appearance" value="'+safe(e.appearance||"")+'"></div><div class="lab-field"><label>Cor</label><input name="color" value="'+safe(e.color||"")+'"></div><div class="lab-field"><label>Odor</label><input name="odor" value="'+safe(e.odor||"")+'"></div><div class="lab-field"><label>Textura</label><input name="texture" value="'+safe(e.texture||"")+'"></div><div class="lab-field"><label>pH</label><input name="ph" type="number" min="0" max="14" step="0.01" value="'+(e.ph==null?"":safe(e.ph))+'"></div><div class="lab-field"><label>Fotografia (JPG, PNG ou WebP)</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div><div class="lab-field full"><label>Observações da avaliação</label><textarea name="notes">'+safe(e.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar avaliação</button></div></form><div data-photos="'+safe(e.id)+'" class="lab-actions"></div></div>').join("") : '<p class="lab-muted">As avaliações serão criadas automaticamente quando a filtragem for registrada.</p>') + '</div>' +
   '<div class="lab-card"><h3>Diário experimental</h3><form id="form-diary" class="lab-form-grid"><div class="lab-field"><label>Título</label><input name="title" required maxlength="180"></div><div class="lab-field"><label>Tipo de registro</label><select name="entry_type"><option value="observation">Observação</option><option value="procedure">Procedimento</option><option value="measurement">Medição</option><option value="decision">Decisão</option><option value="issue">Ocorrência</option></select></div><div class="lab-field full"><label>Descrição</label><textarea name="content" required></textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Adicionar ao diário</button></div></form><div style="margin-top:14px">'+(state.diary.length?state.diary.map(d=>'<div class="lab-detail"><strong>'+safe(d.title)+'</strong><div class="lab-muted">'+fmtDateTime(d.entry_at)+' · '+safe(d.entry_type)+'</div><p>'+safe(d.content)+'</p></div>').join(""):'<p class="lab-muted">Ainda não há registros no diário.</p>')+'</div></div>' +
   '<div class="lab-card"><h3>Linha do tempo</h3>'+(state.events.length?state.events.map(ev=>'<div class="lab-detail"><strong>'+safe(ev.title)+'</strong><div class="lab-muted">'+fmtDateTime(ev.occurred_at)+' · '+safe(ev.event_type)+'</div><p>'+safe(ev.description||"")+'</p></div>').join(""):'<p class="lab-muted">Nenhum evento registrado.</p>')+'</div>';
@@ -467,9 +484,9 @@ async function openExperiment(id) {
     const {error}=await supabase.from("lab_experiments").update({filtration_at:new Date(date).toISOString(),status:"filtered"}).eq("id",id);
     if(error)return show("Erro ao registrar filtragem: "+error.message,"erro");
     await supabase.from("lab_events").insert({experiment_id:id,event_type:"filtration",occurred_at:new Date(date).toISOString(),title:"Filtragem registrada",description:"Início automático do período de repouso e criação das avaliações.",created_by:contexto.session.user.id});
-    await supabase.from("lab_events").insert({experiment_id:id,event_type:"rest_started",occurred_at:new Date(date).toISOString(),title:"Início do repouso",description:"Agenda de avaliações criada para 7, 14 e 21 dias após a filtragem.",created_by:contexto.session.user.id});
+    await supabase.from("lab_events").insert({experiment_id:id,event_type:"rest_started",occurred_at:new Date(date).toISOString(),title:"Início do repouso",description:"Agenda de análises olfativas criada conforme o planejamento individual deste experimento.",created_by:contexto.session.user.id});
     await loadExperiments(); await openExperiment(id); await loadDashboard();
-    show("Filtragem registrada. Repouso e avaliações de 7, 14 e 21 dias programados.");
+    show("Filtragem registrada. Repouso e análises olfativas programados conforme o planejamento deste experimento.");
   });
   $("#form-diary",detail).addEventListener("submit",async ev=>{
     ev.preventDefault(); const f=ev.currentTarget;
