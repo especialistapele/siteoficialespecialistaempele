@@ -16,7 +16,7 @@ configurarBotaoSair();
 const flash = document.querySelector("[data-flash]");
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const state = { materials: [], equipment: [], movements: [], experiments: [], selected: null, events: [], evaluations: [], diary: [] };
+const state = { materials: [], equipment: [], movements: [], experiments: [], selected: null, editingMaterialId: null, events: [], evaluations: [], diary: [] };
 const labelStatus = { draft:"Rascunho", macerating:"Em maceração", filtered:"Filtrado", resting:"Em repouso", completed:"Concluído", archived:"Arquivado" };
 const fmtDate = value => value ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T12:00:00" : value).toLocaleDateString("pt-BR") : "—";
 const fmtDateTime = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
@@ -43,12 +43,16 @@ async function loadMaterials() {
 function renderMaterials() {
   const term = ($("#search-materials")?.value || "").toLocaleLowerCase("pt-BR");
   const list = state.materials.filter(m => [m.name,m.botanical_name,m.supplier,m.origin,m.lot_number].join(" ").toLocaleLowerCase("pt-BR").includes(term));
-  $("[data-materials]").innerHTML = list.length ? list.map(m => { const low=Number(m.stock_quantity||0)<=Number(m.minimum_stock||0); return '<tr><td><strong>' + safe(m.name) + '</strong><div class="lab-muted">' + safe(m.botanical_name || "") + '</div></td><td>' + safe(m.plant_part || "—") + '</td><td>' + safe(m.origin || "—") + '<div class="lab-muted">' + safe(m.lot_number || "") + '</div></td><td><strong>' + safe(m.stock_quantity||0) + ' ' + safe(m.stock_unit||"g") + '</strong><div class="lab-muted">Mínimo: ' + safe(m.minimum_stock||0) + ' ' + safe(m.stock_unit||"g") + '</div><span class="lab-chip" style="background:' + (low?"#f8e8e5":"#e8f1e9") + ';color:' + (low?"#9b3428":"#32633d") + '">' + (low?(Number(m.stock_quantity||0)<=0?"Sem estoque":"Estoque baixo"):"Estoque normal") + '</span></td><td><span class="lab-chip">' + (m.active ? "Ativa" : "Inativa") + '</span></td><td><button type="button" data-stock-material="' + safe(m.id) + '">Movimentar</button> · <button type="button" data-toggle-material="' + safe(m.id) + '">' + (m.active ? "Desativar" : "Reativar") + '</button></td></tr>'; }).join("") : '<tr><td colspan="6" class="lab-empty">Nenhuma matéria-prima encontrada.</td></tr>';
+  $("[data-materials]").innerHTML = list.length ? list.map(m => { const low=Number(m.stock_quantity||0)<=Number(m.minimum_stock||0); return '<tr><td><strong>' + safe(m.name) + '</strong><div class="lab-muted">' + safe(m.botanical_name || "") + '</div></td><td>' + safe(m.plant_part || "—") + '</td><td>' + safe(m.origin || "—") + '<div class="lab-muted">' + safe(m.lot_number || "") + '</div></td><td><strong>' + safe(m.stock_quantity||0) + ' ' + safe(m.stock_unit||"g") + '</strong><div class="lab-muted">Mínimo: ' + safe(m.minimum_stock||0) + ' ' + safe(m.stock_unit||"g") + '</div><span class="lab-chip" style="background:' + (low?"#f8e8e5":"#e8f1e9") + ';color:' + (low?"#9b3428":"#32633d") + '">' + (low?(Number(m.stock_quantity||0)<=0?"Sem estoque":"Estoque baixo"):"Estoque normal") + '</span></td><td><span class="lab-chip">' + (m.active ? "Ativa" : "Inativa") + '</span></td><td><button type="button" data-stock-material="' + safe(m.id) + '">Movimentar</button> · <button type="button" data-edit-material="' + safe(m.id) + '">Editar</button> · <button type="button" data-delete-material="' + safe(m.id) + '">Excluir</button> · <button type="button" data-toggle-material="' + safe(m.id) + '">' + (m.active ? "Desativar" : "Reativar") + '</button></td></tr>'; }).join("") : '<tr><td colspan="6" class="lab-empty">Nenhuma matéria-prima encontrada.</td></tr>';
 }
 $("#search-materials").addEventListener("input", renderMaterials);
 $("[data-materials]").addEventListener("click", async event => {
   const stockButton = event.target.closest("[data-stock-material]");
   if (stockButton) { switchTab("estoque"); $("#stock-item-type").value="raw_material"; refreshStockItemOptions(); $("#stock-item").value=stockButton.dataset.stockMaterial; syncStockUnit(); return; }
+  const editButton = event.target.closest("[data-edit-material]");
+  if (editButton) { beginMaterialEdit(editButton.dataset.editMaterial); return; }
+  const deleteButton = event.target.closest("[data-delete-material]");
+  if (deleteButton) { await deleteMaterial(deleteButton.dataset.deleteMaterial); return; }
   const button = event.target.closest("[data-toggle-material]");
   if (!button) return;
   const material = state.materials.find(m => m.id === button.dataset.toggleMaterial);
@@ -59,6 +63,55 @@ $("[data-materials]").addEventListener("click", async event => {
   show("Status da matéria-prima atualizado.");
 });
 
+function resetMaterialForm() {
+  const form=$("#form-material");
+  form.reset();
+  state.editingMaterialId=null;
+  $("#mat-stock-quantity").disabled=false;
+  $("#mat-stock-quantity").value="0";
+  $("#form-material button[type=submit]").textContent="Salvar matéria-prima";
+  $("#cancel-material-edit").hidden=true;
+}
+function beginMaterialEdit(id) {
+  const m=state.materials.find(item=>item.id===id);
+  if(!m)return;
+  state.editingMaterialId=id;
+  $("#mat-name").value=m.name||"";
+  $("#mat-botanical").value=m.botanical_name||"";
+  $("#mat-part").value=m.plant_part||"";
+  $("#mat-origin").value=m.origin||"";
+  $("#mat-supplier").value=m.supplier||"";
+  $("#mat-lot").value=m.lot_number||"";
+  $("#mat-harvest").value=m.harvest_date||"";
+  $("#mat-received").value=m.received_date||"";
+  $("#mat-stock-unit").value=m.stock_unit||"g";
+  $("#mat-min-stock").value=m.minimum_stock??0;
+  $("#mat-storage").value=m.storage_conditions||"";
+  $("#mat-notes").value=m.notes||"";
+  $("#mat-stock-quantity").value=m.stock_quantity??0;
+  $("#mat-stock-quantity").disabled=true;
+  $("#form-material button[type=submit]").textContent="Salvar alterações";
+  $("#cancel-material-edit").hidden=false;
+  $("#form-material").scrollIntoView({behavior:"smooth",block:"start"});
+  $("#mat-name").focus();
+}
+$("#cancel-material-edit").addEventListener("click",resetMaterialForm);
+async function deleteMaterial(id) {
+  const m=state.materials.find(item=>item.id===id);
+  if(!m)return;
+  if(!window.confirm('Excluir definitivamente "'+m.name+'"? Esta ação não pode ser desfeita.'))return;
+  const [moves,lots]=await Promise.all([
+    supabase.from("lab_stock_movements").select("id",{count:"exact",head:true}).eq("raw_material_id",id),
+    supabase.from("lab_material_lots").select("id",{count:"exact",head:true}).eq("raw_material_id",id)
+  ]);
+  if(moves.error||lots.error)return show("Não foi possível verificar o histórico para exclusão.","erro");
+  if((moves.count||0)>0||(lots.count||0)>0)return show("Esta matéria-prima possui movimentações de estoque ou lotes vinculados. Para preservar o histórico, use Desativar em vez de excluir.","erro");
+  const {error}=await supabase.from("lab_raw_materials").delete().eq("id",id);
+  if(error)return show("Não foi possível excluir a matéria-prima: "+error.message,"erro");
+  if(state.editingMaterialId===id)resetMaterialForm();
+  await Promise.all([loadMaterials(),loadDashboard()]);
+  show("Matéria-prima excluída.");
+}
 $("#form-material").addEventListener("submit", async event => {
   event.preventDefault();
   const payload = {
@@ -67,14 +120,27 @@ $("#form-material").addEventListener("submit", async event => {
     supplier: val("mat-supplier") || null, lot_number: val("mat-lot") || null,
     harvest_date: val("mat-harvest") || null, received_date: val("mat-received") || null,
     storage_conditions: val("mat-storage") || null, notes: val("mat-notes") || null,
-    stock_unit: val("mat-stock-unit"), minimum_stock: numberOrNull("mat-min-stock") ?? 0,
-    created_by: contexto.session.user.id
+    stock_unit: val("mat-stock-unit"), minimum_stock: numberOrNull("mat-min-stock") ?? 0
   };
+  if(state.editingMaterialId) {
+    const current=state.materials.find(m=>m.id===state.editingMaterialId);
+    if(current&&current.stock_unit!==payload.stock_unit) {
+      const {count,error:countError}=await supabase.from("lab_stock_movements").select("id",{count:"exact",head:true}).eq("raw_material_id",current.id);
+      if(countError)return show("Não foi possível validar o histórico de estoque.","erro");
+      if((count||0)>0)return show("A unidade não pode ser alterada porque já existem movimentações registradas. Isso preserva a consistência do histórico.","erro");
+    }
+    const {error}=await supabase.from("lab_raw_materials").update(payload).eq("id",state.editingMaterialId);
+    if(error)return show("Erro ao atualizar matéria-prima: "+error.message,"erro");
+    resetMaterialForm();
+    await Promise.all([loadMaterials(),loadDashboard()]);
+    return show("Matéria-prima atualizada.");
+  }
+  payload.created_by=contexto.session.user.id;
   const initialQuantity = numberOrNull("mat-stock-quantity") ?? 0;
   const { data: createdMaterial, error } = await supabase.from("lab_raw_materials").insert(payload).select("id").single();
   if (error) return show("Erro ao salvar matéria-prima: " + error.message, "erro");
   if (initialQuantity > 0) { const { error: movementError } = await supabase.from("lab_stock_movements").insert({item_type:"raw_material",raw_material_id:createdMaterial.id,movement_type:"entry",quantity:initialQuantity,unit:payload.stock_unit,reason:"Saldo inicial do cadastro",created_by:contexto.session.user.id}); if (movementError) return show("Matéria-prima cadastrada, mas o saldo inicial não foi lançado: "+movementError.message,"erro"); }
-  event.target.reset();
+  resetMaterialForm();
   await loadMaterials();
   await loadDashboard();
   show("Matéria-prima cadastrada na biblioteca.");
