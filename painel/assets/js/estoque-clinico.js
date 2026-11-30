@@ -113,7 +113,7 @@ $("#item-form").addEventListener("submit",async e=>{
   resetItemForm();await reloadAll();
  }catch(err){show("Não foi possível salvar: "+err.message,"erro");}
 });
-function resetItemForm(){const f=$("#item-form");f.reset();f.elements.id.value="";f.elements.stock_quantity.value="0";f.elements.minimum_stock.value="0";state.editingId=null;$("#item-form-title").textContent="Cadastrar item";$("#cancel-item-edit").hidden=true;}
+function resetItemForm(){const f=$("#item-form");f.reset();f.elements.id.value="";f.elements.stock_quantity.disabled=false;f.elements.stock_quantity.value="0";f.elements.minimum_stock.value="0";state.editingId=null;$("#item-form-title").textContent="Cadastrar item";$("#cancel-item-edit").hidden=true;}
 $("#cancel-item-edit").addEventListener("click",resetItemForm);
 $("[data-items]").addEventListener("click",async e=>{
  const edit=e.target.closest("[data-edit-item]");const toggle=e.target.closest("[data-toggle-item]");
@@ -123,7 +123,7 @@ $("[data-items]").addEventListener("click",async e=>{
 $("#lot-form").addEventListener("submit",async e=>{
  e.preventDefault();const f=e.currentTarget,d=formObj(f);const qty=Number(d.quantity_received);const policy=d.expiry_policy;const exp=nullable(d.expires_at);
  if(policy==="date"&&!exp)return show("Informe a data de validade do lote.","erro");
- try{const {data:lot,error}=await supabase.from("clinic_stock_lots").insert({item_id:d.item_id,lot_code:d.lot_code.trim(),supplier:nullable(d.supplier),received_at:nullable(d.received_at),expires_at:policy==="date"?exp:null,expiry_policy:policy,quantity_received:0,quantity_available:0,storage_location:nullable(d.storage_location),notes:nullable(d.notes),created_by:ctx.session.user.id}).select().single();if(error)throw error;
+ try{const {data:lot,error}=await supabase.from("clinic_stock_lots").insert({item_id:d.item_id,lot_code:d.lot_code.trim(),supplier:nullable(d.supplier),received_at:nullable(d.received_at),expires_at:policy==="date"?exp:null,expiry_policy:policy,quantity_received:qty,quantity_available:0,storage_location:nullable(d.storage_location),notes:nullable(d.notes),created_by:ctx.session.user.id}).select().single();if(error)throw error;
  const item=state.items.find(x=>x.id===d.item_id);const {error:me}=await supabase.from("clinic_stock_movements").insert({item_id:d.item_id,lot_id:lot.id,movement_type:"entry",quantity:qty,unit:item.stock_unit,reason:"Recebimento do lote "+d.lot_code,created_by:ctx.session.user.id});if(me)throw me;
  f.reset();show("Lote registrado e saldo incorporado ao estoque central.");await reloadAll();
  }catch(err){show("Não foi possível registrar o lote: "+err.message,"erro");}
