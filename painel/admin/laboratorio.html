@@ -66,6 +66,8 @@
             <div class="lab-field"><label for="mat-lot">Lote</label><input id="mat-lot"></div>
             <div class="lab-field"><label for="mat-harvest">Data de colheita</label><input id="mat-harvest" type="date"></div>
             <div class="lab-field"><label for="mat-received">Data de recebimento</label><input id="mat-received" type="date"></div>
+            <div class="lab-field"><label for="mat-expiry-type">Validade</label><select id="mat-expiry-type"><option value="not_informed">Não informada</option><option value="date">Data de validade</option><option value="indefinite">Prazo indeterminado</option></select></div>
+            <div class="lab-field"><label for="mat-expires-at">Data de validade</label><input id="mat-expires-at" type="date" disabled></div>
             <div class="lab-field"><label for="mat-stock-quantity">Quantidade inicial</label><input id="mat-stock-quantity" type="number" min="0" step="0.001" value="0"></div>
             <div class="lab-field"><label for="mat-stock-unit">Unidade de estoque</label><select id="mat-stock-unit"><option>g</option><option>kg</option><option>mg</option><option>mL</option><option>L</option><option>un</option></select></div>
             <div class="lab-field"><label for="mat-min-stock">Estoque mínimo</label><input id="mat-min-stock" type="number" min="0" step="0.001" value="0"></div>
@@ -74,7 +76,7 @@
             <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar matéria-prima</button><button class="btn-p" id="cancel-material-edit" type="button" hidden>Cancelar edição</button></div>
           </form>
         </div>
-        <div class="lab-card"><h2>Biblioteca de matérias-primas</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-materials">Pesquisar</label><input id="search-materials" type="search" placeholder="Nome, espécie, fornecedor…"></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Matéria-prima</th><th>Parte</th><th>Origem / lote</th><th>Saldo / mínimo</th><th>Status</th><th>Ação</th></tr></thead><tbody data-materials><tr><td colspan="6">Carregando…</td></tr></tbody></table></div></div>
+        <div class="lab-card"><h2>Biblioteca de matérias-primas</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-materials">Pesquisar</label><input id="search-materials" type="search" placeholder="Nome, espécie, fornecedor…"></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Matéria-prima</th><th>Parte</th><th>Origem / lote</th><th>Validade</th><th>Saldo / mínimo</th><th>Status</th><th>Ação</th></tr></thead><tbody data-materials><tr><td colspan="7">Carregando…</td></tr></tbody></table></div></div>
       </section>
 
 <section class="lab-panel" id="painel-estoque">
@@ -185,7 +187,8 @@
             <div class="lab-field"><label>Fornecedor</label><input name="supplier"></div>
             <div class="lab-field"><label>Data de recebimento</label><input name="received_at" type="date"></div>
             <div class="lab-field"><label>Data de colheita</label><input name="harvested_at" type="date"></div>
-            <div class="lab-field"><label>Validade</label><input name="expires_at" type="date"></div>
+            <div class="lab-field"><label>Validade</label><select name="expiry_type" id="lot-expiry-type"><option value="not_informed">Não informada</option><option value="date">Data de validade</option><option value="indefinite">Prazo indeterminado</option></select></div>
+            <div class="lab-field"><label>Data de validade</label><input name="expires_at" id="lot-expires-at" type="date" disabled></div>
             <div class="lab-field"><label>Quantidade recebida</label><input name="quantity" type="number" min="0" step="0.001"></div>
             <div class="lab-field"><label>Unidade</label><select name="unit"><option>g</option><option>kg</option><option>mL</option><option>L</option><option>un</option></select></div>
             <div class="lab-field full"><label>Condições de armazenamento</label><input name="storage_conditions"></div>
