@@ -17,7 +17,7 @@
 <header class="ec-head"><div><div class="ec-kicker">Gestão interna · Especialista em Pele</div><h1>Estoque Clínico</h1><p class="ec-intro">Controle central de produtos, insumos, materiais esterilizáveis e equipamentos. Registre entradas, consumo e distribuição para as unidades, mantendo lotes e histórico em um só lugar.</p></div></header>
 <div class="aviso-flash" data-flash></div>
 <nav class="ec-tabs" aria-label="Seções do estoque clínico">
-<button class="ec-tab active" data-tab="overview">Visão geral</button><button class="ec-tab" data-tab="items">Cadastros</button><button class="ec-tab" data-tab="lots">Lotes e validade</button><button class="ec-tab" data-tab="movements">Movimentações</button><button class="ec-tab" data-tab="sterilization">Esterilização</button><button class="ec-tab" data-tab="maintenance">Equipamentos</button>
+<button class="ec-tab active" data-tab="overview">Visão geral</button><button class="ec-tab" data-tab="items">Cadastros</button><button class="ec-tab" data-tab="purchases">Compras</button><button class="ec-tab" data-tab="lots">Lotes e validade</button><button class="ec-tab" data-tab="movements">Movimentações</button><button class="ec-tab" data-tab="sterilization">Esterilização</button><button class="ec-tab" data-tab="maintenance">Equipamentos</button>
 </nav>
 <section class="ec-panel active" id="panel-overview">
 <div class="ec-grid">
@@ -38,11 +38,20 @@
 <div class="ec-field"><label>Quantidade inicial</label><input name="stock_quantity" type="number" min="0" step="0.001" value="0"></div><div class="ec-field"><label>Estoque mínimo</label><input name="minimum_stock" type="number" min="0" step="0.001" value="0"></div>
 <div class="ec-field"><label>Validade padrão</label><select name="expiry_policy"><option value="date">Possui validade</option><option value="indefinite">Prazo indeterminado</option><option value="not_informed">Não informada</option><option value="not_applicable">Não se aplica</option></select></div>
 <div class="ec-field"><label>Localização no estoque</label><input name="storage_location" placeholder="Ex.: armário 2, prateleira B"></div>
-<div class="ec-field"><label>Número de série (equipamentos)</label><input name="asset_serial"></div><div class="ec-field"><label>Data de aquisição</label><input name="acquisition_date" type="date"></div><div class="ec-field"><label>Valor de aquisição (R$)</label><input name="acquisition_cost" type="number" min="0" step="0.01"></div><div class="ec-field"><label>Garantia até</label><input name="warranty_until" type="date"></div><div class="ec-field"><label>Intervalo de manutenção (dias)</label><input name="maintenance_interval_days" type="number" min="1" step="1"></div><div class="ec-field"><label>Próxima manutenção</label><input name="next_maintenance_at" type="date"></div>
+<div class="ec-field"><label>Número de série (equipamentos)</label><input name="asset_serial"></div><div class="ec-field"><label>Data de aquisição</label><input name="acquisition_date" type="date"></div><div class="ec-field"><label>Valor de aquisição (R$)</label><input name="acquisition_cost" type="number" min="0" step="0.01"></div><div class="ec-field"><label>Preço por embalagem de compra (R$)</label><input name="purchase_price" type="number" min="0" step="0.01" placeholder="Preço atual do fornecedor"></div><div class="ec-field"><label>Quantidade por embalagem</label><input name="purchase_pack_quantity" type="number" min="0.001" step="0.001" value="1"><small class="ec-muted">Na mesma unidade de controle do estoque.</small></div><div class="ec-field"><label>Garantia até</label><input name="warranty_until" type="date"></div><div class="ec-field"><label>Intervalo de manutenção (dias)</label><input name="maintenance_interval_days" type="number" min="1" step="1"></div><div class="ec-field"><label>Próxima manutenção</label><input name="next_maintenance_at" type="date"></div>
 <div class="ec-field full"><label>Descrição</label><textarea name="description"></textarea></div><div class="ec-field full"><label>Observações</label><textarea name="notes"></textarea></div>
 <div class="ec-field full ec-actions"><button class="ec-btn gold" type="submit">Salvar cadastro</button><button class="ec-btn ghost" type="button" id="cancel-item-edit" hidden>Cancelar edição</button></div>
 </form></div>
 <div class="ec-card"><div class="ec-section-head"><h2>Itens cadastrados</h2><span class="ec-muted" data-item-count>—</span></div><div class="ec-field ec-search"><label>Pesquisar item</label><input type="search" data-search-items placeholder="Nome, marca, categoria ou código…"></div><div class="ec-table-wrap"><table class="ec-table"><thead><tr><th>Item</th><th>Grupo</th><th>Saldo / mínimo</th><th>Validade</th><th>Estado</th><th>Ações</th></tr></thead><tbody data-items><tr><td colspan="6">Carregando…</td></tr></tbody></table></div></div>
+</section>
+<section class="ec-panel" id="panel-purchases">
+<div class="ec-grid">
+<div class="ec-stat"><small>Itens para reposição</small><strong data-purchase-count>—</strong></div>
+<div class="ec-stat"><small>Orçamento estimado</small><strong data-purchase-total>—</strong></div>
+<div class="ec-stat"><small>Itens sem preço cadastrado</small><strong data-purchase-missing>—</strong></div>
+</div>
+<div class="ec-card" style="margin-top:16px"><h2>Lista de compras do Estoque Clínico</h2><p class="ec-muted">Itens ativos com saldo igual ou abaixo do estoque mínimo. A sugestão recompõe o saldo até o mínimo, arredondando para embalagens inteiras. O orçamento usa o preço por embalagem informado no cadastro.</p>
+<div class="ec-table-wrap"><table class="ec-table"><thead><tr><th>Item</th><th>Grupo</th><th>Saldo atual</th><th>Mínimo</th><th>Comprar</th><th>Embalagens</th><th>Preço / embalagem</th><th>Subtotal</th></tr></thead><tbody data-purchase-rows><tr><td colspan="8">Calculando…</td></tr></tbody></table></div></div>
 </section>
 <section class="ec-panel" id="panel-lots">
 <div class="ec-card"><h2>Registrar lote recebido</h2><p class="ec-muted">Cada lote mantém sua própria quantidade e validade. O saldo recebido será incorporado ao estoque central.</p>
