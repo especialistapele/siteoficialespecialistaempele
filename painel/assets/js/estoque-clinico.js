@@ -108,7 +108,34 @@ function renderAlerts(){
  $('[data-stat="low"]').textContent=low;
  $('[data-alerts]').innerHTML=alerts.length?alerts.sort((a,b)=>(a.level==="red"?0:1)-(b.level==="red"?0:1)).map(a=>'<div class="ec-alert"><div><strong>'+esc(a.title)+'</strong><small>'+esc(a.desc)+'</small></div><span class="ec-chip '+(a.level==="red"?"red":"")+'">'+esc(a.label)+'</span></div>').join(""):'<div class="ec-empty" style="grid-column:1/-1">Nenhum alerta no momento. O estoque está sem pendências identificadas.</div>';
 }
-async function reloadAll(){await loadItems();await loadLots();await loadMovements();await loadSterilizations();await loadMaintenance();renderAlerts();}
+async function reloadAll(){
+ const failures=[];
+ try{await loadItems();}
+ catch(err){
+  console.error("[Estoque Clínico] Falha ao carregar cadastros:",err);
+  const body=$("[data-items]");if(body)body.innerHTML='<tr><td colspan="6" class="ec-empty">Não foi possível carregar os itens cadastrados. '+esc(err.message||"Erro desconhecido")+'</td></tr>';
+  const count=$("[data-item-count]");if(count)count.textContent="Falha no carregamento";
+  failures.push("Cadastros: "+(err.message||"erro desconhecido"));
+ }
+ const secondary=[
+  ["Lotes",loadLots,"[data-lots]",6],
+  ["Movimentações",loadMovements,"[data-movements]",6],
+  ["Esterilização",loadSterilizations,"[data-sterilizations]",6],
+  ["Manutenção",loadMaintenance,"[data-maintenance]",6]
+ ];
+ const results=await Promise.allSettled(secondary.map(x=>x[1]()));
+ results.forEach((result,i)=>{
+  if(result.status==="rejected"){
+   const [name,fn,selector,cols]=secondary[i];
+   console.error("[Estoque Clínico] Falha ao carregar "+name+":",result.reason);
+   const body=$(selector);if(body)body.innerHTML='<tr><td colspan="'+cols+'" class="ec-empty">Não foi possível carregar este histórico. '+esc(result.reason?.message||"Erro desconhecido")+'</td></tr>';
+   failures.push(name+": "+(result.reason?.message||"erro desconhecido"));
+  }
+ });
+ try{renderAlerts();}
+ catch(err){console.error("[Estoque Clínico] Falha ao montar alertas:",err);const alerts=$("[data-alerts]");if(alerts)alerts.innerHTML='<div class="ec-empty">Não foi possível montar os alertas: '+esc(err.message||"erro desconhecido")+'</div>';failures.push("Alertas: "+(err.message||"erro desconhecido"));}
+ if(failures.length)show("O estoque abriu parcialmente. "+failures.join(" · "),"erro");
+}
 function updateMovementUnit(){const item=state.items.find(x=>x.id===$('[data-movement-item]').value);$('[name="unit"]',$("#movement-form")).value=item?.stock_unit||"";const lotSelect=$('[data-movement-lot]');const old=lotSelect.value;lotSelect.innerHTML='<option value="">Sem lote específico</option>'+state.lots.filter(l=>l.item_id===item?.id).map(l=>'<option value="'+l.id+'">'+esc(l.lot_code)+' · saldo '+fmt(l.quantity_available)+'</option>').join("");if(old)lotSelect.value=old;}
 function updateSterileCycle(){const itemId=$('[data-sterile-item]').value;const cycles=state.sterilizations.filter(x=>x.item_id===itemId);const next=cycles.reduce((n,x)=>Math.max(n,Number(x.cycle_number)),0)+1;const f=$("#sterilization-form");if(itemId&&!f.elements.cycle_number.dataset.touched)f.elements.cycle_number.value=next;}
 function updateItemCategoryFields(){
