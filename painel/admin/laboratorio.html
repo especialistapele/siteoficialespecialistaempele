@@ -32,6 +32,7 @@
       <nav class="lab-tabs" aria-label="Seções do laboratório">
         <button class="lab-tab active" data-tab="visao-geral">Visão geral</button>
         <button class="lab-tab" data-tab="materias-primas">Matérias-primas</button>
+        <button class="lab-tab" data-tab="estoque">Estoque de utensílios e movimentações</button>
         <button class="lab-tab" data-tab="experimentos">Experimentos</button>
         <button class="lab-tab" data-tab="pesquisa">Pesquisa e comparação</button>
         <button class="lab-tab" data-tab="historico">Histórico</button>
@@ -46,9 +47,10 @@
         <div class="lab-grid">
           <div class="lab-stat"><small>Matérias-primas cadastradas</small><strong data-stat="materials">—</strong></div>
           <div class="lab-stat"><small>Experimentos registrados</small><strong data-stat="experiments">—</strong></div>
-          <div class="lab-stat"><small>Avaliações pendentes</small><strong data-stat="pending">—</strong></div>
+          <div class="lab-stat"><small>Avaliações pendentes</small><strong data-stat="pending">—</strong></div><div class="lab-stat"><small>Alertas de estoque</small><strong data-stat="stock-alerts">—</strong></div>
         </div>
-        <div class="lab-card" style="margin-top:18px"><h2>Próximas avaliações</h2><div data-upcoming class="lab-empty">Carregando agenda experimental…</div></div>
+        <div class="lab-card" style="margin-top:18px"><h2>Alertas de estoque</h2><div data-stock-alerts class="lab-empty">Verificando estoque…</div></div>
+        <div class="lab-card"><h2>Próximas avaliações</h2><div data-upcoming class="lab-empty">Carregando agenda experimental…</div></div>
         <div class="lab-card"><h2>Experimentos recentes</h2><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Código</th><th>Experimento</th><th>Etapa</th><th>Início</th></tr></thead><tbody data-recent><tr><td colspan="4">Carregando…</td></tr></tbody></table></div></div>
       </section>
 
@@ -64,14 +66,39 @@
             <div class="lab-field"><label for="mat-lot">Lote</label><input id="mat-lot"></div>
             <div class="lab-field"><label for="mat-harvest">Data de colheita</label><input id="mat-harvest" type="date"></div>
             <div class="lab-field"><label for="mat-received">Data de recebimento</label><input id="mat-received" type="date"></div>
+            <div class="lab-field"><label for="mat-stock-quantity">Quantidade inicial</label><input id="mat-stock-quantity" type="number" min="0" step="0.001" value="0"></div>
+            <div class="lab-field"><label for="mat-stock-unit">Unidade de estoque</label><select id="mat-stock-unit"><option>g</option><option>kg</option><option>mg</option><option>mL</option><option>L</option><option>un</option></select></div>
+            <div class="lab-field"><label for="mat-min-stock">Estoque mínimo</label><input id="mat-min-stock" type="number" min="0" step="0.001" value="0"></div>
             <div class="lab-field full"><label for="mat-storage">Condições de armazenamento</label><input id="mat-storage"></div>
             <div class="lab-field full"><label for="mat-notes">Observações</label><textarea id="mat-notes"></textarea></div>
             <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar matéria-prima</button></div>
           </form>
         </div>
-        <div class="lab-card"><h2>Biblioteca de matérias-primas</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-materials">Pesquisar</label><input id="search-materials" type="search" placeholder="Nome, espécie, fornecedor…"></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Matéria-prima</th><th>Parte</th><th>Origem / lote</th><th>Status</th><th>Ação</th></tr></thead><tbody data-materials><tr><td colspan="5">Carregando…</td></tr></tbody></table></div></div>
+        <div class="lab-card"><h2>Biblioteca de matérias-primas</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-materials">Pesquisar</label><input id="search-materials" type="search" placeholder="Nome, espécie, fornecedor…"></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Matéria-prima</th><th>Parte</th><th>Origem / lote</th><th>Saldo / mínimo</th><th>Status</th><th>Ação</th></tr></thead><tbody data-materials><tr><td colspan="6">Carregando…</td></tr></tbody></table></div></div>
       </section>
 
+<section class="lab-panel" id="painel-estoque">
+<div class="lab-card"><h2>Cadastrar material ou utensílio</h2><p class="lab-muted">Controle separado das matérias-primas, com quantidade atual, unidade e limite mínimo.</p><form id="form-equipment" class="lab-form-grid">
+<div class="lab-field"><label>Nome do material *</label><input name="name" required maxlength="180" placeholder="Ex.: Becker de vidro 250 mL"></div>
+<div class="lab-field"><label>Categoria</label><select name="category"><option value="">Selecione…</option><option>Vidrarias</option><option>Utensílios</option><option>Equipamentos</option><option>EPIs</option><option>Consumíveis</option><option>Outros</option></select></div>
+<div class="lab-field"><label>Quantidade inicial</label><input name="initial_quantity" type="number" min="0" step="0.001" value="0"></div>
+<div class="lab-field"><label>Unidade</label><select name="stock_unit"><option>un</option><option>g</option><option>kg</option><option>mg</option><option>mL</option><option>L</option></select></div>
+<div class="lab-field"><label>Estoque mínimo</label><input name="minimum_stock" type="number" min="0" step="0.001" value="0"></div>
+<div class="lab-field full"><label>Descrição</label><input name="description" maxlength="500"></div><div class="lab-field full"><label>Observações</label><textarea name="notes"></textarea></div>
+<div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Cadastrar material</button></div></form></div>
+<div class="lab-card"><h2>Estoque de utensílios e materiais</h2><div class="lab-field" style="max-width:420px;margin-bottom:14px"><label for="search-equipment">Pesquisar</label><input id="search-equipment" type="search" placeholder="Nome ou categoria…"></div>
+<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Material</th><th>Saldo / mínimo</th><th>Situação</th><th>Status</th><th>Ação</th></tr></thead><tbody data-equipment><tr><td colspan="5">Carregando…</td></tr></tbody></table></div></div>
+<div class="lab-card"><h2>Registrar entrada ou saída</h2><form id="form-stock-movement" class="lab-form-grid">
+<div class="lab-field"><label>Tipo de item</label><select id="stock-item-type" name="item_type"><option value="raw_material">Matéria-prima</option><option value="equipment">Utensílio / material</option></select></div>
+<div class="lab-field"><label>Item</label><select id="stock-item" name="item_id" required><option value="">Selecione o item…</option></select></div>
+<div class="lab-field"><label>Movimentação</label><select name="movement_type"><option value="entry">Entrada</option><option value="exit">Saída</option></select></div>
+<div class="lab-field"><label>Quantidade</label><input name="quantity" type="number" min="0.001" step="0.001" required></div>
+<div class="lab-field"><label>Unidade do item</label><input id="stock-unit" readonly placeholder="Definida pelo cadastro"></div>
+<div class="lab-field"><label>Data da movimentação</label><input name="movement_at" type="datetime-local"></div>
+<div class="lab-field full"><label>Motivo / descrição *</label><input name="reason" required maxlength="500" placeholder="Ex.: Compra, reposição, uso em formulação, descarte…"></div>
+<div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Registrar movimentação</button></div></form></div>
+<div class="lab-card"><h2>Histórico de entradas e saídas</h2><p class="lab-muted">As movimentações são preservadas para rastreabilidade. Saídas acima do saldo disponível são bloqueadas.</p><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Item</th><th>Tipo</th><th>Quantidade</th><th>Motivo</th></tr></thead><tbody data-stock-movements><tr><td colspan="5">Carregando…</td></tr></tbody></table></div></div>
+</section>
       <section class="lab-panel" id="painel-experimentos">
         <div class="lab-card">
           <h2>Novo experimento</h2>
