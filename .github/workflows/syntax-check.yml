@@ -23,4 +23,5 @@ jobs:
           node --input-type=module --check < assets/js/tratamentos-data.js
           node --input-type=module --check < tratamentos/tratamento-data.js
           node --input-type=module --check < painel/assets/js/laboratorio-digital.js
-          node --input-type=module --check < painel/assets/js/laboratorio-pesquisa.js\n          node --input-type=module --check < painel/assets/js/estoque-clinico.js
+          node --input-type=module --check < painel/assets/js/laboratorio-pesquisa.js
+          node --input-type=module --check < painel/assets/js/estoque-clinico.js
