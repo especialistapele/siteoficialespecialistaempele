@@ -259,15 +259,93 @@ async function loadExperiments() {
   renderRecent();
 }
 function renderExperiments() {
-  $("[data-experiments]").innerHTML = state.experiments.length ? state.experiments.map(e => '<tr><td><strong>' + safe(e.code) + '</strong></td><td>' + safe(e.title) + '</td><td>' + safe(e.extraction_method || "—") + '</td><td><span class="lab-chip">' + safe(labelStatus[e.status] || e.status) + '</span></td><td>' + fmtDate(e.created_at) + '</td><td><button type="button" data-open-experiment="' + safe(e.id) + '">Abrir ficha</button></td></tr>').join("") : '<tr><td colspan="6" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
+  $("[data-experiments]").innerHTML = state.experiments.length ? state.experiments.map(e => '<tr><td><strong>' + safe(e.code) + '</strong></td><td>' + safe(e.title) + '</td><td>' + safe(e.extraction_method || "—") + '</td><td><span class="lab-chip">' + safe(labelStatus[e.status] || e.status) + '</span></td><td>' + fmtDate(e.created_at) + '</td><td><button type="button" data-open-experiment="' + safe(e.id) + '">Abrir ficha</button> · <button type="button" data-edit-experiment="' + safe(e.id) + '">Editar</button></td></tr>').join("") : '<tr><td colspan="6" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
 }
 function renderRecent() {
   const rows = state.experiments.slice(0,5);
   $("[data-recent]").innerHTML = rows.length ? rows.map(e => '<tr><td><strong>' + safe(e.code) + '</strong></td><td>' + safe(e.title) + '</td><td><span class="lab-chip">' + safe(labelStatus[e.status] || e.status) + '</span></td><td>' + fmtDate(e.maceration_start_at || e.created_at) + '</td></tr>').join("") : '<tr><td colspan="4" class="lab-empty">Ainda não há experimentos registrados.</td></tr>';
 }
 $("[data-experiments]").addEventListener("click", event => {
+  const edit = event.target.closest("[data-edit-experiment]");
+  if (edit) { beginExperimentEdit(edit.dataset.editExperiment); return; }
   const button = event.target.closest("[data-open-experiment]");
   if (button) openExperiment(button.dataset.openExperiment);
+});
+
+
+function beginExperimentEdit(id) {
+  const e=state.experiments.find(item=>item.id===id);
+  if(!e)return;
+  const form=$("#form-edit-experiment");
+  const set=(name,value)=>{if(form.elements[name])form.elements[name].value=value??"";};
+  set("id",e.id);set("title",e.title);set("objective",e.objective);set("hypothesis",e.hypothesis);
+  set("method",e.extraction_method);set("solvent",e.solvent);set("concentration",e.solvent_concentration);
+  set("volume",e.solvent_volume);set("volume_unit",e.solvent_volume_unit||"mL");set("plant_mass",e.plant_mass);
+  set("mass_unit",e.plant_mass_unit||"g");set("ratio",e.plant_solvent_ratio);
+  set("start",localDateTime(e.maceration_start_at));set("days",e.planned_maceration_days??30);
+  set("rest",e.planned_rest_days??7);set("olfactory",(e.olfactory_analysis_days||[7,14,21]).join(", "));
+  set("alert",e.evaluation_alert_days_before??3);set("temperature",e.temperature_c);set("ph",e.ph_initial);
+  set("conditions",e.maceration_conditions);
+  const start=form.elements.start;
+  start.disabled=Boolean(e.filtration_at);
+  form.querySelector("[data-edit-start-help]").textContent=e.filtration_at
+    ?"O início da maceração fica bloqueado porque a filtragem já foi registrada.":"";
+  $("#edit-experiment-dialog").showModal();
+}
+$("#cancel-edit-experiment").addEventListener("click",()=>$("#edit-experiment-dialog").close());
+$("#form-edit-experiment").addEventListener("submit",async ev=>{
+  ev.preventDefault();
+  const f=ev.currentTarget,id=f.elements.id.value;
+  const current=state.experiments.find(item=>item.id===id);
+  if(!current)return;
+  const daysRaw=f.elements.olfactory.value.trim();
+  const days=daysRaw.split(/[;,\\s]+/).filter(Boolean).map(Number);
+  const rest=Number(f.elements.rest.value),alertDays=Number(f.elements.alert.value),maceration=Number(f.elements.days.value);
+  if(!Number.isInteger(maceration)||maceration<1||!Number.isInteger(rest)||rest<0||rest>365||
+     !Number.isInteger(alertDays)||alertDays<0||alertDays>30||!days.length||
+     days.some(x=>!Number.isInteger(x)||x<1||x>365)||new Set(days).size!==days.length){
+    return show("Revise os prazos: maceração maior que zero, repouso de 0 a 365, alertas de 0 a 30 e dias olfativos inteiros sem repetição.","erro");
+  }
+  days.sort((a,b)=>a-b);
+  if(days[0]<rest)return show("A primeira análise olfativa não pode ocorrer antes do fim do repouso configurado.","erro");
+  if(current.filtration_at&&f.elements.start.value&&new Date(f.elements.start.value).toISOString()!==new Date(current.maceration_start_at).toISOString())
+    return show("Não é possível alterar o início da maceração depois que a filtragem foi registrada.","erro");
+  const payload={
+    title:f.elements.title.value.trim(),objective:f.elements.objective.value.trim()||null,
+    hypothesis:f.elements.hypothesis.value.trim()||null,extraction_method:f.elements.method.value||null,
+    solvent:f.elements.solvent.value.trim()||null,solvent_concentration:f.elements.concentration.value===""?null:Number(f.elements.concentration.value),
+    solvent_volume:f.elements.volume.value===""?null:Number(f.elements.volume.value),solvent_volume_unit:f.elements.volume_unit.value,
+    plant_mass:f.elements.plant_mass.value===""?null:Number(f.elements.plant_mass.value),plant_mass_unit:f.elements.mass_unit.value,
+    plant_solvent_ratio:f.elements.ratio.value.trim()||null,
+    maceration_start_at:current.filtration_at?current.maceration_start_at:(f.elements.start.value?new Date(f.elements.start.value).toISOString():null),
+    planned_maceration_days:maceration,planned_rest_days:rest,olfactory_analysis_days:days,
+    evaluation_alert_days_before:alertDays,temperature_c:f.elements.temperature.value===""?null:Number(f.elements.temperature.value),
+    ph_initial:f.elements.ph.value===""?null:Number(f.elements.ph.value),
+    maceration_conditions:f.elements.conditions.value.trim()||null
+  };
+  const button=f.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Salvando…";
+  try{
+    const {error}=await supabase.from("lab_experiments").update(payload).eq("id",id);
+    if(error)throw error;
+    if(current.filtration_at){
+      const dueUpdates=days.map(day=>({experiment_id:id,day_after_filtration:day,
+        due_date:(()=>{const d=new Date(current.filtration_at);d.setDate(d.getDate()+day);return d.toISOString().slice(0,10);})(),
+        status:"pending"}));
+      for(const item of dueUpdates){
+        const {data:existing,error:readError}=await supabase.from("lab_evaluations").select("id,status").eq("experiment_id",id).eq("day_after_filtration",item.day_after_filtration).maybeSingle();
+        if(readError)throw readError;
+        if(existing?.status==="completed")continue;
+        if(existing){const {error:updateError}=await supabase.from("lab_evaluations").update({due_date:item.due_date}).eq("id",existing.id);if(updateError)throw updateError;}
+        else {const {error:insertError}=await supabase.from("lab_evaluations").insert(item);if(insertError)throw insertError;}
+      }
+      const {error:removeError}=await supabase.from("lab_evaluations").delete().eq("experiment_id",id).eq("status","pending").not("day_after_filtration","in","("+days.join(",")+")");
+      if(removeError)throw removeError;
+    }
+    $("#edit-experiment-dialog").close();
+    await loadExperiments();await openExperiment(id);await loadDashboard();
+    show("Experimento atualizado. O histórico, as matérias-primas consumidas e as avaliações concluídas foram preservados.");
+  }catch(error){show("Não foi possível atualizar o experimento: "+error.message,"erro");}
+  finally{button.disabled=false;button.textContent="Salvar alterações";}
 });
 
 function updateExperimentMaterialAvailability() {
