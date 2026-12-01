@@ -753,9 +753,9 @@ async function loadDashboard() {
       }else if(remaining>0){
         macerationStatus="Dia "+(elapsed+1)+" de "+duration+" — faltam "+remaining+" dia(s)";
       }else if(remaining===0){
-        macerationStatus="Prazo de "+duration+" dias vence hoje";
+        macerationStatus="Prazo atingido — aguardando efetivação da filtragem";
       }else{
-        macerationStatus="Prazo ultrapassado há "+Math.abs(remaining)+" dia(s)";
+        macerationStatus="Filtragem pendente — prazo ultrapassado há "+Math.abs(remaining)+" dia(s)";
       }
       addNext(dateAfter(experiment.maceration_start_at,duration),"Fim da maceração ("+duration+" dias) — filtragem",macerationStatus,true);
       return;
@@ -789,9 +789,19 @@ async function loadDashboard() {
     $("[data-upcoming]").innerHTML='<div class="lab-empty">Não há próximas etapas pendentes para os experimentos em acompanhamento.</div>';
     return;
   }
-  $("[data-upcoming]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Experimento</th><th>Próxima etapa</th><th>Situação</th></tr></thead><tbody>'+
-    nextSteps.map(item=>'<tr><td>'+fmtDate(item.date)+'</td><td><strong>'+safe(item.experiment.code)+'</strong> — '+safe(item.experiment.title)+'</td><td>'+safe(item.label)+'</td><td><span class="lab-chip">'+safe(item.status)+'</span></td></tr>').join("")+
+  $("[data-upcoming]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Experimento</th><th>Próxima etapa</th><th>Situação</th><th>Ação</th></tr></thead><tbody>'+
+    nextSteps.map(item=>'<tr><td>'+fmtDate(item.date)+'</td><td><strong>'+safe(item.experiment.code)+'</strong> — '+safe(item.experiment.title)+'</td><td>'+safe(item.label)+'</td><td><span class="lab-chip">'+safe(item.status)+'</span></td><td>'+(item.experiment.filtration_at?'—':'<button type="button" class="btn-p btn-p-dourado" data-register-filtration="'+safe(item.experiment.id)+'">Registrar filtragem</button>')+'</td></tr>').join("")+
     '</tbody></table></div>';
+  $("[data-register-filtration]",$("[data-upcoming]")).forEach(button=>button.addEventListener("click",async()=>{
+    const id=button.dataset.registerFiltration;
+    switchTab("experimentos");
+    await openExperiment(id);
+    const form=$("#form-filtration",$("[data-experiment-detail]"));
+    if(form){
+      form.scrollIntoView({behavior:"smooth",block:"center"});
+      $("#filtration-date",$("[data-experiment-detail]"))?.focus({preventScroll:true});
+    }
+  }));
 
 }
 
