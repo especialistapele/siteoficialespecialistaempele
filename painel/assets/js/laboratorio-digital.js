@@ -721,8 +721,11 @@ async function loadDashboard() {
   // O painel reúne marcos previstos dos experimentos e avaliações já registradas.
   // As previsões são calculadas a partir dos campos de cada experimento; não dependem
   // da existência prévia de uma ficha em lab_evaluations.
-  const {data:evaluations,error}=await supabase.from("lab_evaluations").select("*").order("due_date");
-  if(error){$("[data-upcoming]").textContent="Não foi possível carregar as próximas etapas.";return;}
+  const [{data:evaluations,error},{data:dashboardExperiments,error:experimentsError}]=await Promise.all([
+    supabase.from("lab_evaluations").select("*").order("due_date"),
+    supabase.from("lab_experiments").select("*").not("maceration_start_at","is",null)
+  ]);
+  if(error||experimentsError){$("[data-upcoming]").textContent="Não foi possível carregar as próximas etapas.";return;}
   const today=new Date();today.setHours(0,0,0,0);
   const todayKey=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
   const evaluationByKey=new Map((evaluations||[]).map(item=>[item.experiment_id+"|"+Number(item.day_after_filtration),item]));
@@ -734,7 +737,7 @@ async function loadDashboard() {
     if(kind==="actual"&&overdue)return;
     milestones.push({experiment,date:key,label,kind,status:status||(overdue?"Prazo previsto ultrapassado":kind==="actual"?"Registrada":"Data prevista"),overdue});
   };
-  state.experiments.forEach(experiment=>{
+  (dashboardExperiments||[]).forEach(experiment=>{
     if(!experiment.maceration_start_at||["completed","archived"].includes(experiment.status))return;
     const filtrationForecast=dateAfter(experiment.maceration_start_at,experiment.planned_maceration_days??30);
     const filtrationDate=experiment.filtration_at||filtrationForecast;
