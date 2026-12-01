@@ -740,7 +740,7 @@ async function loadDashboard() {
 
     // 1. Enquanto não houver filtragem registrada, a próxima etapa é a filtragem.
     if(!experiment.filtration_at){
-      addNext(dateAfter(experiment.maceration_start_at,experiment.planned_maceration_days??30),"Término da maceração e filtragem");
+      addNext(dateAfter(experiment.maceration_start_at,experiment.planned_maceration_days??30),"Fim da maceração ("+(experiment.planned_maceration_days??30)+" dias) — filtragem");
       return;
     }
 
