@@ -718,9 +718,8 @@ async function loadDashboard() {
   $("[data-stat=pending]").textContent=p.count??"—";
   renderStockAlerts();
 
-  // O painel reúne marcos previstos dos experimentos e avaliações já registradas.
-  // As previsões são calculadas a partir dos campos de cada experimento; não dependem
-  // da existência prévia de uma ficha em lab_evaluations.
+  // Aviso rápido: somente a próxima etapa pendente de cada experimento.
+  // A timeline individual continua responsável por exibir o histórico completo.
   const [{data:evaluations,error},{data:dashboardExperiments,error:experimentsError}]=await Promise.all([
     supabase.from("lab_evaluations").select("*").order("due_date"),
     supabase.from("lab_experiments").select("*").not("maceration_start_at","is",null)
@@ -729,48 +728,55 @@ async function loadDashboard() {
   const today=new Date();today.setHours(0,0,0,0);
   const todayKey=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
   const evaluationByKey=new Map((evaluations||[]).map(item=>[item.experiment_id+"|"+Number(item.day_after_filtration),item]));
-  const milestones=[];
-  const addMilestone=(experiment,date,label,kind,status="")=>{
-    if(!date)return;
-    const key=String(date).slice(0,10);
-    const overdue=key<todayKey;
-    if(kind==="actual"&&overdue)return;
-    milestones.push({experiment,date:key,label,kind,status:overdue?"Prazo previsto ultrapassado":(status||(kind==="actual"?"Registrada":"Data prevista")),overdue});
-  };
+  const nextSteps=[];
   (dashboardExperiments||[]).forEach(experiment=>{
     if(!experiment.maceration_start_at||["completed","archived"].includes(experiment.status))return;
-    const filtrationForecast=dateAfter(experiment.maceration_start_at,experiment.planned_maceration_days??30);
-    const filtrationDate=experiment.filtration_at||filtrationForecast;
+    const addNext=(date,label,status="Data prevista")=>{
+      if(!date)return;
+      const key=String(date).slice(0,10);
+      const overdue=key<todayKey;
+      nextSteps.push({experiment,date:key,label,status:overdue?"Prazo ultrapassado":status,overdue});
+    };
+
+    // 1. Enquanto não houver filtragem registrada, a próxima etapa é a filtragem.
     if(!experiment.filtration_at){
-      addMilestone(experiment,filtrationForecast,"Término da maceração e filtragem","forecast");
-      addMilestone(experiment,filtrationForecast,"Início previsto do repouso","forecast");
+      addNext(dateAfter(experiment.maceration_start_at,experiment.planned_maceration_days??30),"Término da maceração e filtragem");
+      return;
     }
-    if(filtrationDate){
-      const restStart=experiment.rest_started_at||experiment.filtration_at||filtrationDate;
-      const restEnd=dateAfter(restStart,experiment.planned_rest_days??7);
-      if(!experiment.rest_started_at&&!experiment.filtration_at){
-        // A data de início do repouso coincide com a filtragem prevista; já indicada acima.
-      } else if(!experiment.rest_started_at&&experiment.filtration_at){
-        addMilestone(experiment,experiment.filtration_at,"Início do repouso","actual");
-      }
-      addMilestone(experiment,restEnd,"Término previsto do repouso","forecast");
-      (experiment.olfactory_analysis_days||[7,14,21]).forEach(day=>{
-        const saved=evaluationByKey.get(experiment.id+"|"+Number(day));
-        if(saved?.status==="completed"||saved?.status==="skipped")return;
-        const due=saved?.due_date||(experiment.filtration_at?dateAfter(experiment.filtration_at,Number(day)):dateAfter(filtrationForecast,Number(day)));
-        addMilestone(experiment,due,"Avaliação olfativa — "+day+"º dia","forecast",saved?.status==="pending"?"Agendada":"");
-      });
+
+    // 2. Após a filtragem, o próximo marco é o fim do repouso.
+    const restStart=experiment.rest_started_at||experiment.filtration_at;
+    const restEnd=dateAfter(restStart,experiment.planned_rest_days??7);
+    if(restEnd&&String(restEnd).slice(0,10)>=todayKey){
+      addNext(restEnd,"Término do repouso");
+      return;
+    }
+
+    // 3. Repouso encerrado: mostrar apenas a primeira avaliação ainda não concluída.
+    const upcomingEvaluation=(experiment.olfactory_analysis_days||[7,14,21])
+      .map(day=>({day:Number(day),saved:evaluationByKey.get(experiment.id+"|"+Number(day))}))
+      .filter(item=>item.saved?.status!=="completed"&&item.saved?.status!=="skipped")
+      .map(item=>({
+        ...item,
+        due:item.saved?.due_date||dateAfter(experiment.filtration_at,item.day)
+      }))
+      .filter(item=>item.due)
+      .sort((a,b)=>String(a.due).localeCompare(String(b.due)))[0];
+    if(upcomingEvaluation){
+      addNext(upcomingEvaluation.due,"Avaliação olfativa — "+upcomingEvaluation.day+"º dia",upcomingEvaluation.saved?.status==="pending"?"Agendada":"Data prevista");
     }
   });
-  milestones.sort((a,b)=>a.date.localeCompare(b.date)||a.experiment.code.localeCompare(b.experiment.code));
-  if(!milestones.length){
-    $("[data-upcoming]").innerHTML='<div class="lab-empty">Não há próximas etapas calculadas. Cadastre o início da maceração de um experimento para gerar as previsões.</div>';
+
+  nextSteps.sort((a,b)=>a.date.localeCompare(b.date)||String(a.experiment.code).localeCompare(String(b.experiment.code)));
+  if(!nextSteps.length){
+    $("[data-upcoming]").innerHTML='<div class="lab-empty">Não há próximas etapas pendentes para os experimentos em acompanhamento.</div>';
     return;
   }
   $("[data-upcoming]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Experimento</th><th>Próxima etapa</th><th>Situação</th><th></th></tr></thead><tbody>'+
-    milestones.map(item=>'<tr><td>'+fmtDate(item.date)+'</td><td><strong>'+safe(item.experiment.code)+'</strong> — '+safe(item.experiment.title)+'</td><td>'+safe(item.label)+'</td><td><span class="lab-chip">'+safe(item.status)+'</span>'+(item.kind==="forecast"&&!item.overdue?'<div class="lab-muted">Previsão</div>':'')+'</td><td><button type="button" data-upcoming-open="'+safe(item.experiment.id)+'">Abrir</button></td></tr>').join("")+
+    nextSteps.map(item=>'<tr><td>'+fmtDate(item.date)+'</td><td><strong>'+safe(item.experiment.code)+'</strong> — '+safe(item.experiment.title)+'</td><td>'+safe(item.label)+'</td><td><span class="lab-chip">'+safe(item.status)+'</span></td><td><button type="button" data-upcoming-open="'+safe(item.experiment.id)+'">Abrir</button></td></tr>').join("")+
     '</tbody></table></div>';
   $("[data-upcoming-open]").forEach(b=>b.addEventListener("click",()=>{switchTab("experimentos");openExperiment(b.dataset.upcomingOpen);}));
+
 }
 
 async function loadAudit() {
