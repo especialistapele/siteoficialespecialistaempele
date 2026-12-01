@@ -294,38 +294,31 @@ async function renderRecent() {
     target.innerHTML = '<div class="lab-empty">Ainda não há experimentos registrados.</div>';
     return;
   }
-  target.innerHTML = '<div class="lab-empty">Montando linhas do tempo…</div>';
-  const ids = rows.map(e => e.id);
-  const [eventsRes, evaluationsRes] = await Promise.all([
-    supabase.from("lab_events").select("id,experiment_id,event_type,title,occurred_at,description").in("experiment_id",ids).order("occurred_at",{ascending:true}),
-    supabase.from("lab_evaluations").select("id,experiment_id,day_after_filtration,due_date,evaluated_at,status").in("experiment_id",ids).order("day_after_filtration",{ascending:true})
-  ]);
-  if (eventsRes.error || evaluationsRes.error) {
-    target.innerHTML = '<div class="lab-empty">Não foi possível carregar as etapas dos experimentos.</div>';
-    return;
-  }
-  const eventsByExperiment = new Map(ids.map(id => [id, []]));
-  (eventsRes.data || []).forEach(item => eventsByExperiment.get(item.experiment_id)?.push(item));
-  const evaluationsByExperiment = new Map(ids.map(id => [id, []]));
-  (evaluationsRes.data || []).forEach(item => evaluationsByExperiment.get(item.experiment_id)?.push(item));
+  const forecastDate = (start, days) => {
+    if (!start) return null;
+    const date = new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(start) ? start + "T12:00:00" : start);
+    if (Number.isNaN(date.getTime())) return null;
+    date.setDate(date.getDate() + Number(days || 0));
+    const pad = n => String(n).padStart(2,"0");
+    return date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate());
+  };
   target.innerHTML = rows.map(e => {
     const timeline = [];
-    if (e.maceration_start_at) timeline.push({label:"Início da maceração",date:e.maceration_start_at,done:true});
-    if (e.filtration_at) timeline.push({label:"Filtragem",date:e.filtration_at,done:true});
-    if (e.rest_started_at) timeline.push({label:"Repouso",date:e.rest_started_at,done:true});
-    (evaluationsByExperiment.get(e.id) || []).forEach(item => timeline.push({
-      label:item.day_after_filtration+"º dia",date:item.evaluated_at||item.due_date,
-      done:item.status==="completed",pending:item.status!=="completed"
-    }));
-    (eventsByExperiment.get(e.id) || []).forEach(item => {
-      const eventTitle = (item.title || "").trim().toLocaleLowerCase("pt-BR");
-      if (["filtration","rest_started","evaluation_due","experiment_created","created"].includes(item.event_type) || eventTitle === "experimento criado") return;
-      timeline.push({label:item.title||"Registro",date:item.occurred_at,done:true});
-    });
-    timeline.sort((a,b)=>new Date(a.date||0)-new Date(b.date||0));
-    const unique=timeline.filter((item,index,list)=>index===0||item.label+"|"+item.date!==list[index-1].label+"|"+list[index-1].date);
-    const currentLabel=labelStatus[e.status]||e.status||"Em acompanhamento";
-    return '<article class="lab-recent-timeline-card"><div class="lab-recent-timeline-head"><div><strong>'+safe(e.code)+'</strong><h3>'+safe(e.title)+'</h3><small>Início da maceração: '+(e.maceration_start_at?fmtDate(e.maceration_start_at):'Não informado')+'</small></div><span class="lab-chip">'+safe(currentLabel)+'</span></div><div class="lab-horizontal-timeline" role="list" aria-label="Etapas do experimento '+safe(e.code)+'">'+unique.map(item=>'<div class="lab-timeline-step '+(item.done?'is-done':item.pending?'is-current':'is-pending')+'" role="listitem"><span class="lab-timeline-node" aria-hidden="true"></span><strong>'+safe(item.label)+'</strong><small>'+fmtDate(item.date)+'</small>'+(item.label==="Início da maceração"&&e.created_at?'<small class="lab-timeline-created">Criado no sistema em '+fmtDate(e.created_at)+'</small>':'')+'</div>').join("")+'</div><div class="lab-recent-timeline-actions"><button type="button" data-recent-open="'+safe(e.id)+'">Abrir experimento</button></div></article>';
+    const startDate = e.maceration_start_at;
+    if (startDate) {
+      timeline.push({label:"Início da maceração",date:startDate,kind:"actual"});
+      const macerationDays = Number(e.planned_maceration_days ?? 30);
+      const filtrationForecast = forecastDate(startDate, macerationDays);
+      if (filtrationForecast) {
+        timeline.push({label:"Previsão de término da maceração / filtragem",date:filtrationForecast,kind:"forecast"});
+        (e.olfactory_analysis_days || [7,14,21]).forEach(day => {
+          const evaluationForecast = forecastDate(filtrationForecast, Number(day));
+          if (evaluationForecast) timeline.push({label:"Previsão da análise — "+day+"º dia",date:evaluationForecast,kind:"forecast"});
+        });
+      }
+    }
+    const currentLabel = labelStatus[e.status] || e.status || "Em acompanhamento";
+    return '<article class="lab-recent-timeline-card"><div class="lab-recent-timeline-head"><div><strong>'+safe(e.code)+'</strong><h3>'+safe(e.title)+'</h3><small>Início da maceração: '+(startDate?fmtDate(startDate):'Não informado')+'</small></div><span class="lab-chip">'+safe(currentLabel)+'</span></div><div class="lab-horizontal-timeline" role="list" aria-label="Etapas previstas do experimento '+safe(e.code)+'">'+(timeline.length?timeline.map(item=>'<div class="lab-timeline-step '+(item.kind==="actual"?'is-done':'is-pending')+'" role="listitem"><span class="lab-timeline-node" aria-hidden="true"></span><strong>'+safe(item.label)+'</strong><small>'+fmtDate(item.date)+'</small>'+(item.kind==="actual"&&e.created_at?'<small class="lab-timeline-created">Criado no sistema em '+fmtDate(e.created_at)+'</small>':'')+(item.kind==="forecast"?'<small class="lab-timeline-created">Data prevista</small>':'')+'</div>').join(""):'<p class="lab-muted">Informe a data de início da maceração para calcular as próximas etapas previstas.</p>')+'</div><div class="lab-recent-timeline-actions"><button type="button" data-recent-open="'+safe(e.id)+'">Abrir experimento</button></div></article>';
   }).join("");
   $("[data-recent-open]",target).forEach(button=>button.addEventListener("click",()=>{switchTab("experimentos");openExperiment(button.dataset.recentOpen);}));
 }
