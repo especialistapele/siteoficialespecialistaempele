@@ -654,6 +654,20 @@ async function openExperiment(id) {
     const filtrationPayload={filtration_at:new Date(date).toISOString(),status:"filtered",yield_amount:volume===""?null:Number(volume),yield_unit:f.elements.filtration_unit.value.trim()||"mL",filtration_color_transparency:f.elements.filtration_color.value.trim()||null,filtration_sediments:f.elements.filtration_sediments.value.trim()||null,filtration_olfactory_intensity:intensity===""?null:Number(intensity),filtration_olfactory_quality:f.elements.filtration_quality.value.trim()||null,conclusion:f.elements.filtration_conclusion.value.trim()||null,olfactory_interesting:f.elements.olfactory_interesting.checked,olfactory_very_intense:f.elements.olfactory_very_intense.checked,olfactory_weak:f.elements.olfactory_weak.checked,olfactory_herbal:f.elements.olfactory_herbal.checked,olfactory_floral:f.elements.olfactory_floral.checked,olfactory_spicy:f.elements.olfactory_spicy.checked,needs_investigation:f.elements.needs_investigation.checked,filtration_comments:f.elements.filtration_comments.value.trim()||null};
     const {error}=await supabase.from("lab_experiments").update(filtrationPayload).eq("id",id);
     if(error)return show("Erro ao salvar o registro da filtração: "+error.message,"erro");
+    const configuredDays=experiment.olfactory_analysis_days||[7,14,21];
+    for(const day of configuredDays){
+      const dueDate=dateAfter(new Date(date).toISOString(),Number(day));
+      const {data:existing,error:readError}=await supabase.from("lab_evaluations").select("id,status").eq("experiment_id",id).eq("day_after_filtration",day).maybeSingle();
+      if(readError)throw readError;
+      if(existing?.status==="completed")continue;
+      if(existing){
+        const {error:updateError}=await supabase.from("lab_evaluations").update({due_date:dueDate,status:"pending"}).eq("id",existing.id);
+        if(updateError)throw updateError;
+      }else{
+        const {error:insertError}=await supabase.from("lab_evaluations").insert({experiment_id:id,day_after_filtration:day,due_date:dueDate,status:"pending"});
+        if(insertError)throw insertError;
+      }
+    }
     await supabase.from("lab_events").insert({experiment_id:id,event_type:"filtration",occurred_at:new Date(date).toISOString(),title:"Filtragem registrada",description:"Início automático do período de repouso e criação das avaliações.",created_by:contexto.session.user.id});
     await supabase.from("lab_events").insert({experiment_id:id,event_type:"rest_started",occurred_at:new Date(date).toISOString(),title:"Início do repouso",description:"Agenda de análises olfativas criada conforme o planejamento individual deste experimento.",created_by:contexto.session.user.id});
     await loadExperiments(); await openExperiment(id); await loadDashboard();
@@ -703,14 +717,56 @@ async function loadDashboard() {
   $("[data-stat=experiments]").textContent=e.count??"—";
   $("[data-stat=pending]").textContent=p.count??"—";
   renderStockAlerts();
-  const {data,error}=await supabase.from("lab_evaluations").select("*").eq("status","pending").order("due_date").limit(8);
-  if(error){$("[data-upcoming]").textContent="Não foi possível carregar as avaliações.";return;}
-  if(!data?.length){$("[data-upcoming]").innerHTML='<div class="lab-empty">Nenhuma avaliação pendente no momento.</div>';return;}
-  const expIds=[...new Set(data.map(x=>x.experiment_id))];
-  const {data:exps}=await supabase.from("lab_experiments").select("id,code,title").in("id",expIds);
-  const map=new Map((exps||[]).map(x=>[x.id,x]));
-  $("[data-upcoming]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Experimento</th><th>Avaliação</th><th></th></tr></thead><tbody>'+data.map(x=>{const ex=map.get(x.experiment_id)||{};return '<tr><td>'+fmtDate(x.due_date)+'</td><td>'+safe(ex.code||"")+' — '+safe(ex.title||"")+'</td><td>'+x.day_after_filtration+'º dia</td><td><button type="button" data-upcoming-open="'+safe(x.experiment_id)+'">Abrir</button></td></tr>';}).join("")+'</tbody></table></div>';
-  $$("[data-upcoming-open]").forEach(b=>b.addEventListener("click",()=>{switchTab("experimentos");openExperiment(b.dataset.upcomingOpen);}));
+
+  // O painel reúne marcos previstos dos experimentos e avaliações já registradas.
+  // As previsões são calculadas a partir dos campos de cada experimento; não dependem
+  // da existência prévia de uma ficha em lab_evaluations.
+  const {data:evaluations,error}=await supabase.from("lab_evaluations").select("*").order("due_date");
+  if(error){$("[data-upcoming]").textContent="Não foi possível carregar as próximas etapas.";return;}
+  const today=new Date();today.setHours(0,0,0,0);
+  const todayKey=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+  const evaluationByKey=new Map((evaluations||[]).map(item=>[item.experiment_id+"|"+Number(item.day_after_filtration),item]));
+  const milestones=[];
+  const addMilestone=(experiment,date,label,kind,status="")=>{
+    if(!date)return;
+    const key=String(date).slice(0,10);
+    const overdue=key<todayKey;
+    milestones.push({experiment,date:key,label,kind,status:status||(overdue?"Prazo previsto ultrapassado":kind==="actual"?"Registrada":"Data prevista"),overdue});
+  };
+  state.experiments.forEach(experiment=>{
+    if(!experiment.maceration_start_at||["completed","archived"].includes(experiment.status))return;
+    const filtrationForecast=dateAfter(experiment.maceration_start_at,experiment.planned_maceration_days??30);
+    const filtrationDate=experiment.filtration_at||filtrationForecast;
+    if(!experiment.filtration_at){
+      addMilestone(experiment,filtrationForecast,"Término da maceração e filtragem","forecast");
+      addMilestone(experiment,filtrationForecast,"Início previsto do repouso","forecast");
+    }
+    if(filtrationDate){
+      const restStart=experiment.rest_started_at||experiment.filtration_at||filtrationDate;
+      const restEnd=dateAfter(restStart,experiment.planned_rest_days??7);
+      if(!experiment.rest_started_at&&!experiment.filtration_at){
+        // A data de início do repouso coincide com a filtragem prevista; já indicada acima.
+      } else if(!experiment.rest_started_at&&experiment.filtration_at){
+        addMilestone(experiment,experiment.filtration_at,"Início do repouso","actual");
+      }
+      addMilestone(experiment,restEnd,"Término previsto do repouso","forecast");
+      (experiment.olfactory_analysis_days||[7,14,21]).forEach(day=>{
+        const saved=evaluationByKey.get(experiment.id+"|"+Number(day));
+        if(saved?.status==="completed"||saved?.status==="skipped")return;
+        const due=saved?.due_date||(experiment.filtration_at?dateAfter(experiment.filtration_at,Number(day)):dateAfter(filtrationForecast,Number(day)));
+        addMilestone(experiment,due,"Avaliação olfativa — "+day+"º dia","forecast",saved?.status==="pending"?"Agendada":"");
+      });
+    }
+  });
+  milestones.sort((a,b)=>a.date.localeCompare(b.date)||a.experiment.code.localeCompare(b.experiment.code));
+  if(!milestones.length){
+    $("[data-upcoming]").innerHTML='<div class="lab-empty">Não há próximas etapas calculadas. Cadastre o início da maceração de um experimento para gerar as previsões.</div>';
+    return;
+  }
+  $("[data-upcoming]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Experimento</th><th>Próxima etapa</th><th>Situação</th><th></th></tr></thead><tbody>'+
+    milestones.map(item=>'<tr><td>'+fmtDate(item.date)+'</td><td><strong>'+safe(item.experiment.code)+'</strong> — '+safe(item.experiment.title)+'</td><td>'+safe(item.label)+'</td><td><span class="lab-chip">'+safe(item.status)+'</span>'+(item.kind==="forecast"&&!item.overdue?'<div class="lab-muted">Previsão</div>':'')+'</td><td><button type="button" data-upcoming-open="'+safe(item.experiment.id)+'">Abrir</button></td></tr>').join("")+
+    '</tbody></table></div>';
+  $("[data-upcoming-open]").forEach(b=>b.addEventListener("click",()=>{switchTab("experimentos");openExperiment(b.dataset.upcomingOpen);}));
 }
 
 async function loadAudit() {
