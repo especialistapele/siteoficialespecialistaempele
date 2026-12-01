@@ -623,6 +623,52 @@ async function openExperiment(id) {
   const experiment = state.experiments.find(e => e.id === id);
   if (!experiment) return;
   state.selected = experiment;
+
+  // Reconciliação automática: a programação do cadastro é a fonte única das fichas olfativas.
+  // Executada ao abrir a ficha para recuperar avaliações que não tenham sido criadas na filtração.
+  if (experiment.filtration_at) {
+    try {
+      const configuredDays = configuredOlfactoryDays(experiment);
+      for (const day of configuredDays) {
+        const dueDate = evaluationDateFromFiltration(experiment.filtration_at, day);
+        const { data: existing, error: readError } = await supabase
+          .from("lab_evaluations")
+          .select("id,status")
+          .eq("experiment_id", id)
+          .eq("day_after_filtration", day)
+          .maybeSingle();
+        if (readError) throw readError;
+
+        if (!existing) {
+          const { error: insertError } = await supabase.from("lab_evaluations").insert({
+            experiment_id: id,
+            day_after_filtration: day,
+            due_date: dueDate,
+            status: "pending"
+          });
+          if (insertError) throw insertError;
+        } else if (existing.status === "pending") {
+          const { error: updateError } = await supabase.from("lab_evaluations")
+            .update({ due_date: dueDate })
+            .eq("id", existing.id);
+          if (updateError) throw updateError;
+        }
+      }
+
+      // Retira apenas pendências fora do cronograma atual; preserva concluídas e não realizadas.
+      if (configuredDays.length) {
+        const { error: cleanupError } = await supabase.from("lab_evaluations")
+          .delete()
+          .eq("experiment_id", id)
+          .eq("status", "pending")
+          .not("day_after_filtration", "in", "(" + configuredDays.join(",") + ")");
+        if (cleanupError) throw cleanupError;
+      }
+    } catch (error) {
+      return show("Não foi possível sincronizar as fichas da Etapa Olfativa: " + error.message, "erro");
+    }
+  }
+
   const [eventsRes, evalRes, diaryRes, materialsRes, lotsRes] = await Promise.all([
     supabase.from("lab_events").select("*").eq("experiment_id",id).order("occurred_at",{ascending:false}),
     supabase.from("lab_evaluations").select("*").eq("experiment_id",id).order("day_after_filtration"),
