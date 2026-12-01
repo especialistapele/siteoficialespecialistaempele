@@ -731,16 +731,33 @@ async function loadDashboard() {
   const nextSteps=[];
   (dashboardExperiments||[]).forEach(experiment=>{
     if(!experiment.maceration_start_at||["completed","archived"].includes(experiment.status))return;
-    const addNext=(date,label,status="Data prevista")=>{
+    const addNext=(date,label,status="Data prevista",keepStatus=false)=>{
       if(!date)return;
       const key=String(date).slice(0,10);
       const overdue=key<todayKey;
-      nextSteps.push({experiment,date:key,label,status:overdue?"Prazo ultrapassado":status,overdue});
+      nextSteps.push({experiment,date:key,label,status:keepStatus?status:(overdue?"Prazo ultrapassado":status),overdue});
     };
 
-    // 1. Enquanto não houver filtragem registrada, a próxima etapa é a filtragem.
+    // 1. Enquanto não houver filtragem registrada, mostrar a contagem real
+    // dos dias desde a data de início da maceração cadastrada no experimento.
     if(!experiment.filtration_at){
-      addNext(dateAfter(experiment.maceration_start_at,experiment.planned_maceration_days??30),"Fim da maceração ("+(experiment.planned_maceration_days??30)+" dias) — filtragem");
+      const duration=Number(experiment.planned_maceration_days??30);
+      const startKey=String(experiment.maceration_start_at).slice(0,10);
+      const startDate=new Date(startKey+"T12:00:00");
+      const todayDate=new Date(todayKey+"T12:00:00");
+      const elapsed=Math.floor((todayDate-startDate)/86400000);
+      const remaining=duration-elapsed;
+      let macerationStatus;
+      if(elapsed<0){
+        macerationStatus="Inicia em "+Math.abs(elapsed)+" dia(s)";
+      }else if(remaining>0){
+        macerationStatus="Dia "+(elapsed+1)+" de "+duration+" — faltam "+remaining+" dia(s)";
+      }else if(remaining===0){
+        macerationStatus="Prazo de "+duration+" dias vence hoje";
+      }else{
+        macerationStatus="Prazo ultrapassado há "+Math.abs(remaining)+" dia(s)";
+      }
+      addNext(dateAfter(experiment.maceration_start_at,duration),"Fim da maceração ("+duration+" dias) — filtragem",macerationStatus,true);
       return;
     }
 
