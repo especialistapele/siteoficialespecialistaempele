@@ -309,8 +309,8 @@ async function renderRecent() {
   const evaluationsByExperiment = new Map(ids.map(id => [id, []]));
   (evaluationsRes.data || []).forEach(item => evaluationsByExperiment.get(item.experiment_id)?.push(item));
   target.innerHTML = rows.map(e => {
-    const timeline = [{label:"Cadastro",date:e.created_at,done:true}];
-    if (e.maceration_start_at) timeline.push({label:"Maceração",date:e.maceration_start_at,done:true});
+    const timeline = [];
+    if (e.maceration_start_at) timeline.push({label:"Início da maceração",date:e.maceration_start_at,done:true});
     if (e.filtration_at) timeline.push({label:"Filtragem",date:e.filtration_at,done:true});
     if (e.rest_started_at) timeline.push({label:"Repouso",date:e.rest_started_at,done:true});
     (evaluationsByExperiment.get(e.id) || []).forEach(item => timeline.push({
@@ -324,7 +324,7 @@ async function renderRecent() {
     timeline.sort((a,b)=>new Date(a.date||0)-new Date(b.date||0));
     const unique=timeline.filter((item,index,list)=>index===0||item.label+"|"+item.date!==list[index-1].label+"|"+list[index-1].date);
     const currentLabel=labelStatus[e.status]||e.status||"Em acompanhamento";
-    return '<article class="lab-recent-timeline-card"><div class="lab-recent-timeline-head"><div><strong>'+safe(e.code)+'</strong><h3>'+safe(e.title)+'</h3><small>Início: '+fmtDate(e.maceration_start_at||e.created_at)+'</small></div><span class="lab-chip">'+safe(currentLabel)+'</span></div><div class="lab-horizontal-timeline" role="list" aria-label="Etapas do experimento '+safe(e.code)+'">'+unique.map(item=>'<div class="lab-timeline-step '+(item.done?'is-done':item.pending?'is-current':'is-pending')+'" role="listitem"><span class="lab-timeline-node" aria-hidden="true"></span><strong>'+safe(item.label)+'</strong><small>'+fmtDate(item.date)+'</small></div>').join("")+'</div><div class="lab-recent-timeline-actions"><button type="button" data-recent-open="'+safe(e.id)+'">Abrir experimento</button></div></article>';
+    return '<article class="lab-recent-timeline-card"><div class="lab-recent-timeline-head"><div><strong>'+safe(e.code)+'</strong><h3>'+safe(e.title)+'</h3><small>Início da maceração: '+(e.maceration_start_at?fmtDate(e.maceration_start_at):'Não informado')+'</small></div><span class="lab-chip">'+safe(currentLabel)+'</span></div><div class="lab-horizontal-timeline" role="list" aria-label="Etapas do experimento '+safe(e.code)+'">'+unique.map(item=>'<div class="lab-timeline-step '+(item.done?'is-done':item.pending?'is-current':'is-pending')+'" role="listitem"><span class="lab-timeline-node" aria-hidden="true"></span><strong>'+safe(item.label)+'</strong><small>'+fmtDate(item.date)+'</small></div>').join("")+'</div><div class="lab-recent-timeline-actions"><button type="button" data-recent-open="'+safe(e.id)+'">Abrir experimento</button></div></article>';
   }).join("");
   $("[data-recent-open]",target).forEach(button=>button.addEventListener("click",()=>{switchTab("experimentos");openExperiment(button.dataset.recentOpen);}));
 }
