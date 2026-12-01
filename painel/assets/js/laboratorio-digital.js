@@ -16,7 +16,7 @@ configurarBotaoSair();
 const flash = document.querySelector("[data-flash]");
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const state = { materials: [], equipment: [], movements: [], experiments: [], selected: null, editingMaterialId: null, editingEquipmentId: null, events: [], evaluations: [], diary: [], pendingExperimentPayload: null, pendingExperimentMaterials: null };
+const state = { materials: [], materialLots: [], equipment: [], movements: [], experiments: [], selected: null, editingMaterialId: null, editingEquipmentId: null, events: [], evaluations: [], diary: [], pendingExperimentPayload: null, pendingExperimentMaterials: null };
 const labelStatus = { draft:"Rascunho", macerating:"Em maceração", filtered:"Filtrado", resting:"Em repouso", completed:"Concluído", archived:"Arquivado" };
 const fmtDate = value => value ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T12:00:00" : value).toLocaleDateString("pt-BR") : "—";
 const fmtDateTime = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
@@ -66,11 +66,35 @@ async function loadMaterials() {
   const { data, error } = await supabase.from("lab_raw_materials").select("*").order("name");
   if (error) throw error;
   state.materials = data || [];
+  const { data: lots, error: lotsError } = await supabase.from("lab_material_lots")
+    .select("id,raw_material_id,lot_code,supplier,quantity_received,quantity_available,unit,status,received_at,notes,raw_material:lab_raw_materials(name)")
+    .order("created_at");
+  if (lotsError) throw lotsError;
+  state.materialLots = lots || [];
+  renderRawMaterialStock();
   renderMaterials();
   $("#exp-material").innerHTML = '<option value="">Não vincular agora</option>' + state.materials.filter(x => x.active).map(x => '<option value="' + safe(x.id) + '">' + safe(x.name) + (x.botanical_name ? " — " + safe(x.botanical_name) : "") + '</option>').join("");
   updateExperimentMaterialAvailability();
   renderStockAlerts(); renderPurchases(); refreshStockItemOptions();
 }
+function renderRawMaterialStock() {
+  const target = $("[data-raw-material-stock]");
+  if (!target) return;
+  const visibleLots = state.materialLots.filter(lot =>
+    Number(lot.quantity_received || 0) > 0 || Number(lot.quantity_available || 0) > 0
+  );
+  target.innerHTML = visibleLots.length ? visibleLots.map(lot => {
+    const available = Number(lot.quantity_available || 0);
+    const received = Number(lot.quantity_received || 0);
+    const status = lot.status === "available" && available > 0 ? "Disponível" : "Esgotado / encerrado";
+    return '<tr><td><strong>' + safe(lot.raw_material?.name || "Matéria-prima") + '</strong></td>' +
+      '<td>' + safe(lot.lot_code || "—") + '</td><td>' + safe(lot.supplier || "—") + '</td>' +
+      '<td>' + safe(received.toLocaleString("pt-BR")) + ' ' + safe(lot.unit || "—") + '</td>' +
+      '<td><strong>' + safe(available.toLocaleString("pt-BR")) + ' ' + safe(lot.unit || "—") + '</strong></td>' +
+      '<td><span class="lab-chip">' + status + '</span></td></tr>';
+  }).join("") : '<tr><td colspan="6" class="lab-empty">Nenhum lote de matéria-prima cadastrado.</td></tr>';
+}
+
 function renderMaterials() {
   const term = ($("#search-materials")?.value || "").toLocaleLowerCase("pt-BR");
   const list = state.materials.filter(m => [m.name,m.botanical_name,m.supplier,m.origin,m.lot_number].join(" ").toLocaleLowerCase("pt-BR").includes(term));
