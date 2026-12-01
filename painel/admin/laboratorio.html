@@ -36,6 +36,24 @@
           .lab-evaluation-icon{font-size:23px;color:#a77c45}
           .lab-evaluation-shortcut small{color:#766d63}
           .lab-eval{scroll-margin-top:24px}
+          .lab-recent-experiments [data-recent]{display:grid;gap:14px;margin-top:16px}
+          .lab-recent-timeline-card{border:1px solid #e9e5dc;border-radius:14px;padding:16px 18px;background:linear-gradient(135deg,#fff 0%,#fbfaf7 100%);min-width:0}
+          .lab-recent-timeline-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+          .lab-recent-timeline-head>div>strong{font-size:12px;letter-spacing:.08em;color:#987342}
+          .lab-recent-timeline-head h3{font-size:16px;margin:4px 0}
+          .lab-recent-timeline-head small,.lab-timeline-step small{display:block;color:#77736b;font-size:12px;margin-top:4px}
+          .lab-horizontal-timeline{display:flex;align-items:flex-start;overflow-x:auto;padding:18px 4px 12px;scrollbar-width:thin}
+          .lab-timeline-step{position:relative;display:flex;flex:1 0 112px;min-width:112px;flex-direction:column;align-items:center;text-align:center;padding:0 8px}
+          .lab-timeline-step:not(:last-child)::after{content:"";position:absolute;z-index:0;left:calc(50% + 7px);right:calc(-50% + 7px);top:6px;height:2px;background:#dedbd3}
+          .lab-timeline-step.is-done:not(:last-child)::after{background:#8ca995}
+          .lab-timeline-node{position:relative;z-index:1;width:14px;height:14px;border-radius:50%;border:3px solid #c9c5bb;background:#fff;margin-bottom:8px}
+          .lab-timeline-step.is-done .lab-timeline-node{border-color:#668b70;background:#668b70;box-shadow:0 0 0 3px #e8f0e9}
+          .lab-timeline-step.is-current .lab-timeline-node{border-color:#b58a45;background:#fff;box-shadow:0 0 0 4px #f5eddf}
+          .lab-timeline-step strong{font-size:12px;color:#383a35;line-height:1.35}
+          .lab-timeline-step.is-pending strong{color:#88857d;font-weight:500}
+          .lab-recent-timeline-actions{display:flex;justify-content:flex-end}
+          .lab-recent-timeline-actions button{border:0;background:transparent;color:#8c6838;font-weight:600;cursor:pointer;padding:6px 0}
+          @media(max-width:600px){.lab-recent-timeline-card{padding:14px}.lab-timeline-step{flex-basis:100px;min-width:100px}}
         </style>
 </head>
 <body>
@@ -70,7 +88,7 @@
         </div>
         <div class="lab-card" style="margin-top:18px"><h2>Alertas de estoque</h2><div data-stock-alerts class="lab-empty">Verificando estoque…</div></div>
         <div class="lab-card"><h2>Próximas avaliações</h2><div data-upcoming class="lab-empty">Carregando agenda experimental…</div></div>
-        <div class="lab-card"><h2>Experimentos recentes</h2><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Código</th><th>Experimento</th><th>Etapa</th><th>Início</th></tr></thead><tbody data-recent><tr><td colspan="4">Carregando…</td></tr></tbody></table></div></div>
+        <div class="lab-card lab-recent-experiments"><h2>Experimentos recentes</h2><p class="lab-muted">Acompanhe a evolução de cada experimento em sua própria linha do tempo.</p><div data-recent><div class="lab-empty">Carregando…</div></div></div>
       </section>
 
       <section class="lab-panel" id="painel-materias-primas">
