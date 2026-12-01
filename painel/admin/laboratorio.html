@@ -26,6 +26,20 @@
 .lab-checks label:hover{border-color:#b9a77d;background:#fcfbf7}
 .lab-checks input[type="checkbox"]{appearance:auto;-webkit-appearance:checkbox;flex:0 0 17px;width:17px;height:17px;min-width:17px;margin:0;accent-color:#876a32;cursor:pointer}
 @media(max-width:600px){.lab-checks{grid-template-columns:1fr}.lab-checks label{min-height:46px}}
+
+/* Navegação superior: grade fluida, equilibrada e com ícones */
+.lab-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin:26px 0 30px;width:100%;align-items:stretch}
+.lab-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:92px;padding:13px 12px!important;border:1px solid #e2dfd5;background:linear-gradient(180deg,#fff 0%,#fbfaf7 100%);color:#46534b;border-radius:14px;font-size:13px;line-height:1.3;font-weight:650;text-align:center;white-space:normal;box-shadow:0 2px 7px #26312d08;transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.lab-tab:hover{border-color:#c7b58f;background:#fff;box-shadow:0 5px 14px #26312d12;transform:translateY(-1px)}
+.lab-tab.active{background:linear-gradient(145deg,#303d35 0%,#202b25 100%);color:#f8f4eb;border-color:#303d35;box-shadow:0 5px 14px #26312d20}
+.lab-tab-icon{width:22px;height:22px;flex:0 0 22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:#987747}
+.lab-tab.active .lab-tab-icon{color:#e2c58e}
+.lab-tab span{display:block;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:1100px){.lab-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}}
+@media(max-width:760px){.lab-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.lab-tab{min-height:88px;font-size:12px;padding:11px 8px!important}}
+@media(max-width:520px){.lab-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px 0 24px}.lab-tab{min-height:82px;gap:7px}.lab-tab-icon{width:21px;height:21px;flex-basis:21px}}
+@media(prefers-reduced-motion:reduce){.lab-tab{transition:none}.lab-tab:hover{transform:none}}
+
 </style>
 
         <style>
@@ -66,18 +80,18 @@
       </div>
       <div class="aviso-flash" data-flash></div>
       <nav class="lab-tabs" aria-label="Seções do laboratório">
-        <button class="lab-tab active" data-tab="visao-geral">Visão geral</button>
-        <button class="lab-tab" data-tab="materias-primas">Matérias-primas</button>
-        <button class="lab-tab" data-tab="estoque">Estoque de utensílios e movimentações</button>
-        <button class="lab-tab" data-tab="compras">Compras</button>
-        <button class="lab-tab" data-tab="experimentos">Experimentos</button>
-        <button class="lab-tab" data-tab="pesquisa">Pesquisa e comparação</button>
-        <button class="lab-tab" data-tab="historico">Histórico</button>
-        <button class="lab-tab" data-tab="biblioteca">Referências</button>
-        <button class="lab-tab" data-tab="lotes">Lotes</button>
-        <button class="lab-tab" data-tab="formulacoes">Formulações</button>
-        <button class="lab-tab" data-tab="estabilidade">Estabilidade e qualidade</button>
-        <button class="lab-tab" data-tab="calculadoras">Calculadoras</button>
+        <button class="lab-tab active" data-tab="visao-geral"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Visão geral</span></button>
+        <button class="lab-tab" data-tab="materias-primas"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M6 7V4h12v3M5 7l1 13h12l1-13M9 11v5m6-5v5"/></svg><span>Matérias-primas</span></button>
+        <button class="lab-tab" data-tab="estoque"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM8 9h8M8 13h5M8 17h3"/></svg><span>Estoque de utensílios e movimentações</span></button>
+        <button class="lab-tab" data-tab="compras"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16l-1 13H5L4 7Zm4 0V4h8v3M9 11h6"/></svg><span>Compras</span></button>
+        <button class="lab-tab" data-tab="experimentos"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v5m0 0 4-2m-4 2L8 6M5 12h14v8H5zM8 15h8"/></svg><span>Experimentos</span></button>
+        <button class="lab-tab" data-tab="pesquisa"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg><span>Pesquisa e comparação</span></button>
+        <button class="lab-tab" data-tab="historico"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Histórico</span></button>
+        <button class="lab-tab" data-tab="biblioteca"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h6M9 16h6"/></svg><span>Referências</span></button>
+        <button class="lab-tab" data-tab="lotes"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16v13H4zM8 7V4h8v3M8 12h8M8 16h5"/></svg><span>Lotes</span></button>
+        <button class="lab-tab" data-tab="formulacoes"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4zM8 3v6m8-6v6M4 11h16M8 15h3"/></svg><span>Formulações</span></button>
+        <button class="lab-tab" data-tab="estabilidade"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 4 7v5c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7zM8 12l3 3 5-6"/></svg><span>Estabilidade e qualidade</span></button>
+        <button class="lab-tab" data-tab="calculadoras"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Calculadoras</span></button>
       </nav>
 
       <section class="lab-panel active" id="painel-visao-geral">
