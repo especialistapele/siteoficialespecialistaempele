@@ -318,7 +318,8 @@ async function renderRecent() {
       done:item.status==="completed",pending:item.status!=="completed"
     }));
     (eventsByExperiment.get(e.id) || []).forEach(item => {
-      if (["filtration","rest_started","evaluation_due"].includes(item.event_type)) return;
+      const eventTitle = (item.title || "").trim().toLocaleLowerCase("pt-BR");
+      if (["filtration","rest_started","evaluation_due","experiment_created","created"].includes(item.event_type) || eventTitle === "experimento criado") return;
       timeline.push({label:item.title||"Registro",date:item.occurred_at,done:true});
     });
     timeline.sort((a,b)=>new Date(a.date||0)-new Date(b.date||0));
