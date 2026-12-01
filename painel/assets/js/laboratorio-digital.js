@@ -289,7 +289,7 @@ function renderExperiments() {
 }
 async function renderRecent() {
   const target = $("[data-recent]");
-  const rows = state.experiments.slice(0,5);
+  const rows = state.experiments;
   if (!rows.length) {
     target.innerHTML = '<div class="lab-empty">Ainda não há experimentos registrados.</div>';
     return;
