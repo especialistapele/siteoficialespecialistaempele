@@ -320,7 +320,7 @@ async function renderRecent() {
     const currentLabel = labelStatus[e.status] || e.status || "Em acompanhamento";
     return '<article class="lab-recent-timeline-card"><div class="lab-recent-timeline-head"><div><strong>'+safe(e.code)+'</strong><h3>'+safe(e.title)+'</h3><small>Início da maceração: '+(startDate?fmtDate(startDate):'Não informado')+'</small></div><span class="lab-chip">'+safe(currentLabel)+'</span></div><div class="lab-horizontal-timeline" role="list" aria-label="Etapas previstas do experimento '+safe(e.code)+'">'+(timeline.length?timeline.map(item=>'<div class="lab-timeline-step '+(item.kind==="actual"?'is-done':'is-pending')+'" role="listitem"><span class="lab-timeline-node" aria-hidden="true"></span><strong>'+safe(item.label)+'</strong><small>'+fmtDate(item.date)+'</small>'+(item.kind==="actual"&&e.created_at?'<small class="lab-timeline-created">Criado no sistema em '+fmtDate(e.created_at)+'</small>':'')+(item.kind==="forecast"?'<small class="lab-timeline-created">Data prevista</small>':'')+'</div>').join(""):'<p class="lab-muted">Informe a data de início da maceração para calcular as próximas etapas previstas.</p>')+'</div><div class="lab-recent-timeline-actions"><button type="button" data-recent-open="'+safe(e.id)+'">Abrir experimento</button></div></article>';
   }).join("");
-  $("[data-recent-open]",target).forEach(button=>button.addEventListener("click",()=>{switchTab("experimentos");openExperiment(button.dataset.recentOpen);}));
+  $$("[data-recent-open]",target).forEach(button=>button.addEventListener("click",()=>{switchTab("experimentos");openExperiment(button.dataset.recentOpen);}));
 }
 $("[data-experiments]").addEventListener("click", event => {
   const edit = event.target.closest("[data-edit-experiment]");
@@ -642,7 +642,7 @@ async function openExperiment(id) {
   const filtrationToggle=detail.querySelector("[data-toggle-filtration-record]");
   filtrationToggle?.addEventListener("click",()=>{const content=detail.querySelector("#filtration-record-content");const opening=content.hidden;content.hidden=!opening;filtrationToggle.setAttribute("aria-expanded",String(opening));filtrationToggle.textContent=opening?"− Recolher":"＋ Abrir";});
   await loadEvaluationPhotos();
-  $(".lab-evaluation-shortcut[data-open-evaluation]",detail).forEach(button=>button.addEventListener("click",()=>{
+  $$(".lab-evaluation-shortcut[data-open-evaluation]",detail).forEach(button=>button.addEventListener("click",()=>{
     const item=state.evaluations.find(e=>e.id===button.dataset.openEvaluation);
     const target=item?detail.querySelector("#lab-evaluation-"+item.day_after_filtration):null;
     if(target){target.scrollIntoView({behavior:"smooth",block:"start"});target.querySelector("input,select,textarea")?.focus({preventScroll:true});}
@@ -792,7 +792,7 @@ async function loadDashboard() {
   $("[data-upcoming]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Experimento</th><th>Próxima etapa</th><th>Situação</th><th>Ação</th></tr></thead><tbody>'+
     nextSteps.map(item=>'<tr><td>'+fmtDate(item.date)+'</td><td><strong>'+safe(item.experiment.code)+'</strong> — '+safe(item.experiment.title)+'</td><td>'+safe(item.label)+'</td><td><span class="lab-chip">'+safe(item.status)+'</span></td><td>'+(item.experiment.filtration_at?'—':'<button type="button" class="btn-p btn-p-dourado" data-register-filtration="'+safe(item.experiment.id)+'">Registrar filtragem</button>')+'</td></tr>').join("")+
     '</tbody></table></div>';
-  $("[data-register-filtration]",$("[data-upcoming]")).forEach(button=>button.addEventListener("click",async()=>{
+  $$("[data-register-filtration]",$("[data-upcoming]")).forEach(button=>button.addEventListener("click",async()=>{
     const id=button.dataset.registerFiltration;
     switchTab("experimentos");
     await openExperiment(id);
