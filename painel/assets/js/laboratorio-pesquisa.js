@@ -81,7 +81,31 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     renderFormulations();
   };
   function renderFormulations(){
-    $("[data-formulations]").innerHTML=state.formulations.length?state.formulations.map(x=>'<tr><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status)+'</span></td><td><button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button></td></tr>').join(""):'<tr><td colspan="6" class="lab-empty">Nenhuma formulação cadastrada.</td></tr>';
+    $("[data-formulations]").innerHTML=state.formulations.length?state.formulations.map(x=>'<tr><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button></td></tr>').join(""):'<tr><td colspan="6" class="lab-empty">Nenhuma formulação cadastrada.</td></tr>';
+    const list=$("[data-formulations]");
+    if(!list.closest(".lab-card").querySelector("[data-formula-viewer]"))list.closest(".lab-card").insertAdjacentHTML("beforeend",'<section data-formula-viewer class="lab-detail" hidden aria-live="polite" style="margin-top:18px"><div class="lab-actions" style="justify-content:space-between;align-items:center"><h3 data-formula-viewer-title style="margin:0">Detalhes da fórmula</h3><button type="button" data-formula-close>Fechar</button></div><div data-formula-viewer-content></div></section>');
+  }
+  async function openFormulation(id){
+    const f=state.formulations.find(x=>x.id===id);if(!f)return;
+    const viewer=$("[data-formula-viewer]");const content=$("[data-formula-viewer-content]",viewer);
+    viewer.hidden=false;content.innerHTML='<p class="lab-muted">Carregando composição…</p>';
+    viewer.scrollIntoView({behavior:"smooth",block:"nearest"});
+    const {data,error}=await supabase.from("lab_formulation_ingredients").select("*").eq("formulation_id",id).order("sort_order");
+    if(error){content.innerHTML='<p class="lab-empty">Não foi possível carregar a composição: '+esc(error.message)+'</p>';return;}
+    const statusLabels={draft:"Rascunho",active:"Ativa",approved:"Aprovada",archived:"Arquivada"};
+    const rows=(data||[]).map((item,index)=>{
+      const amount=item.quantity==null?"—":numberBR(item.quantity)+" "+esc(item.unit||"");
+      const percentage=item.percentage==null?"—":numberBR(item.percentage)+"%";
+      return '<tr><td>'+(index+1)+'</td><td><strong>'+esc(item.ingredient_name_snapshot)+'</strong></td><td>'+amount+'</td><td>'+percentage+'</td><td>'+esc(item.phase||"—")+'</td><td>'+esc(item.function||"—")+'</td></tr>';
+    }).join("");
+    $("[data-formula-viewer-title]",viewer).textContent=f.code+" · "+f.name+" · v"+f.version;
+    content.innerHTML='<div class="lab-grid"><div class="lab-stat"><small>Tipo</small><strong>'+esc(f.formulation_type||"—")+'</strong></div><div class="lab-stat"><small>Lote-alvo</small><strong>'+esc(f.target_batch_quantity==null?"—":numberBR(f.target_batch_quantity)+" "+(f.target_batch_unit||""))+'</strong></div><div class="lab-stat"><small>Situação</small><strong>'+esc(statusLabels[f.status]||f.status||"—")+'</strong></div></div>'+
+      '<p><strong>Objetivo:</strong> '+esc(f.objective||"Não informado")+'</p>'+
+      '<h4>Composição cadastrada</h4><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>#</th><th>Ingrediente</th><th>Quantidade</th><th>Percentual</th><th>Fase</th><th>Função</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="lab-empty">Nenhum ingrediente cadastrado.</td></tr>')+'</tbody></table></div>'+
+      '<p><strong>Processo de fabricação:</strong><br>'+esc(f.process_description||"Não informado")+'</p>'+
+      '<p><strong>Embalagem:</strong> '+esc(f.packaging||"Não informada")+'</p>'+
+      '<p><strong>Notas:</strong> '+esc(f.notes||"Nenhuma")+'</p>'+
+      '<p class="lab-muted">Visualização somente leitura. Abrir esta fórmula não cria experimento, não reserva e não movimenta estoque.</p>';
   }
   $("#form-formulation").addEventListener("submit",async ev=>{
     ev.preventDefault();const f=ev.currentTarget;const code=val(f,"code")||"FORM-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
@@ -97,7 +121,10 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     f.reset();await reloadFormulations();notify(show,"Formulação "+code+" v1 cadastrada.");
   });
   $("[data-formulations]").addEventListener("click",async ev=>{
+    const open=ev.target.closest("[data-formula-open]");const close=ev.target.closest("[data-formula-close]");
     const pdf=ev.target.closest("[data-formula-pdf]");const clone=ev.target.closest("[data-formula-version]");
+    if(open){await openFormulation(open.dataset.formulaOpen);return;}
+    if(close){$("[data-formula-viewer]").hidden=true;return;}
     if(pdf){await pdfFormulation(pdf.dataset.formulaPdf);return;}
     if(!clone)return;
     const source=state.formulations.find(x=>x.id===clone.dataset.formulaVersion);if(!source)return;
