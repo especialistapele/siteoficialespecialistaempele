@@ -81,7 +81,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     renderFormulations();
   };
   function renderFormulations(){
-    $("[data-formulations]").innerHTML=state.formulations.length?state.formulations.map(x=>'<tr><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button></td></tr>').join(""):'<tr><td colspan="6" class="lab-empty">Nenhuma formulação cadastrada.</td></tr>';
+    $("[data-formulations]").innerHTML=state.formulations.length?state.formulations.map(x=>'<tr><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button> <button type="button" data-formula-delete="'+esc(x.id)+'" class="btn-p btn-p-perigo">Excluir</button></td></tr>').join(""):'<tr><td colspan="6" class="lab-empty">Nenhuma formulação cadastrada.</td></tr>';
     const list=$("[data-formulations]");
     if(!list.closest(".lab-card").querySelector("[data-formula-viewer]"))list.closest(".lab-card").insertAdjacentHTML("beforeend",'<section data-formula-viewer class="lab-detail" hidden aria-live="polite" style="margin-top:18px"><div class="lab-actions" style="justify-content:space-between;align-items:center"><h3 data-formula-viewer-title style="margin:0">Detalhes da fórmula</h3><button type="button" data-formula-close>Fechar</button></div><div data-formula-viewer-content></div></section>');
   }
@@ -123,9 +123,22 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
   $("[data-formulations]").addEventListener("click",async ev=>{
     const open=ev.target.closest("[data-formula-open]");const close=ev.target.closest("[data-formula-close]");
     const pdf=ev.target.closest("[data-formula-pdf]");const clone=ev.target.closest("[data-formula-version]");
+    const remove=ev.target.closest("[data-formula-delete]");
     if(open){await openFormulation(open.dataset.formulaOpen);return;}
     if(close){$("[data-formula-viewer]").hidden=true;return;}
     if(pdf){await pdfFormulation(pdf.dataset.formulaPdf);return;}
+    if(remove){
+      const target=state.formulations.find(x=>x.id===remove.dataset.formulaDelete);if(!target)return;
+      if(!confirm('Excluir definitivamente a fórmula '+target.code+' v'+target.version+' — '+target.name+'? Os ingredientes e verificações de qualidade vinculados também serão excluídos. Esta ação não pode ser desfeita.'))return;
+      const {count,error:checkError}=await supabase.from("lab_stability_studies").select("id",{count:"exact",head:true}).eq("formulation_id",target.id);
+      if(checkError)return notify(show,"Não foi possível verificar vínculos de estabilidade: "+checkError.message,"erro");
+      if(count>0)return notify(show,"Esta fórmula possui estudo(s) de estabilidade vinculado(s). Para preservar o histórico técnico, não é permitido excluí-la.","erro");
+      const {error}=await supabase.from("lab_formulations").delete().eq("id",target.id);
+      if(error)return notify(show,"Não foi possível excluir a fórmula: "+error.message,"erro");
+      if(!$("[data-formula-viewer]").hidden&&$("[data-formula-viewer-title]").textContent.startsWith(target.code+" ·"))$("[data-formula-viewer]").hidden=true;
+      await reloadFormulations();notify(show,"Fórmula excluída com sucesso.");
+      return;
+    }
     if(!clone)return;
     const source=state.formulations.find(x=>x.id===clone.dataset.formulaVersion);if(!source)return;
     const {data:ingredients,error:readError}=await supabase.from("lab_formulation_ingredients").select("*").eq("formulation_id",source.id).order("sort_order");
