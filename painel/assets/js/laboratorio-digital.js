@@ -731,6 +731,7 @@ async function loadDashboard() {
     if(!date)return;
     const key=String(date).slice(0,10);
     const overdue=key<todayKey;
+    if(kind==="actual"&&overdue)return;
     milestones.push({experiment,date:key,label,kind,status:status||(overdue?"Prazo previsto ultrapassado":kind==="actual"?"Registrada":"Data prevista"),overdue});
   };
   state.experiments.forEach(experiment=>{
