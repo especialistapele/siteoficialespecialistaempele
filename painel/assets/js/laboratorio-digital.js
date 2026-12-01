@@ -772,10 +772,9 @@ async function loadDashboard() {
     $("[data-upcoming]").innerHTML='<div class="lab-empty">Não há próximas etapas pendentes para os experimentos em acompanhamento.</div>';
     return;
   }
-  $("[data-upcoming]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Experimento</th><th>Próxima etapa</th><th>Situação</th><th></th></tr></thead><tbody>'+
-    nextSteps.map(item=>'<tr><td>'+fmtDate(item.date)+'</td><td><strong>'+safe(item.experiment.code)+'</strong> — '+safe(item.experiment.title)+'</td><td>'+safe(item.label)+'</td><td><span class="lab-chip">'+safe(item.status)+'</span></td><td><button type="button" data-upcoming-open="'+safe(item.experiment.id)+'">Abrir</button></td></tr>').join("")+
+  $("[data-upcoming]").innerHTML='<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Data</th><th>Experimento</th><th>Próxima etapa</th><th>Situação</th></tr></thead><tbody>'+
+    nextSteps.map(item=>'<tr><td>'+fmtDate(item.date)+'</td><td><strong>'+safe(item.experiment.code)+'</strong> — '+safe(item.experiment.title)+'</td><td>'+safe(item.label)+'</td><td><span class="lab-chip">'+safe(item.status)+'</span></td></tr>').join("")+
     '</tbody></table></div>';
-  $("[data-upcoming-open]").forEach(b=>b.addEventListener("click",()=>{switchTab("experimentos");openExperiment(b.dataset.upcomingOpen);}));
 
 }
 
