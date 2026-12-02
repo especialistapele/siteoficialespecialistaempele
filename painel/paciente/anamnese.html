@@ -165,13 +165,62 @@ function refreshVisibility(){
     if(wrap) wrap.style.display=visible(q)?"":"none";
   });
 }
+
+// Salvamento automático do rascunho: não exige assinatura nem conclusão da ficha.
+let autosaveTimer=null;
+let autosaveInFlight=Promise.resolve();
+let autosaveDirty=false;
+const autosaveStatus=()=>root.querySelector("[data-submit-status]");
+async function flushAutosave(){
+  if(autosaveTimer){clearTimeout(autosaveTimer);autosaveTimer=null;}
+  if(!canEdit || !autosaveDirty){await autosaveInFlight;return;}
+  const respostas=qList
+    .filter(q=>q.question_definitions.field_type!=="upload")
+    .map(q=>{
+      const d=q.question_definitions;
+      return {
+        question_definition_id:d.id,
+        clinical_concept_id:d.clinical_concept_id||null,
+        value:visible(q)?readValue(d):"",
+        source:"anamnese"
+      };
+    });
+  autosaveDirty=false;
+  const task=async()=>{
+    const {data,error}=await supabase.rpc("save_anamnesis_draft",{
+      p_version_id:versionId,
+      p_responses:respostas
+    });
+    if(error || !data?.success){
+      autosaveDirty=true;
+      throw error||new Error("O servidor não confirmou o salvamento do rascunho.");
+    }
+    if(!autosaveDirty && autosaveStatus()) autosaveStatus().textContent="Rascunho salvo automaticamente.";
+  };
+  autosaveInFlight=autosaveInFlight.then(task,task);
+  if(autosaveStatus()) autosaveStatus().textContent="Salvando suas respostas…";
+  await autosaveInFlight;
+  if(autosaveDirty) return flushAutosave();
+}
+function scheduleAutosave(){
+  if(!canEdit)return;
+  autosaveDirty=true;
+  if(autosaveStatus()) autosaveStatus().textContent="Alterações pendentes de salvamento…";
+  if(autosaveTimer)clearTimeout(autosaveTimer);
+  autosaveTimer=setTimeout(()=>{
+    flushAutosave().catch(error=>{
+      console.error("Falha no salvamento automático da anamnese:",error);
+      if(autosaveStatus())autosaveStatus().textContent="Não foi possível salvar agora. Mantenha esta página aberta e tente novamente.";
+    });
+  },650);
+}
 root.querySelectorAll("[data-q]").forEach(el=>el.addEventListener("input",()=>{
   const q=qList.find(q=>q.question_definitions.id===el.dataset.q);
-  if(q){ values.set(el.dataset.q,readValue(q.question_definitions)); refreshVisibility(); atualizarProgresso(); }
+  if(q){ values.set(el.dataset.q,readValue(q.question_definitions)); refreshVisibility(); atualizarProgresso(); scheduleAutosave(); }
 }));
 root.querySelectorAll("[data-q]").forEach(el=>el.addEventListener("change",()=>{
   const q=qList.find(x=>x.question_definitions.id===el.dataset.q);
-  if(q){ values.set(el.dataset.q,readValue(q.question_definitions)); refreshVisibility(); atualizarProgresso(); }
+  if(q){ values.set(el.dataset.q,readValue(q.question_definitions)); refreshVisibility(); atualizarProgresso(); scheduleAutosave(); }
 }));
 refreshVisibility();
 atualizarProgresso();
@@ -189,7 +238,7 @@ root.querySelectorAll("[data-manter]").forEach(btn=>btn.onclick=()=>{
   } else field.value=displayValue(val);
 }
 btn.closest(".previous-answer").remove();
-refreshVisibility(); atualizarProgresso();
+refreshVisibility(); atualizarProgresso(); scheduleAutosave();
 });
 root.querySelectorAll("[data-alterar]").forEach(btn=>btn.onclick=()=>btn.closest(".previous-answer").remove());
 
@@ -201,7 +250,7 @@ function atualizarProgresso(){
  if(fill) fill.style.width=pct+"%"; if(count) count.textContent=pct+"%"; if(label) label.textContent=respondidas+" de "+visiveis.length+" perguntas respondidas";
 }
 const actions=document.createElement("div"); actions.className="anamnese-actions";
-actions.innerHTML=(canEdit?'<button type="button" class="btn-p btn-p-dourado" id="enviar-anamnese">Enviar anamnese</button>':'')+'<a class="btn-p btn-p-fora" href="/painel/paciente/painel.html">Voltar</a><div class="anamnese-submit-status" data-submit-status role="status" aria-live="polite"></div>';
+actions.innerHTML=(canEdit?'<button type="button" class="btn-p btn-p-dourado" id="enviar-anamnese">Enviar anamnese</button>':'')+'<a class="btn-p btn-p-fora" href="/painel/paciente/painel.html">Voltar</a><div class="anamnese-submit-status" data-submit-status role="status" aria-live="polite">'+(canEdit?'As respostas são salvas automaticamente enquanto você preenche.':'')+'</div>';
 root.appendChild(actions);
 const submitBtn=document.getElementById("enviar-anamnese");
 if(!canEdit){
@@ -220,6 +269,12 @@ if (submitBtn) submitBtn.onclick=async()=>{
  if(!assinatura || assinatura.estaVazia()){const status=root.querySelector("[data-submit-status]");if(status)status.textContent="Desenhe sua assinatura antes de enviar a ficha.";return;}
  submitBtn.disabled=true; submitBtn.textContent="Enviando…";
  try{
+  if(autosaveDirty || autosaveTimer){
+    if(autosaveStatus())autosaveStatus().textContent="Salvando as últimas alterações antes do envio…";
+    await flushAutosave();
+  } else {
+    await autosaveInFlight;
+  }
   const dadosPessoais={};
   root.querySelectorAll("[data-cad]").forEach(el=>{ dadosPessoais[el.dataset.cad]=el.value.trim(); });
   if(!dadosPessoais.full_name || !dadosPessoais.cpf || !dadosPessoais.birth_date){
