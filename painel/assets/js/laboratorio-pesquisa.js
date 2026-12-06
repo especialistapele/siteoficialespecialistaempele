@@ -105,8 +105,142 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       '<p><strong>Processo de fabricação:</strong><br>'+esc(f.process_description||"Não informado")+'</p>'+
       '<p><strong>Embalagem:</strong> '+esc(f.packaging||"Não informada")+'</p>'+
       '<p><strong>Notas:</strong> '+esc(f.notes||"Nenhuma")+'</p>'+
-      '<p class="lab-muted">Visualização somente leitura. Abrir esta fórmula não cria experimento, não reserva e não movimenta estoque.</p>';
+      '<div class="lab-actions"><button type="button" class="btn-p btn-p-dourado" data-formula-create-experiment="'+esc(f.id)+'">Criar experimento a partir desta fórmula</button></div>'+
+      '<p class="lab-muted">A fórmula original permanece preservada. O estoque só será movimentado após a confirmação final do novo experimento.</p>';
   }
+
+  async function startExperimentFromFormulation(formulationId) {
+    const formulation=state.formulations.find(x=>x.id===formulationId);
+    if(!formulation)return;
+    const [ingredientsRes,materialsRes,lotsRes]=await Promise.all([
+      supabase.from("lab_formulation_ingredients").select("*").eq("formulation_id",formulationId).order("sort_order"),
+      supabase.from("lab_raw_materials").select("id,name,botanical_name,stock_unit,stock_quantity,minimum_stock,expires_at,expiry_indefinite,active").eq("active",true).order("name"),
+      supabase.from("lab_material_lots").select("id,raw_material_id,lot_code,quantity_available,unit,expires_at,status").order("expires_at",{ascending:true,nullsFirst:false})
+    ]);
+    for(const r of [ingredientsRes,materialsRes,lotsRes])if(r.error)throw r.error;
+    const ingredients=ingredientsRes.data||[],materials=materialsRes.data||[],lots=lotsRes.data||[];
+    if(!ingredients.length)throw new Error("Esta formulação não possui ingredientes para converter em experimento.");
+    let dialog=$("#formulation-experiment-dialog");
+    if(!dialog){
+      document.body.insertAdjacentHTML("beforeend",'<dialog id="formulation-experiment-dialog" style="border:0;border-radius:16px;padding:22px;max-width:1120px;width:calc(100% - 24px);max-height:92vh;overflow:auto;box-shadow:0 18px 60px #0003"><div class="lab-actions" style="justify-content:space-between"><div><h2 style="margin:0">Preparar experimento a partir da formulação</h2><p class="lab-muted">Ajuste as dosagens, vincule cada ingrediente ao estoque e revise o cronograma antes de confirmar.</p></div><button type="button" data-conversion-close>Fechar</button></div><form id="formulation-experiment-form" class="lab-form-grid"><div class="lab-field"><label>Nome do experimento *</label><input name="title" required maxlength="180"></div><div class="lab-field"><label>Objetivo</label><input name="objective"></div><div class="lab-field"><label>Método</label><select name="method"><option>Maceração</option><option>Infusão</option><option>Decocção</option><option>Percolação</option><option>Outro</option></select></div><div class="lab-field"><label>Concentração do solvente (%)</label><input name="concentration" type="number" min="0" max="100" step="0.01"></div><div class="lab-field"><label>Solvente / veículo</label><input name="solvent"></div><div class="lab-field"><label>Volume do solvente</label><input name="solvent_volume" type="number" min="0" step="0.001"></div><div class="lab-field"><label>Unidade do volume</label><select name="solvent_volume_unit"><option>mL</option><option>L</option></select></div><div class="lab-field"><label>Massa vegetal</label><input name="plant_mass" type="number" min="0" step="0.001"></div><div class="lab-field"><label>Unidade da massa</label><select name="plant_mass_unit"><option>g</option><option>kg</option></select></div><div class="lab-field"><label>Relação planta:solvente</label><input name="ratio" placeholder="Calculada quando possível"></div><div class="lab-field"><label>Início da maceração</label><input name="start" type="datetime-local" required></div><div class="lab-field"><label>Maceração até filtragem (dias)</label><input name="maceration_days" type="number" min="1" max="365" value="30" required></div><div class="lab-field"><label>Repouso após filtragem (dias)</label><input name="rest_days" type="number" min="0" max="365" value="7" required></div><div class="lab-field"><label>Análises olfativas (dias após filtragem)</label><input name="olfactory_days" value="7, 14, 21" required></div><div class="lab-field"><label>Antecedência dos alertas (dias)</label><input name="alert_days" type="number" min="0" max="30" value="3" required></div><div class="lab-field full"><label>Condições de maceração / processo</label><textarea name="conditions"></textarea></div><div class="lab-field full"><div class="lab-detail"><strong>Dosimetria da execução</strong><p class="lab-muted">O fator de escala multiplica as quantidades originais. Depois, você pode ajustar cada ingrediente individualmente. A fórmula cadastrada não será alterada.</p><div class="lab-form-grid"><div class="lab-field"><label>Fator de escala</label><input name="scale" type="number" min="0.0001" step="0.0001" value="1"></div><div class="lab-field"><label>Origem da composição</label><input name="source" readonly></div></div></div></div><div class="lab-field full"><h3>Ingredientes, dosagens e origem do estoque</h3><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Ingrediente da fórmula</th><th>Quantidade desta execução</th><th>Unidade</th><th>Item correspondente no estoque</th><th>Saldo / lotes disponíveis</th></tr></thead><tbody data-conversion-ingredients></tbody></table></div></div><div class="lab-field full"><div data-conversion-summary class="lab-detail">Vincule todos os ingredientes a matérias-primas cadastradas no estoque.</div></div><div class="lab-field full lab-actions"><button type="button" data-conversion-cancel class="btn-p">Cancelar</button><button type="submit" class="btn-p btn-p-dourado">Revisar experimento e estoque</button></div></form></dialog>');
+      dialog=$("#formulation-experiment-dialog");
+    }
+    const form=$("#formulation-experiment-form",dialog);
+    const now=new Date();const pad=n=>String(n).padStart(2,"0");
+    const nowLocal=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())+"T"+pad(now.getHours())+":"+pad(now.getMinutes());
+    const set=(name,value)=>{if(form.elements[name])form.elements[name].value=value??"";};
+    set("title",formulation.name+" — Execução");
+    set("objective",formulation.objective||"");
+    set("conditions",formulation.process_description||"");
+    set("source",formulation.code+" v"+formulation.version);
+    set("start",nowLocal);
+    const stockOptions='<option value="">Selecione o item correspondente…</option>'+materials.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+(m.botanical_name?" — "+esc(m.botanical_name):"")+' · '+esc(m.stock_unit)+'</option>').join("");
+    const rows=ingredients.map((item,index)=>{
+      const itemUnit=item.unit&&item.unit!=="%"?item.unit:(formulation.target_batch_unit||"");
+      let base=item.quantity!=null&&item.unit!=="%"?Number(item.quantity):(item.percentage&&formulation.target_batch_quantity?Number(formulation.target_batch_quantity)*Number(item.percentage)/100:0);
+      const quantity=Number.isFinite(base)?base:0;
+      const stockId=item.raw_material_id&&materials.some(m=>m.id===item.raw_material_id)?item.raw_material_id:"";
+      return '<tr data-conversion-row="'+index+'" data-base-quantity="'+quantity+'" data-formula-ingredient-id="'+esc(item.id)+'"><td><strong>'+esc(item.ingredient_name_snapshot)+'</strong><div class="lab-muted">'+esc(item.phase||"")+(item.function?" · "+esc(item.function):"")+'</div></td><td><input data-conversion-quantity type="number" min="0.000001" step="0.000001" value="'+quantity+'" style="min-width:110px;width:100%"></td><td><span data-conversion-unit>'+esc(itemUnit)+'</span></td><td><select data-conversion-stock required>'+stockOptions+'</select></td><td><small data-conversion-availability class="lab-muted">Selecione o item do estoque.</small></td></tr>';
+    }).join("");
+    $("[data-conversion-ingredients]",form).innerHTML=rows;
+    ingredients.forEach((item,index)=>{const row=$('[data-conversion-row="'+index+'"]',form);if(item.raw_material_id&&materials.some(m=>m.id===item.raw_material_id))$("[data-conversion-stock]",row).value=item.raw_material_id;});
+    const solventRows=ingredients.filter(x=>/solvente|veículo|veiculo/i.test((x.phase||"")+" "+(x.function||"")));
+    const plantRows=ingredients.filter(x=>!solventRows.includes(x)&&["g","kg"].includes(String(x.unit||"").toLowerCase()));
+    const volumeRows=solventRows.filter(x=>["ml","l"].includes(String(x.unit||"").toLowerCase()));
+    const toMl=x=>Number(x.quantity||0)*(String(x.unit||"").toLowerCase()==="l"?1000:1);
+    const toG=x=>Number(x.quantity||0)*(String(x.unit||"").toLowerCase()==="kg"?1000:1);
+    if(solventRows.length)set("solvent",solventRows.map(x=>x.ingredient_name_snapshot).join(" + "));
+    if(volumeRows.length){set("solvent_volume",volumeRows.reduce((sum,x)=>sum+toMl(x),0));set("solvent_volume_unit","mL");}
+    if(plantRows.length){set("plant_mass",plantRows.reduce((sum,x)=>sum+toG(x),0));set("plant_mass_unit","g");}
+    if(plantRows.length&&volumeRows.length)set("ratio","1:"+numberBR(volumeRows.reduce((sum,x)=>sum+toMl(x),0)/Math.max(0.000001,plantRows.reduce((sum,x)=>sum+toG(x),0))));
+    function stockFor(id){return materials.find(x=>x.id===id);}
+    function updateAvailability(row){
+      const id=$("[data-conversion-stock]",row).value,material=stockFor(id);
+      const unit=$("[data-conversion-unit]",row).textContent;
+      const qty=Number($("[data-conversion-quantity]",row).value||0);
+      if(!material){$("[data-conversion-availability]",row).textContent="Selecione o item do estoque.";return;}
+      const materialLots=lots.filter(l=>l.raw_material_id===id);
+      const validLots=materialLots.filter(l=>l.status==="available"&&Number(l.quantity_available||0)>0&&(!l.expires_at||l.expires_at>=new Date().toISOString().slice(0,10)));
+      const lotBalance=validLots.reduce((sum,l)=>sum+Number(l.quantity_available||0),0);
+      const available=materialLots.length?lotBalance:Number(material.stock_quantity||0);
+      const unitMatches=String(unit).toLowerCase()===String(material.stock_unit).toLowerCase();
+      const exp=material.expires_at&&!material.expiry_indefinite&&material.expires_at<new Date().toISOString().slice(0,10);
+      $("[data-conversion-availability]",row).textContent="Disponível: "+numberBR(available)+" "+material.stock_unit+(materialLots.length?" em "+validLots.length+" lote(s) válidos · FEFO":" · saldo geral")+(unitMatches?"":" · UNIDADE INCOMPATÍVEL")+(exp?" · MATÉRIA-PRIMA VENCIDA":"")+(qty>available?" · SALDO INSUFICIENTE":"");
+    }
+    function conversionValidation(){
+      const totals=new Map();const snapshot=[];let issues=[];
+      $("#formulation-experiment-form [data-conversion-row]").forEach(row=>{
+        const index=Number(row.dataset.conversionRow),source=ingredients[index],id=$("[data-conversion-stock]",row).value,material=stockFor(id);
+        const quantity=Number($("[data-conversion-quantity]",row).value),unit=$("[data-conversion-unit]",row).textContent;
+        if(!material){issues.push("Vincule "+source.ingredient_name_snapshot+" a um item do estoque.");return;}
+        if(!Number.isFinite(quantity)||quantity<=0){issues.push("Informe uma quantidade positiva para "+source.ingredient_name_snapshot+".");return;}
+        if(String(unit).toLowerCase()!==String(material.stock_unit).toLowerCase()){issues.push("A unidade de "+source.ingredient_name_snapshot+" ("+unit+") não corresponde à unidade de estoque de "+material.name+" ("+material.stock_unit+").");return;}
+        const current=totals.get(id)||{raw_material_id:id,quantity:0,unit:material.stock_unit,is_primary:totals.size===0,material};
+        current.quantity+=quantity;totals.set(id,current);
+        snapshot.push({formulation_ingredient_id:source.id,ingredient_name:source.ingredient_name_snapshot,phase:source.phase||null,function:source.function||null,formula_quantity:source.quantity,formula_unit:source.unit,percentage:source.percentage,execution_quantity:quantity,execution_unit:unit,raw_material_id:id,stock_item_name:material.name});
+        updateAvailability(row);
+      });
+      for(const item of totals.values()){
+        const itemLots=lots.filter(l=>l.raw_material_id===item.raw_material_id);
+        const validLots=itemLots.filter(l=>l.status==="available"&&Number(l.quantity_available||0)>0&&(!l.expires_at||l.expires_at>=new Date().toISOString().slice(0,10)));
+        const available=itemLots.length?validLots.reduce((sum,l)=>sum+Number(l.quantity_available||0),0):Number(item.material.stock_quantity||0);
+        if(item.quantity>available)issues.push("Saldo insuficiente de "+item.material.name+": necessário "+numberBR(item.quantity)+" "+item.unit+", disponível "+numberBR(available)+" "+item.unit+".");
+        if(itemLots.length&&validLots.length===0)issues.push("Não há lotes válidos disponíveis para "+item.material.name+".");
+        if(item.material.expires_at&&!item.material.expiry_indefinite&&item.material.expires_at<new Date().toISOString().slice(0,10))issues.push(item.material.name+" está vencida.");
+      }
+      const summary=Array.from(totals.values()).map(item=>'<li><strong>'+esc(item.material.name)+'</strong>: '+numberBR(item.quantity)+' '+esc(item.unit)+' · saldo atual '+numberBR(item.material.stock_quantity)+' '+esc(item.unit)+' · lote(s) alocados automaticamente por vencimento (FEFO)</li>').join("");
+      $("[data-conversion-summary]",form).innerHTML=(issues.length?'<strong style="color:#a33">Revise antes de continuar:</strong><ul>'+issues.map(esc).map(x=>"<li>"+x+"</li>").join("")+'</ul>':'<strong>Estoque validado.</strong><ul>'+summary+'</ul><p class="lab-muted">A baixa será feita uma única vez, após sua confirmação final. Quando houver lotes, o banco registra cada lote efetivamente utilizado no histórico do experimento.</p>');
+      return {ok:issues.length===0,issues,materials:Array.from(totals.values()).map(({material,...x})=>x),snapshot};
+    }
+    form.addEventListener("input",event=>{
+      if(event.target.matches('[name="scale"]')){
+        const scale=Number(event.target.value);
+        if(Number.isFinite(scale)&&scale>0)$("#formulation-experiment-form [data-conversion-row]").forEach(row=>{$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*scale).toFixed(6).replace(/\.?0+$/,"");updateAvailability(row);});
+      }
+      if(event.target.matches("[data-conversion-quantity]")){const row=event.target.closest("[data-conversion-row]");if(row)updateAvailability(row);}
+    });
+    form.addEventListener("change",event=>{if(event.target.matches("[data-conversion-stock]"))updateAvailability(event.target.closest("[data-conversion-row]"));});
+    form.querySelectorAll("[data-conversion-row]").forEach(updateAvailability);
+    const close=()=>dialog.close();
+    dialog.querySelectorAll("[data-conversion-close],[data-conversion-cancel]").forEach(btn=>btn.onclick=close);
+    dialog.querySelectorAll("[data-conversion-close],[data-conversion-cancel]").forEach(btn=>{btn.onclick=close;});
+    form.onsubmit=async ev=>{
+      ev.preventDefault();
+      const validation=conversionValidation();
+      if(!validation.ok)return notify(show,validation.issues[0],"erro");
+      const days=val(form,"olfactory_days").split(/[;,\\s]+/).filter(Boolean).map(Number);
+      const rest=Number(val(form,"rest_days")),maceration=Number(val(form,"maceration_days")),alertDays=Number(val(form,"alert_days"));
+      if(!Number.isInteger(maceration)||maceration<1||maceration>365||!Number.isInteger(rest)||rest<0||rest>365||!Number.isInteger(alertDays)||alertDays<0||alertDays>30||!days.length||days.some(x=>!Number.isInteger(x)||x<1||x>365)||new Set(days).size!==days.length)return notify(show,"Revise os prazos de maceração, repouso, alertas e análises olfativas.","erro");
+      days.sort((a,b)=>a-b);if(days[0]<rest)return notify(show,"A primeira análise olfativa não pode ocorrer antes do fim do repouso configurado.","erro");
+      const start=val(form,"start");if(!start)return notify(show,"Informe a data e hora de início da maceração.","erro");
+      const solventVolume=val(form,"solvent_volume"),plantMass=val(form,"plant_mass");
+      const payload={
+        code:"LAB-"+new Date().toISOString().replace(/[-:TZ.]/g,"").slice(2,14)+"-"+Math.random().toString(36).slice(2,5).toUpperCase(),
+        title:val(form,"title"),objective:val(form,"objective")||null,hypothesis:null,
+        extraction_method:val(form,"method")||"Maceração",solvent:val(form,"solvent")||null,
+        solvent_concentration:val(form,"concentration")?Number(val(form,"concentration")):null,
+        solvent_volume:solventVolume?Number(solventVolume):null,solvent_volume_unit:val(form,"solvent_volume_unit")||"mL",
+        plant_mass:plantMass?Number(plantMass):null,plant_mass_unit:val(form,"plant_mass_unit")||"g",
+        plant_solvent_ratio:val(form,"ratio")||null,maceration_start_at:new Date(start).toISOString(),
+        planned_maceration_days:maceration,planned_rest_days:rest,olfactory_analysis_days:days,
+        evaluation_alert_days_before:alertDays,maceration_conditions:val(form,"conditions")||null,
+        status:"macerating",formulation_id:formulation.id,formulation_version:formulation.version,
+        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),ingredients:validation.snapshot}
+      };
+      const submit=ev.submitter; if(submit){submit.disabled=true;submit.textContent="Registrando experimento…";}
+      try{
+        const {data,error}=await supabase.rpc("lab_create_experiment_with_materials",{p_experiment:payload,p_materials:validation.materials});
+        if(error)throw error;
+        const experimentId=data?.id||data?.[0]?.id;
+        if(!experimentId)throw new Error("O banco não retornou o identificador do experimento.");
+        dialog.close();notify(show,"Experimento "+(data.code||payload.code)+" criado a partir de "+formulation.code+" v"+formulation.version+". A fórmula original foi preservada e o estoque foi baixado com rastreabilidade de lotes.");
+        document.dispatchEvent(new CustomEvent("lab:experiments-refresh",{detail:{id:experimentId}}));
+      }catch(error){notify(show,"Não foi possível criar o experimento ou baixar o estoque: "+error.message,"erro");}
+      finally{if(submit){submit.disabled=false;submit.textContent="Revisar experimento e estoque";}}
+    };
+    dialog.showModal();
+  }
+
   $("#form-formulation").addEventListener("submit",async ev=>{
     ev.preventDefault();const f=ev.currentTarget;const code=val(f,"code")||"FORM-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
     const lines=val(f,"ingredients").split("\n").map(x=>x.trim()).filter(Boolean).map((line,i)=>{const p=line.split("|").map(x=>x.trim());return {ingredient_name_snapshot:p[0]||"Ingrediente",percentage:Number(p[1]||0),phase:p[2]||null,function:p[3]||null,sort_order:i};});
@@ -122,9 +256,11 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
   });
   $("[data-formulations]").addEventListener("click",async ev=>{
     const open=ev.target.closest("[data-formula-open]");const close=ev.target.closest("[data-formula-close]");
+    const createExperiment=ev.target.closest("[data-formula-create-experiment]");
     const pdf=ev.target.closest("[data-formula-pdf]");const clone=ev.target.closest("[data-formula-version]");
     const remove=ev.target.closest("[data-formula-delete]");
     if(open){await openFormulation(open.dataset.formulaOpen);return;}
+    if(createExperiment){try{await startExperimentFromFormulation(createExperiment.dataset.formulaCreateExperiment);}catch(error){notify(show,"Não foi possível preparar a conversão: "+error.message,"erro");}return;}
     if(close){$("[data-formula-viewer]").hidden=true;return;}
     if(pdf){await pdfFormulation(pdf.dataset.formulaPdf);return;}
     if(remove){
