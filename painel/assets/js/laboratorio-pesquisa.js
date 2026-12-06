@@ -141,8 +141,9 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       let base=item.quantity!=null&&item.unit!=="%"?Number(item.quantity):(item.percentage&&formulation.target_batch_quantity?Number(formulation.target_batch_quantity)*Number(item.percentage)/100:0);
       const quantity=Number.isFinite(base)?base:0;
       const stockId=item.raw_material_id&&materials.some(m=>m.id===item.raw_material_id)?item.raw_material_id:"";
-      const unitControl=["g","kg","mL","L","un"].includes(itemUnit)?'<span data-conversion-unit>'+esc(itemUnit)+'</span>':'<select data-conversion-unit><option value="g">g</option><option value="kg">kg</option><option value="mL">mL</option><option value="L">L</option><option value="un">un</option></select>';
-      return '<tr data-conversion-row="'+index+'" data-base-quantity="'+quantity+'" data-formula-ingredient-id="'+esc(item.id)+'"><td><strong>'+esc(item.ingredient_name_snapshot)+'</strong><div class="lab-muted">'+esc(item.phase||"")+(item.function?" · "+esc(item.function):"")+'</div></td><td><input data-conversion-quantity type="number" min="0.000001" step="0.000001" value="'+quantity+'" style="min-width:110px;width:100%"></td><td>'+unitControl+'</td><td><select data-conversion-stock required>'+stockOptions+'</select></td><td><small data-conversion-availability class="lab-muted">Selecione o item do estoque.</small></td></tr>';
+      const unitChoices=["mg","g","kg","mL","L","un"];if(itemUnit&&!unitChoices.includes(itemUnit))unitChoices.push(itemUnit);
+      const unitControl='<select data-conversion-unit>'+unitChoices.map(unit=>'<option value="'+esc(unit)+'" '+(unit===itemUnit?'selected':'')+'>'+esc(unit)+'</option>').join("")+'</select>';
+      return '<tr data-conversion-row="'+index+'" data-base-quantity="'+quantity+'" data-current-unit="'+esc(itemUnit||unitChoices[0])+'" data-formula-ingredient-id="'+esc(item.id)+'"><td><strong>'+esc(item.ingredient_name_snapshot)+'</strong><div class="lab-muted">'+esc(item.phase||"")+(item.function?" · "+esc(item.function):"")+'</div></td><td><input data-conversion-quantity type="number" min="0.000001" step="0.000001" value="'+quantity+'" style="min-width:110px;width:100%"></td><td>'+unitControl+'</td><td><select data-conversion-stock required>'+stockOptions+'</select></td><td><small data-conversion-availability class="lab-muted">Selecione o item do estoque.</small></td></tr>';
     }).join("");
     $("[data-conversion-ingredients]",form).innerHTML=rows;
     ingredients.forEach((item,index)=>{const row=$('[data-conversion-row="'+index+'"]',form);if(item.raw_material_id&&materials.some(m=>m.id===item.raw_material_id))$("[data-conversion-stock]",row).value=item.raw_material_id;});
@@ -219,8 +220,20 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     };
     form.onchange=event=>{
       const row=event.target.closest("[data-conversion-row]");
-      if(row&&(event.target.matches("[data-conversion-stock]")||event.target.matches("[data-conversion-unit]")))updateAvailability(row);
-      if(row&&event.target.matches("[data-conversion-unit]"))syncDerivedQuantities();
+      if(row&&event.target.matches("[data-conversion-unit]")){
+        const oldUnit=row.dataset.currentUnit||"",newUnit=event.target.value;
+        const factors={mg:{group:"mass",factor:0.001},g:{group:"mass",factor:1},kg:{group:"mass",factor:1000},ml:{group:"volume",factor:1},l:{group:"volume",factor:1000},un:{group:"count",factor:1}};
+        const oldFactor=factors[oldUnit.toLowerCase()],newFactor=factors[newUnit.toLowerCase()];
+        if(oldFactor&&newFactor&&oldFactor.group!==newFactor.group){event.target.value=oldUnit;return notify(show,"Não é possível converter massa, volume e unidades entre si sem dados adicionais.","erro");}
+        if(oldFactor&&newFactor&&oldUnit.toLowerCase()!==newUnit.toLowerCase()){
+          const input=$("[data-conversion-quantity]",row),ratio=oldFactor.factor/newFactor.factor;
+          input.value=(Number(input.value||0)*ratio).toFixed(6).replace(/\.?0+$/,"");
+          row.dataset.baseQuantity=String(Number(row.dataset.baseQuantity||0)*ratio);
+        }else if(!oldFactor||!newFactor){if(oldUnit.toLowerCase()!==newUnit.toLowerCase()){event.target.value=oldUnit;return notify(show,"Esta unidade não possui conversão automática. Cadastre o estoque com a mesma unidade da fórmula.","erro");}}
+        row.dataset.currentUnit=newUnit;
+        updateAvailability(row);syncDerivedQuantities();
+      }
+      if(row&&event.target.matches("[data-conversion-stock]"))updateAvailability(row);
     };
     form.querySelectorAll("[data-conversion-row]").forEach(updateAvailability);
     const close=()=>dialog.close();
