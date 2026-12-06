@@ -141,7 +141,8 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       let base=item.quantity!=null&&item.unit!=="%"?Number(item.quantity):(item.percentage&&formulation.target_batch_quantity?Number(formulation.target_batch_quantity)*Number(item.percentage)/100:0);
       const quantity=Number.isFinite(base)?base:0;
       const stockId=item.raw_material_id&&materials.some(m=>m.id===item.raw_material_id)?item.raw_material_id:"";
-      return '<tr data-conversion-row="'+index+'" data-base-quantity="'+quantity+'" data-formula-ingredient-id="'+esc(item.id)+'"><td><strong>'+esc(item.ingredient_name_snapshot)+'</strong><div class="lab-muted">'+esc(item.phase||"")+(item.function?" · "+esc(item.function):"")+'</div></td><td><input data-conversion-quantity type="number" min="0.000001" step="0.000001" value="'+quantity+'" style="min-width:110px;width:100%"></td><td><span data-conversion-unit>'+esc(itemUnit)+'</span></td><td><select data-conversion-stock required>'+stockOptions+'</select></td><td><small data-conversion-availability class="lab-muted">Selecione o item do estoque.</small></td></tr>';
+      const unitControl=["g","kg","mL","L","un"].includes(itemUnit)?'<span data-conversion-unit>'+esc(itemUnit)+'</span>':'<select data-conversion-unit><option value="g">g</option><option value="kg">kg</option><option value="mL">mL</option><option value="L">L</option><option value="un">un</option></select>';
+      return '<tr data-conversion-row="'+index+'" data-base-quantity="'+quantity+'" data-formula-ingredient-id="'+esc(item.id)+'"><td><strong>'+esc(item.ingredient_name_snapshot)+'</strong><div class="lab-muted">'+esc(item.phase||"")+(item.function?" · "+esc(item.function):"")+'</div></td><td><input data-conversion-quantity type="number" min="0.000001" step="0.000001" value="'+quantity+'" style="min-width:110px;width:100%"></td><td>'+unitControl+'</td><td><select data-conversion-stock required>'+stockOptions+'</select></td><td><small data-conversion-availability class="lab-muted">Selecione o item do estoque.</small></td></tr>';width:100%"></td><td><span data-conversion-unit>'+esc(itemUnit)+'</span></td><td><select data-conversion-stock required>'+stockOptions+'</select></td><td><small data-conversion-availability class="lab-muted">Selecione o item do estoque.</small></td></tr>';
     }).join("");
     $("[data-conversion-ingredients]",form).innerHTML=rows;
     ingredients.forEach((item,index)=>{const row=$('[data-conversion-row="'+index+'"]',form);if(item.raw_material_id&&materials.some(m=>m.id===item.raw_material_id))$("[data-conversion-stock]",row).value=item.raw_material_id;});
@@ -155,9 +156,10 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     if(plantRows.length){set("plant_mass",plantRows.reduce((sum,x)=>sum+toG(x),0));set("plant_mass_unit","g");}
     if(plantRows.length&&volumeRows.length)set("ratio","1:"+numberBR(volumeRows.reduce((sum,x)=>sum+toMl(x),0)/Math.max(0.000001,plantRows.reduce((sum,x)=>sum+toG(x),0))));
     function stockFor(id){return materials.find(x=>x.id===id);}
+    function conversionUnit(row){const node=$("[data-conversion-unit]",row);return node.tagName==="SELECT"?node.value:node.textContent.trim();}
     function updateAvailability(row){
       const id=$("[data-conversion-stock]",row).value,material=stockFor(id);
-      const unit=$("[data-conversion-unit]",row).textContent;
+      const unit=conversionUnit(row);
       const qty=Number($("[data-conversion-quantity]",row).value||0);
       if(!material){$("[data-conversion-availability]",row).textContent="Selecione o item do estoque.";return;}
       const materialLots=lots.filter(l=>l.raw_material_id===id);
@@ -172,7 +174,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       const totals=new Map();const snapshot=[];let issues=[];
       $("#formulation-experiment-form [data-conversion-row]").forEach(row=>{
         const index=Number(row.dataset.conversionRow),source=ingredients[index],id=$("[data-conversion-stock]",row).value,material=stockFor(id);
-        const quantity=Number($("[data-conversion-quantity]",row).value),unit=$("[data-conversion-unit]",row).textContent;
+        const quantity=Number($("[data-conversion-quantity]",row).value),unit=conversionUnit(row);
         if(!material){issues.push("Vincule "+source.ingredient_name_snapshot+" a um item do estoque.");return;}
         if(!Number.isFinite(quantity)||quantity<=0){issues.push("Informe uma quantidade positiva para "+source.ingredient_name_snapshot+".");return;}
         if(String(unit).toLowerCase()!==String(material.stock_unit).toLowerCase()){issues.push("A unidade de "+source.ingredient_name_snapshot+" ("+unit+") não corresponde à unidade de estoque de "+material.name+" ("+material.stock_unit+").");return;}
@@ -193,14 +195,33 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       $("[data-conversion-summary]",form).innerHTML=(issues.length?'<strong style="color:#a33">Revise antes de continuar:</strong><ul>'+issues.map(esc).map(x=>"<li>"+x+"</li>").join("")+'</ul>':'<strong>Estoque validado.</strong><ul>'+summary+'</ul><p class="lab-muted">A baixa será feita uma única vez, após sua confirmação final. Quando houver lotes, o banco registra cada lote efetivamente utilizado no histórico do experimento.</p>');
       return {ok:issues.length===0,issues,materials:Array.from(totals.values()).map(({material,...x})=>x),snapshot};
     }
+    function syncDerivedQuantities(){
+      let volumeMl=0,massG=0;let hasVolume=false,hasMass=false;
+      const solventNames=[];
+      $$("[data-conversion-row]",form).forEach(row=>{
+        const index=Number(row.dataset.conversionRow),source=ingredients[index],unit=conversionUnit(row).toLowerCase(),quantity=Number($("[data-conversion-quantity]",row).value||0);
+        const isSolvent=/solvente|veículo|veiculo/i.test((source.phase||"")+" "+(source.function||""));
+        if(isSolvent){solventNames.push(source.ingredient_name_snapshot);if(unit==="ml"||unit==="l"){volumeMl+=quantity*(unit==="l"?1000:1);hasVolume=true;}}
+        else if(unit==="g"||unit==="kg"){massG+=quantity*(unit==="kg"?1000:1);hasMass=true;}
+      });
+      if(solventNames.length)set("solvent",[...new Set(solventNames)].join(" + "));
+      if(hasVolume){set("solvent_volume",volumeMl);set("solvent_volume_unit","mL");}
+      if(hasMass){set("plant_mass",massG);set("plant_mass_unit","g");}
+      if(hasVolume&&hasMass)set("ratio","1:"+numberBR(volumeMl/Math.max(0.000001,massG)));
+    }
     form.oninput=event=>{
       if(event.target.matches('[name="scale"]')){
         const scale=Number(event.target.value);
-        if(Number.isFinite(scale)&&scale>0)$("[data-conversion-row]",form).forEach(row=>{$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*scale).toFixed(6).replace(/\.?0+$/,"");updateAvailability(row);});
+        if(Number.isFinite(scale)&&scale>0)$$("[data-conversion-row]",form).forEach(row=>{$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*scale).toFixed(6).replace(/\.?0+$/,"");updateAvailability(row);});
+        syncDerivedQuantities();
       }
-      if(event.target.matches("[data-conversion-quantity]")){const row=event.target.closest("[data-conversion-row]");if(row)updateAvailability(row);}
+      if(event.target.matches("[data-conversion-quantity]")){const row=event.target.closest("[data-conversion-row]");if(row)updateAvailability(row);syncDerivedQuantities();}
     };
-    form.onchange=event=>{if(event.target.matches("[data-conversion-stock]"))updateAvailability(event.target.closest("[data-conversion-row]"));};
+    form.onchange=event=>{
+      const row=event.target.closest("[data-conversion-row]");
+      if(row&&(event.target.matches("[data-conversion-stock]")||event.target.matches("[data-conversion-unit]")))updateAvailability(row);
+      if(row&&event.target.matches("[data-conversion-unit]"))syncDerivedQuantities();
+    };
     form.querySelectorAll("[data-conversion-row]").forEach(updateAvailability);
     const close=()=>dialog.close();
     dialog.querySelectorAll("[data-conversion-close],[data-conversion-cancel]").forEach(btn=>btn.onclick=close);
