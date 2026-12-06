@@ -275,7 +275,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     if(ingError)return notify(show,"Formulação criada, mas houve falha ao salvar ingredientes: "+ingError.message,"erro");
     f.reset();await reloadFormulations();notify(show,"Formulação "+code+" v1 cadastrada.");
   });
-  $("[data-formulations]").addEventListener("click",async ev=>{
+  $("[data-formulations]").closest(".lab-card").addEventListener("click",async ev=>{
     const open=ev.target.closest("[data-formula-open]");const close=ev.target.closest("[data-formula-close]");
     const createExperiment=ev.target.closest("[data-formula-create-experiment]");
     const pdf=ev.target.closest("[data-formula-pdf]");const clone=ev.target.closest("[data-formula-version]");
