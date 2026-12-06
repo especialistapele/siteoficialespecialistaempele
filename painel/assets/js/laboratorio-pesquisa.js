@@ -74,6 +74,25 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     f.reset();await reloadLots();notify(show,"Lote vinculado ao experimento e saldo atualizado.");
   });
 
+
+  async function uploadPackagingImage(formulationId,file){
+    if(!file)return null;
+    if(!file.type?.startsWith("image/"))throw new Error("Selecione um arquivo de imagem.");
+    if(file.size>8*1024*1024)throw new Error("A imagem deve ter no máximo 8 MB.");
+    const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+    const path="formulacoes/"+formulationId+"/embalagem-"+Date.now()+"."+ext;
+    const {error:uploadError}=await supabase.storage.from("laboratorio-digital").upload(path,file,{upsert:true,contentType:file.type});
+    if(uploadError)throw uploadError;
+    const {error:updateError}=await supabase.from("lab_formulations").update({packaging_image_path:path}).eq("id",formulationId);
+    if(updateError)throw updateError;
+    return path;
+  }
+  async function packagingImageUrl(path){
+    if(!path)return "";
+    const {data,error}=await supabase.storage.from("laboratorio-digital").createSignedUrl(path,3600);
+    if(error)throw error;
+    return data?.signedUrl||"";
+  }
   const reloadFormulations=async()=>{
     const r=await supabase.from("lab_formulations").select("*").order("code").order("version",{ascending:false});
     if(r.error)throw r.error;state.formulations=r.data||[];
@@ -100,13 +119,14 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     }).join("");
     $("[data-formula-viewer-title]",viewer).textContent=f.code+" · "+f.name+" · v"+f.version;
     content.innerHTML='<div class="lab-grid"><div class="lab-stat"><small>Tipo</small><strong>'+esc(f.formulation_type||"—")+'</strong></div><div class="lab-stat"><small>Lote-alvo</small><strong>'+esc(f.target_batch_quantity==null?"—":numberBR(f.target_batch_quantity)+" "+(f.target_batch_unit||""))+'</strong></div><div class="lab-stat"><small>Situação</small><strong>'+esc(statusLabels[f.status]||f.status||"—")+'</strong></div></div>'+
-      '<p><strong>Objetivo:</strong> '+esc(f.objective||"Não informado")+'</p>'+
+      '<div class="lab-detail"><strong>Imagem da embalagem</strong>'+(f.packaging_image_path?'<p><img data-formula-package-preview alt="Embalagem da formulação" style="max-width:180px;max-height:220px;object-fit:contain;border-radius:10px"></p>':'<p class="lab-muted">Nenhuma imagem enviada ainda.</p>')+'<div class="lab-field"><label>Enviar / substituir foto da embalagem</label><input type="file" accept="image/*" data-formula-package-upload="'+esc(f.id)+'"><small class="lab-muted">Imagem privada do laboratório · máximo 8 MB. Será reutilizada no experimento derivado.</small></div></div>'+'<p><strong>Objetivo:</strong> '+esc(f.objective||"Não informado")+'</p>'+
       '<h4>Composição cadastrada</h4><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>#</th><th>Ingrediente</th><th>Quantidade</th><th>Percentual</th><th>Fase</th><th>Função</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="lab-empty">Nenhum ingrediente cadastrado.</td></tr>')+'</tbody></table></div>'+
       '<p><strong>Processo de fabricação:</strong><br>'+esc(f.process_description||"Não informado")+'</p>'+
       '<p><strong>Embalagem:</strong> '+esc(f.packaging||"Não informada")+'</p>'+
       '<p><strong>Notas:</strong> '+esc(f.notes||"Nenhuma")+'</p>'+
       '<div class="lab-actions"><button type="button" class="btn-p btn-p-dourado" data-formula-create-experiment="'+esc(f.id)+'">Criar experimento a partir desta fórmula</button></div>'+
       '<p class="lab-muted">A fórmula original permanece preservada. O estoque só será movimentado após a confirmação final do novo experimento.</p>';
+    if(f.packaging_image_path){try{const url=await packagingImageUrl(f.packaging_image_path);const img=$("[data-formula-package-preview]",content);if(img)img.src=url;}catch(err){notify(show,"Não foi possível carregar a imagem da embalagem: "+err.message,"erro");}}
   }
 
   async function startExperimentFromFormulation(formulationId) {
@@ -259,7 +279,8 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         planned_maceration_days:maceration,planned_rest_days:rest,olfactory_analysis_days:days,
         evaluation_alert_days_before:alertDays,maceration_conditions:val(form,"conditions")||null,
         status:"macerating",formulation_id:formulation.id,formulation_version:formulation.version,
-        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,packaging:formulation.packaging,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),ingredients:validation.snapshot}
+        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,packaging:formulation.packaging,packaging_image_path:formulation.packaging_image_path||null,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),ingredients:validation.snapshot},
+        packaging_image_path:formulation.packaging_image_path||null
       };
       const submit=ev.submitter; if(submit){submit.disabled=true;submit.textContent="Registrando experimento…";}
       try{
@@ -286,6 +307,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     if(error)return notify(show,"Não foi possível criar a formulação: "+error.message,"erro");
     const {error:ingError}=await supabase.from("lab_formulation_ingredients").insert(lines.map(x=>({...x,formulation_id:data.id,unit:"%",created_at:new Date().toISOString()})));
     if(ingError)return notify(show,"Formulação criada, mas houve falha ao salvar ingredientes: "+ingError.message,"erro");
+    const packageFile=f.elements.packaging_image?.files?.[0];if(packageFile){try{await uploadPackagingImage(data.id,packageFile);}catch(imageError){notify(show,"Formulação criada, mas a imagem não foi enviada: "+imageError.message,"erro");}}
     f.reset();await reloadFormulations();notify(show,"Formulação "+code+" v1 cadastrada.");
   });
   $("[data-formulations]").closest(".lab-card").addEventListener("click",async ev=>{
@@ -293,6 +315,8 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     const createExperiment=ev.target.closest("[data-formula-create-experiment]");
     const pdf=ev.target.closest("[data-formula-pdf]");const clone=ev.target.closest("[data-formula-version]");
     const remove=ev.target.closest("[data-formula-delete]");
+    const upload=ev.target.closest("[data-formula-package-upload]");
+    if(upload){const file=upload.files?.[0];if(!file)return;upload.disabled=true;try{await uploadPackagingImage(upload.dataset.formulaPackageUpload,file);await reloadFormulations();await openFormulation(upload.dataset.formulaPackageUpload);notify(show,"Imagem da embalagem salva e vinculada à formulação.");}catch(error){notify(show,"Não foi possível enviar a imagem: "+error.message,"erro");}finally{upload.disabled=false;}return;}
     if(open){await openFormulation(open.dataset.formulaOpen);return;}
     if(createExperiment){try{await startExperimentFromFormulation(createExperiment.dataset.formulaCreateExperiment);}catch(error){notify(show,"Não foi possível preparar a conversão: "+error.message,"erro");}return;}
     if(close){$("[data-formula-viewer]").hidden=true;return;}
@@ -316,7 +340,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     const source=state.formulations.find(x=>x.id===clone.dataset.formulaVersion);if(!source)return;
     const {data:ingredients,error:readError}=await supabase.from("lab_formulation_ingredients").select("*").eq("formulation_id",source.id).order("sort_order");
     if(readError)return notify(show,"Falha ao ler ingredientes: "+readError.message,"erro");
-    const {data:newVersion,error}=await supabase.from("lab_formulations").insert({code:source.code,name:source.name,version:source.version+1,previous_version_id:source.id,objective:source.objective,formulation_type:source.formulation_type,target_batch_quantity:source.target_batch_quantity,target_batch_unit:source.target_batch_unit,process_description:source.process_description,packaging:source.packaging,status:"draft",notes:source.notes,created_by:userId}).select().single();
+    const {data:newVersion,error}=await supabase.from("lab_formulations").insert({code:source.code,name:source.name,version:source.version+1,previous_version_id:source.id,objective:source.objective,formulation_type:source.formulation_type,target_batch_quantity:source.target_batch_quantity,target_batch_unit:source.target_batch_unit,process_description:source.process_description,packaging:source.packaging,packaging_image_path:source.packaging_image_path||null,status:"draft",notes:source.notes,created_by:userId}).select().single();
     if(error)return notify(show,"Não foi possível criar versão: "+error.message,"erro");
     if(ingredients?.length){const copy=ingredients.map(({id,created_at,...x})=>({...x,formulation_id:newVersion.id}));const ins=await supabase.from("lab_formulation_ingredients").insert(copy);if(ins.error)return notify(show,"Nova versão criada, mas os ingredientes não foram copiados: "+ins.error.message,"erro");}
     await reloadFormulations();notify(show,"Criada a versão "+newVersion.version+" em rascunho. A versão anterior foi preservada.");
