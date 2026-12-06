@@ -758,7 +758,7 @@ async function openExperiment(id) {
   const usedLots=lotsRes.data||[];
   const detail=$("[data-experiment-detail]");
   let packagingPreview="";const imagePath=experiment.packaging_image_path||experiment.formulation_snapshot?.packaging_image_path;
-  if(imagePath){const signed=await supabase.storage.from("laboratorio-digital").createSignedUrl(imagePath,3600);if(!signed.error&&signed.data?.signedUrl)packagingPreview='<div class="lab-detail"><strong>Embalagem vinculada à fórmula de origem</strong><p><img src="'+safe(signed.data.signedUrl)+'" alt="Foto da embalagem do experimento" style="max-width:180px;max-height:220px;object-fit:contain;border-radius:10px"></p></div>';}
+  if(imagePath){const signed=await supabase.storage.from("laboratorio-digital").createSignedUrl(imagePath,3600);if(!signed.error&&signed.data?.signedUrl)packagingPreview='<div class="lab-detail"><strong>Foto da embalagem do experimento</strong><p><img src="'+safe(signed.data.signedUrl)+'" alt="Foto da embalagem do experimento" style="max-width:180px;max-height:220px;object-fit:contain;border-radius:10px"></p></div>';}
   const finalDay=Math.max(...configuredOlfactoryDays(experiment));
   const finalEvaluation=state.evaluations.find(item=>Number(item.day_after_filtration)===finalDay);
   const {data:existingProduction}=await supabase.from("lab_production_batches").select("id,batch_code,status").eq("experiment_id",id).maybeSingle();
