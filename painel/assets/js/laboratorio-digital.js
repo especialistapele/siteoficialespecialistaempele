@@ -777,12 +777,12 @@ async function openExperiment(id) {
   const filtrationToggle=detail.querySelector("[data-toggle-filtration-record]");
   filtrationToggle?.addEventListener("click",()=>{const content=detail.querySelector("#filtration-record-content");const opening=content.hidden;content.hidden=!opening;filtrationToggle.setAttribute("aria-expanded",String(opening));filtrationToggle.textContent=opening?"− Recolher":"＋ Abrir";});
   await loadEvaluationPhotos();
-  $(".lab-evaluation-shortcut[data-open-evaluation]",detail).forEach(button=>button.addEventListener("click",()=>{
+  $$(".lab-evaluation-shortcut[data-open-evaluation]",detail).forEach(button=>button.addEventListener("click",()=>{
     const item=state.evaluations.find(e=>e.id===button.dataset.openEvaluation);
     const target=item?detail.querySelector("#lab-evaluation-"+item.day_after_filtration):null;
     if(target){target.scrollIntoView({behavior:"smooth",block:"start"});target.querySelector("[data-toggle-evaluation]")?.click();}
   }));
-  $("[data-toggle-evaluation]",detail).forEach(button=>button.addEventListener("click",()=>{
+  $$("[data-toggle-evaluation]",detail).forEach(button=>button.addEventListener("click",()=>{
     const key=button.dataset.toggleEvaluation;
     const form=key.startsWith("preview-")
       ? detail.querySelector('[data-evaluation-preview="'+key.slice(8)+'"]')
@@ -793,14 +793,14 @@ async function openExperiment(id) {
     button.textContent=opening?"− Recolher formulário":(key.startsWith("preview-")?"＋ Adicionar avaliação":(form.querySelector('[name="intensity"]').value!==""||form.querySelector('[name="predominant_note"]').value||form.querySelector('[name="secondary_notes"]').value||form.querySelector('[name="changes_observations"]').value?"＋ Ver / editar avaliação":"＋ Adicionar avaliação"));
     if(opening)form.querySelector("select,input,textarea")?.focus({preventScroll:true});
   }));
-  $("[data-cancel-preview]",detail).forEach(button=>button.addEventListener("click",()=>{
+  $$("[data-cancel-preview]",detail).forEach(button=>button.addEventListener("click",()=>{
     const day=button.dataset.cancelPreview;
     const form=detail.querySelector('[data-evaluation-preview="'+day+'"]');
     if(form)form.hidden=true;
     const toggle=detail.querySelector('[data-toggle-evaluation="preview-'+day+'"]');
     if(toggle){toggle.setAttribute("aria-expanded","false");toggle.textContent="＋ Adicionar avaliação";}
   }));
-  $("[data-cancel-evaluation]",detail).forEach(button=>button.addEventListener("click",()=>{
+  $$("[data-cancel-evaluation]",detail).forEach(button=>button.addEventListener("click",()=>{
     const form=detail.querySelector('[data-evaluation="'+button.dataset.cancelEvaluation+'"]');
     if(form)form.hidden=true;
     const toggle=detail.querySelector('[data-toggle-evaluation="'+button.dataset.cancelEvaluation+'"]');
