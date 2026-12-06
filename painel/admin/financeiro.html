@@ -222,7 +222,9 @@ async function carregarDespesas(){
   const receitaParcelas=historico.filter(p=>String(p.payment_date||'').startsWith(mesInput.value)&&pertenceUnidade(byId.get(p.appointment_id)?.service_unit)).reduce((s,p)=>s+Number(p.amount||0),0);
   const receitaParcelasPix=parcelas.filter(p=>p.status==='pago'&&String(p.paid_at||'').startsWith(mesInput.value)&&pertenceUnidade(byId.get(p.appointment_id)?.service_unit)).reduce((s,p)=>s+Number(p.amount||0),0);
   const receitaFin=lancamentos.filter(x=>x.status==='pago'&&String((x.paid_at||x.due_date||'')).startsWith(mesInput.value)&&pertenceUnidade(x.appointment_id?byId.get(x.appointment_id)?.service_unit:null)).reduce((s,x)=>s+Number(x.amount||0),0);
-  const receitaProdutosResult=await supabase.from('commercial_sale_payments').select('amount').gte('paid_at',inicio).lte('paid_at',fim);\n  const receitaProdutos=receitaProdutosResult.error?0:(receitaProdutosResult.data||[]).reduce((s,p)=>s+Number(p.amount||0),0);\n  const receita=receitaTaxas+receitaParcelas+receitaParcelasPix+receitaFin+receitaProdutos;
+  const receitaProdutosResult=await supabase.from('commercial_sale_payments').select('amount').gte('paid_at',inicio).lte('paid_at',fim);
+  const receitaProdutos=receitaProdutosResult.error?0:(receitaProdutosResult.data||[]).reduce((s,p)=>s+Number(p.amount||0),0);
+  const receita=receitaTaxas+receitaParcelas+receitaParcelasPix+receitaFin+receitaProdutos;
   document.querySelector('[data-faturamento-mes]').textContent=moeda(faturamento);
   document.querySelector('[data-atendimentos-mes]').textContent=String(atendimentosMes.length);
   document.querySelector('[data-receita-mes]').textContent=moeda(receita);
@@ -313,7 +315,6 @@ form.addEventListener('submit',async e=>{
 mesInput.addEventListener('change',carregarDespesas);
 unidadeInput.addEventListener('change',carregarDespesas);
 limparFormulario();
-loadCommercialSales();
 
 const saleForm=document.querySelector('[data-sale-form]');
 const saleItems=document.querySelector('[data-sale-items]');
