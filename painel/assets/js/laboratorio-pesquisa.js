@@ -288,6 +288,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         if(error)throw error;
         const experimentId=data?.id||data?.[0]?.id;
         if(!experimentId)throw new Error("O banco não retornou o identificador do experimento.");
+        if(formulation.packaging_image_path){const imageUpdate=await supabase.from("lab_experiments").update({packaging_image_path:formulation.packaging_image_path}).eq("id",experimentId);if(imageUpdate.error)throw imageUpdate.error;}
         dialog.close();notify(show,"Experimento "+(data.code||payload.code)+" criado a partir de "+formulation.code+" v"+formulation.version+". A fórmula original foi preservada e o estoque foi baixado com rastreabilidade de lotes.");
         document.dispatchEvent(new CustomEvent("lab:experiments-refresh",{detail:{id:experimentId}}));
       }catch(error){notify(show,"Não foi possível criar o experimento ou baixar o estoque: "+error.message,"erro");}
@@ -310,13 +311,18 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     const packageFile=f.elements.packaging_image?.files?.[0];if(packageFile){try{await uploadPackagingImage(data.id,packageFile);}catch(imageError){notify(show,"Formulação criada, mas a imagem não foi enviada: "+imageError.message,"erro");}}
     f.reset();await reloadFormulations();notify(show,"Formulação "+code+" v1 cadastrada.");
   });
+  $("[data-formulations]").closest(".lab-card").addEventListener("change",async ev=>{
+    const upload=ev.target.closest("[data-formula-package-upload]");if(!upload)return;
+    const file=upload.files?.[0];if(!file)return;upload.disabled=true;
+    try{await uploadPackagingImage(upload.dataset.formulaPackageUpload,file);await reloadFormulations();await openFormulation(upload.dataset.formulaPackageUpload);notify(show,"Imagem da embalagem salva e vinculada à formulação.");}
+    catch(error){notify(show,"Não foi possível enviar a imagem: "+error.message,"erro");}
+    finally{upload.disabled=false;}
+  });
   $("[data-formulations]").closest(".lab-card").addEventListener("click",async ev=>{
     const open=ev.target.closest("[data-formula-open]");const close=ev.target.closest("[data-formula-close]");
     const createExperiment=ev.target.closest("[data-formula-create-experiment]");
     const pdf=ev.target.closest("[data-formula-pdf]");const clone=ev.target.closest("[data-formula-version]");
     const remove=ev.target.closest("[data-formula-delete]");
-    const upload=ev.target.closest("[data-formula-package-upload]");
-    if(upload){const file=upload.files?.[0];if(!file)return;upload.disabled=true;try{await uploadPackagingImage(upload.dataset.formulaPackageUpload,file);await reloadFormulations();await openFormulation(upload.dataset.formulaPackageUpload);notify(show,"Imagem da embalagem salva e vinculada à formulação.");}catch(error){notify(show,"Não foi possível enviar a imagem: "+error.message,"erro");}finally{upload.disabled=false;}return;}
     if(open){await openFormulation(open.dataset.formulaOpen);return;}
     if(createExperiment){try{await startExperimentFromFormulation(createExperiment.dataset.formulaCreateExperiment);}catch(error){notify(show,"Não foi possível preparar a conversão: "+error.message,"erro");}return;}
     if(close){$("[data-formula-viewer]").hidden=true;return;}
