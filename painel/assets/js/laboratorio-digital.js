@@ -284,8 +284,16 @@ async function loadExperiments() {
   $("#compare-b").innerHTML = options;
   renderRecent();
 }
-function renderExperiments() {
-  $("[data-experiments]").innerHTML = state.experiments.length ? state.experiments.map(e => '<tr><td><strong>' + safe(e.code) + '</strong></td><td>' + safe(e.title) + '</td><td>' + safe(e.extraction_method || "—") + '</td><td><span class="lab-chip">' + safe(labelStatus[e.status] || e.status) + '</span></td><td>' + fmtDate(e.created_at) + '</td><td><button type="button" data-open-experiment="' + safe(e.id) + '">Abrir ficha</button> · <button type="button" data-edit-experiment="' + safe(e.id) + '">Editar</button></td></tr>').join("") : '<tr><td colspan="6" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
+async function renderExperiments() {
+  const rows=await Promise.all(state.experiments.map(async e=>{
+    let packaging="—";
+    if(e.packaging_image_path){
+      const {data,error}=await supabase.storage.from("laboratorio-digital").createSignedUrl(e.packaging_image_path,3600);
+      if(!error&&data?.signedUrl) packaging='<a href="'+safe(data.signedUrl)+'" target="_blank" rel="noopener" title="Ampliar imagem da embalagem"><img src="'+safe(data.signedUrl)+'" alt="Embalagem do experimento '+safe(e.code)+'" style="width:58px;height:58px;object-fit:contain;border:1px solid #e4e3dc;border-radius:8px;background:#fff;padding:3px"></a>';
+    }
+    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(labelStatus[e.status]||e.status)+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button></td></tr>';
+  }));
+  $("[data-experiments]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
 }
 async function renderRecent() {
   const target = $("[data-recent]");
@@ -571,6 +579,7 @@ function collectExperimentMaterials() {
 }
 ["#exp-start","#exp-days","#exp-rest-days","#exp-olfactory-days"].forEach(selector=>$(selector).addEventListener("input",updateExperimentProcessPreview));
 updateExperimentProcessPreview();
+$("#exp-packaging-image").addEventListener("change",event=>{const file=event.target.files?.[0],preview=$("#exp-packaging-preview");if(!file){preview.textContent="Nenhuma imagem selecionada.";return;}if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>12*1024*1024){event.target.value="";preview.textContent="Arquivo inválido. Use JPG, PNG ou WebP de até 12 MB.";return show("A imagem deve ser JPG, PNG ou WebP e ter no máximo 12 MB.","erro");}preview.textContent="Imagem selecionada: "+file.name;});
 $("#form-experiment").addEventListener("submit",event=>{
   event.preventDefault();
   let materials;
