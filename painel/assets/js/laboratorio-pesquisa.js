@@ -126,6 +126,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       dialog=$("#formulation-experiment-dialog");
     }
     const form=$("#formulation-experiment-form",dialog);
+    form.reset();
     const now=new Date();const pad=n=>String(n).padStart(2,"0");
     const nowLocal=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())+"T"+pad(now.getHours())+":"+pad(now.getMinutes());
     const set=(name,value)=>{if(form.elements[name])form.elements[name].value=value??"";};
@@ -192,18 +193,17 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       $("[data-conversion-summary]",form).innerHTML=(issues.length?'<strong style="color:#a33">Revise antes de continuar:</strong><ul>'+issues.map(esc).map(x=>"<li>"+x+"</li>").join("")+'</ul>':'<strong>Estoque validado.</strong><ul>'+summary+'</ul><p class="lab-muted">A baixa será feita uma única vez, após sua confirmação final. Quando houver lotes, o banco registra cada lote efetivamente utilizado no histórico do experimento.</p>');
       return {ok:issues.length===0,issues,materials:Array.from(totals.values()).map(({material,...x})=>x),snapshot};
     }
-    form.addEventListener("input",event=>{
+    form.oninput=event=>{
       if(event.target.matches('[name="scale"]')){
         const scale=Number(event.target.value);
         if(Number.isFinite(scale)&&scale>0)$("#formulation-experiment-form [data-conversion-row]").forEach(row=>{$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*scale).toFixed(6).replace(/\.?0+$/,"");updateAvailability(row);});
       }
       if(event.target.matches("[data-conversion-quantity]")){const row=event.target.closest("[data-conversion-row]");if(row)updateAvailability(row);}
-    });
-    form.addEventListener("change",event=>{if(event.target.matches("[data-conversion-stock]"))updateAvailability(event.target.closest("[data-conversion-row]"));});
+    };
+    form.onchange=event=>{if(event.target.matches("[data-conversion-stock]"))updateAvailability(event.target.closest("[data-conversion-row]"));};
     form.querySelectorAll("[data-conversion-row]").forEach(updateAvailability);
     const close=()=>dialog.close();
     dialog.querySelectorAll("[data-conversion-close],[data-conversion-cancel]").forEach(btn=>btn.onclick=close);
-    dialog.querySelectorAll("[data-conversion-close],[data-conversion-cancel]").forEach(btn=>{btn.onclick=close;});
     form.onsubmit=async ev=>{
       ev.preventDefault();
       const validation=conversionValidation();
