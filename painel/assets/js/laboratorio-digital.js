@@ -714,7 +714,11 @@ async function openExperiment(id) {
   const materials=materialsRes.data||[];
   const usedLots=lotsRes.data||[];
   const detail=$("[data-experiment-detail]");
-  detail.innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="lab-chip">' + safe(experiment.code) + '</span><h2 style="margin:9px 0 5px">' + safe(experiment.title) + '</h2><p class="lab-muted">' + safe(labelStatus[experiment.status]||experiment.status) + ' · Criado em ' + fmtDate(experiment.created_at) + '</p></div><div class="lab-actions"><button class="btn-p" type="button" data-pdf-experiment="' + safe(id) + '">Gerar ficha PDF</button></div></div>' +
+  const finalDay=Math.max(...configuredOlfactoryDays(experiment));
+  const finalEvaluation=state.evaluations.find(item=>Number(item.day_after_filtration)===finalDay);
+  const {data:existingProduction}=await supabase.from("lab_production_batches").select("id,batch_code,status").eq("experiment_id",id).maybeSingle();
+  const canConvert=Boolean(finalEvaluation?.status==="completed"&&!existingProduction&&experiment.filtration_at);
+  detail.innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="lab-chip">' + safe(experiment.code) + '</span><h2 style="margin:9px 0 5px">' + safe(experiment.title) + '</h2><p class="lab-muted">' + safe(labelStatus[experiment.status]||experiment.status) + ' · Criado em ' + fmtDate(experiment.created_at) + '</p></div><div class="lab-actions"><button class="btn-p" type="button" data-pdf-experiment="' + safe(id) + '">Gerar ficha PDF</button>'+(canConvert?'<button class="btn-p btn-p-dourado" type="button" data-convert-production="'+safe(id)+'">Liberar experimento para fracionamento</button>':existingProduction?'<span class="lab-chip">Lote '+safe(existingProduction.batch_code)+' criado</span>':'')+'</div></div>' +
   '<div class="lab-grid"><div class="lab-stat"><small>Método</small><strong style="font-size:18px">' + safe(experiment.extraction_method||"—") + '</strong></div><div class="lab-stat"><small>Solvente</small><strong style="font-size:18px">' + safe(experiment.solvent||"—") + '</strong></div><div class="lab-stat"><small>Relação vegetal/solvente</small><strong style="font-size:18px">' + safe(experiment.plant_solvent_ratio||"—") + '</strong></div></div>' +
   '<div class="lab-detail">'+(experiment.formulation_snapshot?.code?'<p><strong>Formulação de origem:</strong> '+safe(experiment.formulation_snapshot.code)+' v'+safe(experiment.formulation_snapshot.version)+' — '+safe(experiment.formulation_snapshot.name)+' · composição original preservada</p>':'')+'<p><strong>Planejamento das etapas:</strong> filtragem após '+safe(experiment.planned_maceration_days??"—")+' dias · repouso após filtragem: '+safe(experiment.planned_rest_days??7)+' dias · análises olfativas: '+safe(formatOrdinalDays(experiment.olfactory_analysis_days||[7,14,21]))+' após a filtragem · alerta antecipado: '+safe(experiment.evaluation_alert_days_before??3)+' dia(s).</p><p><strong>Objetivo:</strong> ' + safe(experiment.objective||"Não informado") + '</p><p><strong>Hipótese:</strong> ' + safe(experiment.hypothesis||"Não informada") + '</p><p><strong>Condições:</strong> ' + safe(experiment.maceration_conditions||"Não informadas") + '</p><p><strong>Início da maceração:</strong> ' + fmtDateTime(experiment.maceration_start_at) + ' · <strong>Filtragem:</strong> ' + fmtDateTime(experiment.filtration_at) + '</p><p><strong>Repouso iniciado:</strong> ' + fmtDateTime(experiment.rest_started_at) + '</p></div>' +
   '<div class="lab-card"><h3>Cronograma do experimento</h3><p class="lab-muted">Etapas e datas previstas calculadas automaticamente a partir do início da maceração e dos prazos configurados.</p><div class="lab-grid">' + '<div class="lab-stat"><small>Início da maceração</small><strong>'+safe(fmtDate(experiment.maceration_start_at)) + '</strong></div>' + '<div class="lab-stat"><small>Conclusão prevista da maceração (' + safe(experiment.planned_maceration_days??30) + ' dias)</small><strong>'+safe(fmtDate(dateAfter(experiment.maceration_start_at,experiment.planned_maceration_days??30)))+'</strong></div>' + '<div class="lab-stat"><small>Filtração</small><strong>'+safe(experiment.filtration_at?fmtDate(experiment.filtration_at):"Prevista para a data acima") + '</strong><span class="lab-chip">'+(experiment.filtration_at?"Realizada":"Prevista") + '</span></div>' + '<div class="lab-stat"><small>Fim previsto do repouso (' + safe(experiment.planned_rest_days??7) + ' dias)</small><strong>'+safe(fmtDate(dateAfter(experiment.filtration_at||dateAfter(experiment.maceration_start_at,experiment.planned_maceration_days??30),experiment.planned_rest_days??7)))+'</strong></div>' + '</div></div>' +
@@ -802,6 +806,46 @@ async function openExperiment(id) {
     await openExperiment(id); await loadDashboard(); show("Avaliação salva no histórico do experimento.");
   }));
   $("[data-pdf-experiment]",detail).addEventListener("click",()=>generatePdf(id));
+  const convertButton=detail.querySelector("[data-convert-production]");
+  if(convertButton)convertButton.addEventListener("click",async()=>{
+    const bulk=Number(experiment.yield_amount);
+    if(!Number.isFinite(bulk)||bulk<=0)return show("Registre primeiro o volume recuperado na filtragem para liberar o fracionamento.","erro");
+    const productName=prompt("Nome do produto que será originado deste experimento:",experiment.title);
+    if(!productName?.trim())return;
+    const fractionCount=Number(prompt("Quantas unidades/frascos serão fracionados deste único lote?","20"));
+    if(!Number.isInteger(fractionCount)||fractionCount<1)return show("Informe uma quantidade inteira de frações.","erro");
+    const fractionVolume=Number(prompt("Volume de cada fração (ex.: 50):",String(bulk/fractionCount)));
+    if(!Number.isFinite(fractionVolume)||fractionVolume<=0)return show("Informe o volume válido de cada fração.","erro");
+    const fractionUnit=prompt("Unidade de cada fração (mL, g etc.):",experiment.yield_unit||"mL")||"mL";
+    const batchCode=prompt("Código único do lote de produção:","LOT-"+experiment.code+"-"+new Date().toISOString().slice(0,10).replaceAll("-",""));
+    if(!batchCode?.trim())return;
+    const expiresAt=prompt("Validade do produto final (AAAA-MM-DD). Não copie a validade das matérias-primas:", "");
+    if(expiresAt&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiresAt))return show("Data de validade inválida. Use AAAA-MM-DD.","erro");
+    const expiryBasis=prompt("Fundamento técnico da validade do produto final:","");
+    if(!expiryBasis?.trim())return show("Informe o fundamento técnico da validade do produto final.","erro");
+    const code="PRD-"+experiment.code.replace(/[^a-z0-9]/gi,"").toUpperCase();
+    const {data:product,error:productError}=await supabase.from("lab_manufactured_products").insert({
+      name:productName.trim(),code,category:"perfumaria",product_type:"Produto originado de experimento",description:"Produto derivado do experimento "+experiment.code,
+      formula_id:experiment.formulation_id||null,formula_version:experiment.formulation_version||null,formula_snapshot:experiment.formulation_snapshot||{},
+      shelf_life_days:null,expiry_basis:expiryBasis,created_by:contexto.session.user.id,status:"development"
+    }).select("id").single();
+    if(productError)return show("Não foi possível criar o produto: "+productError.message,"erro");
+    const {data:batch,error:batchError}=await supabase.from("lab_production_batches").insert({
+      product_id:product.id,batch_code:batchCode.trim(),formulation_id:experiment.formulation_id||null,formulation_version:experiment.formulation_version||null,
+      formulation_snapshot:experiment.formulation_snapshot||{},experiment_id:id,planned_quantity:bulk,planned_unit:experiment.yield_unit||"mL",
+      bulk_quantity:bulk,bulk_unit:experiment.yield_unit||"mL",fraction_count:fractionCount,fraction_volume:fractionVolume,fraction_unit:fractionUnit,
+      produced_quantity:fractionCount,released_quantity:fractionCount,rejected_quantity:0,unit:"un",started_at:new Date().toISOString().slice(0,10),
+      manufacture_date:new Date().toISOString().slice(0,10),expires_at:expiresAt||null,expiry_basis:expiryBasis,
+      packaging:fractionVolume+" "+fractionUnit+" por frasco",process_notes:"Fracionamento único do experimento "+experiment.code,
+      status:"in_progress",created_by:contexto.session.user.id
+    }).select("id").single();
+    if(batchError){await supabase.from("lab_manufactured_products").delete().eq("id",product.id);return show("Produto criado, mas o lote não foi criado: "+batchError.message,"erro");}
+    const steps=["Conferência do histórico experimental e matérias-primas","Preparação do volume obtido","Fracionamento / envase das unidades","Identificação das frações e lote","Conferência final e documentação técnica"];
+    const {error:stepError}=await supabase.from("lab_production_steps").insert(steps.map((title,i)=>({batch_id:batch.id,step_order:i+1,title,status:"pending"})));
+    if(stepError)return show("Lote criado, mas o roteiro de fracionamento precisa ser conferido: "+stepError.message,"erro");
+    show("Experimento convertido em um único lote de produção com "+fractionCount+" frações. Conclua o roteiro e a qualidade para gerar a ficha técnica e liberar para venda.");
+    window.location.href="/painel/admin/producao-rastreabilidade.html?batch="+encodeURIComponent(batch.id);
+  });
 }
 
 async function loadEvaluationPhotos() {
