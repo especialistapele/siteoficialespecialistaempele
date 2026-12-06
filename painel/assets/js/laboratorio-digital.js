@@ -338,7 +338,21 @@ $("[data-experiments]").addEventListener("click", event => {
 });
 
 
-function beginExperimentEdit(id) {
+async function beginExperimentEdit(id) {
+  const e=state.experiments.find(item=>item.id===id);
+  if(!e)return;
+  const form=$("#form-edit-experiment");
+  const imageInput=form.elements.packaging_image;
+  if(imageInput)imageInput.value="";
+  const preview=$("#edit-exp-packaging-preview");
+  const currentImage=e.packaging_image_path||e.formulation_snapshot?.packaging_image_path;
+  if(preview){
+    preview.textContent="Carregando imagem cadastrada…";
+    if(currentImage){
+      const {data,error}=await supabase.storage.from("laboratorio-digital").createSignedUrl(currentImage,3600);
+      preview.innerHTML=!error&&data?.signedUrl?'<div><img src="'+safe(data.signedUrl)+'" alt="Embalagem atual" style="max-width:150px;max-height:180px;object-fit:contain;border:1px solid #e4e3dc;border-radius:8px;padding:4px"><p class="lab-muted">Imagem atual. Selecione outra para substituir.</p></div>':"Imagem cadastrada, mas não foi possível gerar a prévia.";
+    }else preview.textContent="Nenhuma imagem cadastrada.";
+  }
   const e=state.experiments.find(item=>item.id===id);
   if(!e)return;
   const form=$("#form-edit-experiment");
@@ -375,6 +389,9 @@ $("#form-edit-experiment").addEventListener("submit",async ev=>{
   if(days[0]<rest)return show("A primeira análise olfativa não pode ocorrer antes do fim do repouso configurado.","erro");
   if(current.filtration_at&&f.elements.start.value&&new Date(f.elements.start.value).toISOString()!==new Date(current.maceration_start_at).toISOString())
     return show("Não é possível alterar o início da maceração depois que a filtragem foi registrada.","erro");
+  const packagingFile=f.elements.packaging_image?.files?.[0]||null;
+  if(packagingFile&&(!["image/jpeg","image/png","image/webp"].includes(packagingFile.type)||packagingFile.size>12*1024*1024))
+    return show("A imagem deve ser JPG, PNG ou WebP e ter até 12 MB.","erro");
   const payload={
     title:f.elements.title.value.trim(),objective:f.elements.objective.value.trim()||null,
     hypothesis:f.elements.hypothesis.value.trim()||null,extraction_method:f.elements.method.value||null,
@@ -390,6 +407,13 @@ $("#form-edit-experiment").addEventListener("submit",async ev=>{
   };
   const button=f.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Salvando…";
   try{
+    if(packagingFile){
+      const extension=packagingFile.type==="image/png"?"png":packagingFile.type==="image/webp"?"webp":"jpg";
+      const storagePath="experiments/"+id+"/packaging."+extension;
+      const {error:uploadError}=await supabase.storage.from("laboratorio-digital").upload(storagePath,packagingFile,{upsert:true,contentType:packagingFile.type});
+      if(uploadError)throw new Error("Não foi possível enviar a foto da embalagem: "+uploadError.message);
+      payload.packaging_image_path=storagePath;
+    }
     const {error}=await supabase.from("lab_experiments").update(payload).eq("id",id);
     if(error)throw error;
     if(current.filtration_at){
