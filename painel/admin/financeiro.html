@@ -387,5 +387,6 @@ saleForm.addEventListener('submit',async e=>{
  mostrarFlash(flash,'Venda registrada e estoque comercial atualizado.','sucesso');saleForm.reset();saleForm.elements.sale_date.value=localISO(new Date());saleForm.elements.paid_at.value=localISO(new Date());saleItems.innerHTML='';addSaleRow();await renderCommercialSales();await carregarDespesas();
 });
 
+loadCommercialSales();
 carregar();
 </script></body></html>
