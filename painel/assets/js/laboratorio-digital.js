@@ -1,7 +1,7 @@
 import { supabase, exigirAdmin, configurarBotaoSair, mostrarFlash } from "/painel/assets/js/painel-auth.js";
 import { renderSidebarAdmin, configurarMenuAdmin } from "/painel/assets/js/admin-sidebar.js";
 import { escapeHtml } from "/painel/assets/js/sanitize.js";
-import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261206-formulation-ratios";
+import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261206-formula-to-experiment";
 
 const sidebar = document.querySelector("[data-sidebar]");
 sidebar.innerHTML = renderSidebarAdmin("laboratorio", "Administrador");
