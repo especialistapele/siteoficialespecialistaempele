@@ -207,6 +207,7 @@
           <form id="form-edit-experiment" class="lab-form-grid">
             <input type="hidden" name="id">
             <div class="lab-field"><label>Nome *</label><input name="title" required maxlength="180"></div>
+            <div class="lab-field"><label for="edit-exp-packaging-image">Foto da embalagem</label><input id="edit-exp-packaging-image" name="packaging_image" type="file" accept="image/jpeg,image/png,image/webp"><small class="lab-muted">Envie uma foto JPG, PNG ou WebP de até 12 MB. A imagem ficará vinculada a este experimento.</small><div id="edit-exp-packaging-preview" class="lab-muted">Nenhuma imagem cadastrada.</div></div>
             <div class="lab-field"><label>Objetivo</label><input name="objective"></div>
             <div class="lab-field"><label>Método</label><select name="method"><option value="">Selecione…</option><option>Maceração</option><option>Infusão</option><option>Decocção</option><option>Percolação</option><option>Outro</option></select></div>
             <div class="lab-field"><label>Solvente / veículo</label><input name="solvent"></div>
