@@ -11,6 +11,7 @@
     <div class="stat-card"><span class="stat-card__legenda">Atendimentos realizados</span><div class="stat-card__valor" data-atendimentos-mes>0</div></div>
     <div class="stat-card"><span class="stat-card__legenda">Receita recebida</span><div class="stat-card__valor" data-receita-mes>R$ 0,00</div></div>
     <div class="stat-card"><span class="stat-card__legenda">Despesas pagas</span><div class="stat-card__valor" data-despesas-pagas>R$ 0,00</div></div>
+    <div class="stat-card"><span class="stat-card__legenda">Custo dos produtos vendidos</span><div class="stat-card__valor" data-custo-produtos>R$ 0,00</div></div>
     <div class="stat-card"><span class="stat-card__legenda">Lucro operacional</span><div class="stat-card__valor" data-lucro>R$ 0,00</div></div>
     <div class="stat-card"><span class="stat-card__legenda">Despesas pendentes</span><div class="stat-card__valor" data-despesas-pendentes>R$ 0,00</div></div>
   </div>
@@ -229,11 +230,14 @@ async function carregarDespesas(){
   const receitaProdutosResult=await supabase.from('commercial_sale_payments').select('amount').gte('paid_at',inicio).lte('paid_at',fim);
   const receitaProdutos=receitaProdutosResult.error?0:(receitaProdutosResult.data||[]).reduce((s,p)=>s+Number(p.amount||0),0);
   const receita=receitaTaxas+receitaParcelas+receitaParcelasPix+receitaFin+receitaProdutos;
+  const custoProdutosResult=await supabase.from('commercial_sales').select('commercial_sale_items(quantity,unit_cost)').gte('sale_date',inicio).lte('sale_date',fim).neq('status','cancelado');
+  const custoProdutos=custoProdutosResult.error?0:(custoProdutosResult.data||[]).reduce((s,v)=>s+(v.commercial_sale_items||[]).reduce((n,i)=>n+Number(i.quantity||0)*Number(i.unit_cost||0),0),0);
   document.querySelector('[data-faturamento-mes]').textContent=moeda(faturamento);
   document.querySelector('[data-atendimentos-mes]').textContent=String(atendimentosMes.length);
   document.querySelector('[data-receita-mes]').textContent=moeda(receita);
   document.querySelector('[data-despesas-pagas]').textContent=moeda(pagasFiltradas);
-  document.querySelector('[data-lucro]').textContent=moeda(receita-pagasFiltradas);
+  document.querySelector('[data-custo-produtos]').textContent=moeda(custoProdutos);
+  document.querySelector('[data-lucro]').textContent=moeda(receita-pagasFiltradas-custoProdutos);
   document.querySelector('[data-despesas-pendentes]').textContent=moeda(pendentesFiltradas);
   if(document.querySelector('[data-commercial-sales]')) await renderCommercialSales();
   document.querySelector('[data-qtd-despesas]').textContent=despesasFiltradas.length+' lançamento(s)';
