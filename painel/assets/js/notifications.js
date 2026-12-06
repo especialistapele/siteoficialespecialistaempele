@@ -10,6 +10,7 @@ const ICONES = {
   ga4: "📊",
   estoque: "📦",
   laboratorio: "🧪",
+  estoque_comercial: "🛍️",
 };
 
 function chave(item) {
@@ -242,6 +243,53 @@ export async function carregarNotificacoes(supabase) {
       href: "/painel/admin/laboratorio.html",
       data: dataAnalise,
       prioridade: dias <= 1 ? "alta" : "normal",
+      persistente: true,
+    });
+  });
+
+  // Validade do Estoque Comercial: módulo independente do Laboratório Digital.
+  // Avisos persistentes enquanto houver saldo ativo de produto vencido ou a vencer.
+  const { data: produtosComerciais, error: produtosComerciaisError } = await supabase
+    .from("commercial_stock_products")
+    .select("id, name, sku, stock_quantity, unit, expires_at")
+    .eq("active", true)
+    .gt("stock_quantity", 0)
+    .not("expires_at", "is", null)
+    .order("expires_at", { ascending: true });
+  if (produtosComerciaisError) throw produtosComerciaisError;
+
+  const hojeLocal = inicioHoje();
+  (produtosComerciais || []).forEach((produto) => {
+    const partes = String(produto.expires_at).slice(0, 10).split("-").map(Number);
+    if (partes.length !== 3 || partes.some((parte) => !Number.isFinite(parte))) return;
+    const validade = new Date(partes[0], partes[1] - 1, partes[2]);
+    if (Number.isNaN(validade.getTime())) return;
+    const dias = Math.round((validade.getTime() - hojeLocal.getTime()) / 86400000);
+    if (dias > 30) return;
+
+    const vencido = dias < 0;
+    const iminente = !vencido && dias <= 7;
+    const situacao = vencido
+      ? `Vencido há ${Math.abs(dias)} dia(s)`
+      : dias === 0
+        ? "Vence hoje"
+        : `Vence em ${dias} dia(s)`;
+    const validadeFormatada = formatarData(validade);
+    const saldo = Number(produto.stock_quantity || 0);
+    const unidade = produto.unit || "un";
+    itens.push({
+      id: `estoque-comercial:validade:${produto.id}:${produto.expires_at}`,
+      tipo: "estoque_comercial",
+      titulo: vencido
+        ? `Produto comercial vencido — ${produto.name}`
+        : iminente
+          ? `Validade iminente — ${produto.name}`
+          : `Produto próximo do vencimento — ${produto.name}`,
+      descricao: `${situacao}. Saldo disponível: ${saldo.toLocaleString("pt-BR")} ${unidade}.`,
+      detalhe: `Validade: ${validadeFormatada}${produto.sku ? ` · SKU: ${produto.sku}` : ""} · Estoque Comercial`,
+      href: "/painel/admin/estoque-comercial.html",
+      data: validade,
+      prioridade: vencido || iminente ? "alta" : "normal",
       persistente: true,
     });
   });
