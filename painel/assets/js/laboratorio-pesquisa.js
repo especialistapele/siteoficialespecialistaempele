@@ -196,7 +196,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     form.oninput=event=>{
       if(event.target.matches('[name="scale"]')){
         const scale=Number(event.target.value);
-        if(Number.isFinite(scale)&&scale>0)$("#formulation-experiment-form [data-conversion-row]").forEach(row=>{$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*scale).toFixed(6).replace(/\.?0+$/,"");updateAvailability(row);});
+        if(Number.isFinite(scale)&&scale>0)$("[data-conversion-row]",form).forEach(row=>{$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*scale).toFixed(6).replace(/\.?0+$/,"");updateAvailability(row);});
       }
       if(event.target.matches("[data-conversion-quantity]")){const row=event.target.closest("[data-conversion-row]");if(row)updateAvailability(row);}
     };
