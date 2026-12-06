@@ -100,7 +100,7 @@ async function carregar(){
     supabase.from('appointment_installments').select('id,patient_id,appointment_id,installment_number,installment_count,amount,due_date,status,paid_at,payment_method,patients(full_name)').order('due_date',{ascending:false})
   ]);
   if(erroAt){tb.innerHTML='<tr><td colspan="6" class="painel-vazio">'+esc(erroAt.message)+'</td></tr>';return;}
-  appointments=at||[]; historico=hist||[]; lancamentos=fin||[]; parcelas=inst||[];
+  appointments=at||[]; historico=hist||[]; lancamentos=fin||[]; parcelas=inst||[];\n  const {data:vendasComerciais,error:erroVendasComerciais}=await supabase.from('commercial_sales').select('id,sale_date,total,status,patients(full_name),commercial_sale_items(product_name),commercial_sale_payments(amount)').neq('status','cancelado');\n  if(erroVendasComerciais)mostrarFlash(flash,'Não foi possível carregar vendas comerciais: '+erroVendasComerciais.message,'erro');
   if(erroHist) mostrarFlash(flash,'Não foi possível carregar o histórico de pagamentos: '+erroHist.message,'erro');
   if(erroFin) mostrarFlash(flash,'Não foi possível carregar os lançamentos financeiros: '+erroFin.message,'erro');
   if(erroInst) mostrarFlash(flash,'Não foi possível carregar as parcelas: '+erroInst.message,'erro');
@@ -119,10 +119,10 @@ async function carregar(){
     } else if(restante>0) registros.push({tipo:'atendimento',id:a.id,nome:a.patients?.full_name||'—',descricao:a.tipo||a.description||'Atendimento',data:a.appointment_date,valor:restante,status:historicoPago>0?'parcial':'pendente'});
     if(taxa>0&&a.taxa_status!=='pago') registros.push({tipo:'taxa',id:a.id,nome:a.patients?.full_name||'—',descricao:'Taxa de agendamento',data:a.appointment_date,valor:Math.max(0,taxa-taxaPaga),status:'pendente'});
   });
-  lancamentos.forEach(x=>{if(x.status==='pendente')registros.push({tipo:'lancamento',id:x.id,nome:x.patients?.full_name||'—',descricao:x.description||'Lançamento financeiro',data:x.due_date,valor:Number(x.amount||0),status:'pendente'});});
+  lancamentos.forEach(x=>{if(x.status==='pendente')registros.push({tipo:'lancamento',id:x.id,nome:x.patients?.full_name||'—',descricao:x.description||'Lançamento financeiro',data:x.due_date,valor:Number(x.amount||0),status:'pendente'});});\n  (vendasComerciais||[]).forEach(v=>{const recebido=(v.commercial_sale_payments||[]).reduce((s,p)=>s+Number(p.amount||0),0),saldo=Math.max(0,Number(v.total||0)-recebido);if(saldo>0)registros.push({tipo:'venda',id:v.id,nome:v.patients?.full_name||'Venda avulsa',descricao:(v.commercial_sale_items||[]).map(i=>i.product_name).join(', ')||'Venda de produtos',data:v.sale_date,valor:saldo,status:recebido>0?'parcial':'pendente'});});
   registros.sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')));
   const totalPendente=registros.reduce((s,x)=>s+Number(x.valor||0),0);
-  const totalComprometido=appointments.filter(a=>a.status!=='cancelado').reduce((s,a)=>s+Number(a.valor||0),0)+lancamentos.filter(x=>x.status!=='cancelado').reduce((s,x)=>s+Number(x.amount||0),0);
+  const totalComprometido=appointments.filter(a=>a.status!=='cancelado').reduce((s,a)=>s+Number(a.valor||0),0)+lancamentos.filter(x=>x.status!=='cancelado').reduce((s,x)=>s+Number(x.amount||0),0)+(vendasComerciais||[]).reduce((s,v)=>s+Number(v.total||0),0);
   const pagoAtendimentos=appointments.filter(a=>a.status!=='cancelado').reduce((s,a)=>{
     if(a.payment_plan_enabled){
       const taxa=a.taxa_status==='pago'?Math.min(Number(a.valor||0),Number(a.taxa_agendamento||0)):0;
@@ -132,11 +132,11 @@ async function carregar(){
     }
     return s+totalRecebidoAtendimento(a,mapa);
   },0);
-  const pagoLancamentos=lancamentos.filter(x=>x.status==='pago').reduce((s,x)=>s+Number(x.amount||0),0);
+  const pagoLancamentos=lancamentos.filter(x=>x.status==='pago').reduce((s,x)=>s+Number(x.amount||0),0);\n  const pagoVendasComerciais=(vendasComerciais||[]).reduce((s,v)=>s+(v.commercial_sale_payments||[]).reduce((n,p)=>n+Number(p.amount||0),0),0);
   document.querySelector('[data-total]').textContent=moeda(totalComprometido);
-  document.querySelector('[data-pago]').textContent=moeda(pagoAtendimentos+pagoLancamentos);
+  document.querySelector('[data-pago]').textContent=moeda(pagoAtendimentos+pagoLancamentos+pagoVendasComerciais);
   document.querySelector('[data-pendente]').textContent=moeda(totalPendente);
-  tb.innerHTML=registros.length?registros.map(x=>'<tr><td>'+esc(x.nome)+'</td><td>'+esc(x.descricao)+'</td><td>'+(x.data?new Date(x.data+'T00:00:00').toLocaleDateString('pt-BR'):'—')+'</td><td>'+moeda(x.valor)+'</td><td><span class="selo-p '+(x.status==='parcial'?'agendado':x.status==='vencido'?'cancelado':'')+'">'+(x.status==='parcial'?'Parcial':x.status==='vencido'?'Vencido':'Pendente')+'</span></td><td><span class="texto-suave">'+(x.tipo==='lancamento'?'Lançamento':x.tipo==='parcela'?'Parcela Pix':'Atendimento')+'</span></td></tr>').join(''):'<tr><td colspan="6" class="painel-vazio">Nenhum valor pendente no momento.</td></tr>';
+  tb.innerHTML=registros.length?registros.map(x=>'<tr><td>'+esc(x.nome)+'</td><td>'+esc(x.descricao)+'</td><td>'+(x.data?new Date(x.data+'T00:00:00').toLocaleDateString('pt-BR'):'—')+'</td><td>'+moeda(x.valor)+'</td><td><span class="selo-p '+(x.status==='parcial'?'agendado':x.status==='vencido'?'cancelado':'')+'">'+(x.status==='parcial'?'Parcial':x.status==='vencido'?'Vencido':'Pendente')+'</span></td><td><span class="texto-suave">'+(x.tipo==='lancamento'?'Lançamento':x.tipo==='parcela'?'Parcela Pix':x.tipo==='venda'?'Venda de produto':'Atendimento')+'</span></td></tr>').join(''):'<tr><td colspan="6" class="painel-vazio">Nenhum valor pendente no momento.</td></tr>';
   preencherAtendimentos();
   await carregarDespesas();
 }
