@@ -614,8 +614,18 @@ $("#confirm-experiment-create").addEventListener("click",async()=>{
     const experimentId=data?.id||data?.[0]?.id;
     if(!experimentId)throw new Error("O banco não retornou o identificador do experimento.");
     state.pendingExperimentPayload=null;state.pendingExperimentMaterials=null;
+    const packagingFile=$("#exp-packaging-image").files?.[0];
+    if(packagingFile){
+      const extension=packagingFile.type==="image/png"?"png":packagingFile.type==="image/webp"?"webp":"jpg";
+      const storagePath="experiments/"+experimentId+"/packaging."+extension;
+      const {error:uploadError}=await supabase.storage.from("laboratorio-digital").upload(storagePath,packagingFile,{upsert:true,contentType:packagingFile.type});
+      if(uploadError)throw new Error("Experimento criado, mas não foi possível enviar a imagem da embalagem: "+uploadError.message);
+      const {error:imageUpdateError}=await supabase.from("lab_experiments").update({packaging_image_path:storagePath}).eq("id",experimentId);
+      if(imageUpdateError)throw new Error("Imagem enviada, mas não foi possível vinculá-la ao experimento: "+imageUpdateError.message);
+    }
     $("#experiment-stock-confirm").close();
     $("#form-experiment").reset();
+    $("#exp-packaging-preview").textContent="Nenhuma imagem selecionada.";
     $("#exp-days").value="30";$("#exp-rest-days").value="7";$("#exp-olfactory-days").value="7, 14, 21";$("#exp-alert-days").value="3";
     $("#additional-experiment-materials").innerHTML="";
     updateExperimentMaterialAvailability();
