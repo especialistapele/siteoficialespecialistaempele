@@ -351,20 +351,6 @@ async function beginExperimentEdit(id) {
   const e=state.experiments.find(item=>item.id===id);
   if(!e)return;
   const form=$("#form-edit-experiment");
-  const imageInput=form.elements.packaging_image;
-  if(imageInput)imageInput.value="";
-  const preview=$("#edit-exp-packaging-preview");
-  const currentImage=e.packaging_image_path||e.formulation_snapshot?.packaging_image_path;
-  if(preview){
-    preview.textContent="Carregando imagem cadastrada…";
-    if(currentImage){
-      const {data,error}=await supabase.storage.from("laboratorio-digital").createSignedUrl(currentImage,3600);
-      preview.innerHTML=!error&&data?.signedUrl?'<div><img src="'+safe(data.signedUrl)+'" alt="Embalagem atual" style="max-width:150px;max-height:180px;object-fit:contain;border:1px solid #e4e3dc;border-radius:8px;padding:4px"><p class="lab-muted">Imagem atual. Selecione outra para substituir.</p></div>':"Imagem cadastrada, mas não foi possível gerar a prévia.";
-    }else preview.textContent="Nenhuma imagem cadastrada.";
-  }
-  const e=state.experiments.find(item=>item.id===id);
-  if(!e)return;
-  const form=$("#form-edit-experiment");
   const set=(name,value)=>{if(form.elements[name])form.elements[name].value=value??"";};
   set("id",e.id);set("title",e.title);set("objective",e.objective);set("hypothesis",e.hypothesis);
   set("method",e.extraction_method);set("solvent",e.solvent);set("concentration",e.solvent_concentration);
