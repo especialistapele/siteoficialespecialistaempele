@@ -327,6 +327,7 @@ limparFormulario();
 
 const saleForm=document.querySelector('[data-sale-form]');
 const saleItems=document.querySelector('[data-sale-items]');
+if(saleForm && saleItems && document.querySelector('[data-add-sale-item]')) {
 let commercialProducts=[];
 function addSaleRow(){
  const row=document.createElement('div');row.dataset.saleRow='1';row.style.cssText='display:grid;grid-template-columns:minmax(180px,2fr) minmax(90px,.7fr) minmax(110px,1fr) auto;gap:8px;margin:8px 0;padding:10px;border:1px solid #e5e5de;border-radius:10px';
@@ -397,6 +398,7 @@ saleForm.addEventListener('submit',async e=>{
  mostrarFlash(flash,'Venda registrada e estoque comercial atualizado.','sucesso');saleForm.reset();saleForm.elements.sale_date.value=localISO(new Date());saleForm.elements.paid_at.value=localISO(new Date());saleItems.innerHTML='';addSaleRow();await renderCommercialSales();await carregarDespesas();
 });
 
-loadCommercialSales();
-carregar();
+loadCommercialSales().catch(error=>mostrarFlash(flash,'Não foi possível inicializar as vendas comerciais: '+(error?.message||error),'erro'));
+}
+carregar().catch(error=>{const tb=document.querySelector('[data-lista]');if(tb)tb.innerHTML='<tr><td colspan="6" class="painel-vazio">Falha ao carregar o Financeiro: '+esc(error?.message||error)+'</td></tr>';mostrarFlash(flash,'Falha ao carregar o Financeiro: '+(error?.message||error),'erro');});
 </script></body></html>
