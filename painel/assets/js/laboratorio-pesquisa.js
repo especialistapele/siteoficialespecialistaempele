@@ -95,7 +95,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     const statusLabels={draft:"Rascunho",active:"Ativa",approved:"Aprovada",archived:"Arquivada"};
     const rows=(data||[]).map((item,index)=>{
       const amount=item.quantity==null?"—":numberBR(item.quantity)+" "+esc(item.unit||"");
-      const percentage=item.percentage==null?"—":numberBR(item.percentage)+"%";
+      const percentage=item.unit&&item.unit!=="%"?"—":item.percentage==null?"—":numberBR(item.percentage)+"%";
       return '<tr><td>'+(index+1)+'</td><td><strong>'+esc(item.ingredient_name_snapshot)+'</strong></td><td>'+amount+'</td><td>'+percentage+'</td><td>'+esc(item.phase||"—")+'</td><td>'+esc(item.function||"—")+'</td></tr>';
     }).join("");
     $("[data-formula-viewer-title]",viewer).textContent=f.code+" · "+f.name+" · v"+f.version;
@@ -224,7 +224,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     const f=state.formulations.find(x=>x.id===id);if(!f)return;
     const {data,error}=await supabase.from("lab_formulation_ingredients").select("*").eq("formulation_id",id).order("sort_order");
     if(error)return notify(show,"Falha ao ler composição: "+error.message,"erro");
-    const lines=["Código: "+f.code+" · Versão: "+f.version,"Nome: "+f.name,"Objetivo: "+f.objective,"Tipo: "+f.formulation_type,"Lote-alvo: "+f.target_batch_quantity+" "+f.target_batch_unit,"Status: "+f.status,"Composição:" ,...(data||[]).map(x=>x.ingredient_name_snapshot+" — "+x.percentage+"% · "+(x.phase||"") +" · "+(x.function||"")),"Processo: "+f.process_description,"Embalagem: "+f.packaging,"Notas: "+f.notes];
+    const lines=["Código: "+f.code+" · Versão: "+f.version,"Nome: "+f.name,"Objetivo: "+f.objective,"Tipo: "+f.formulation_type,"Lote-alvo: "+f.target_batch_quantity+" "+f.target_batch_unit,"Status: "+f.status,"Composição:" ,...(data||[]).map(x=>x.ingredient_name_snapshot+" — "+(x.quantity==null?"quantidade não informada":x.quantity+" "+(x.unit||""))+(x.unit&&x.unit!=="%"?"":" · "+x.percentage+"%")+" · "+(x.phase||"") +" · "+(x.function||"")),"Processo: "+f.process_description,"Embalagem: "+f.packaging,"Notas: "+f.notes];
     await pdfDoc("Ficha técnica de formulação",lines,f.code.toLowerCase()+"-v"+f.version+".pdf");
   }
   async function pdfStudy(id){
