@@ -39,7 +39,7 @@ const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=
 let products=[];
 async function load(){
  const [{data,error},{data:mov,error:me}]=await Promise.all([supabase.from('commercial_stock_products').select('*').order('name'),supabase.from('commercial_stock_movements').select('id,product_id,movement_type,quantity,reason,movement_at,commercial_stock_products(name,unit)').order('movement_at',{ascending:false}).limit(100)]);
- if(error){$('[data-products]').innerHTML='<tr><td colspan="7" class="sc-empty">Erro ao carregar: '+esc(error.message)+'</td></tr>';mostrarFlash(flash,'Verifique as permissões das tabelas do Estoque Comercial: '+error.message,'erro');return;}
+ if(error){$('[data-products]').innerHTML='<tr><td colspan="8" class="sc-empty">Erro ao carregar: '+esc(error.message)+'</td></tr>';mostrarFlash(flash,'Verifique as permissões das tabelas do Estoque Comercial: '+error.message,'erro');return;}
  products=data||[];await Promise.all(products.map(async p=>{if(p.product_image_path){const {data:img}=await supabase.storage.from('laboratorio-digital').createSignedUrl(p.product_image_path,3600);p._image_url=img?.signedUrl||'';}}));const active=products.filter(p=>p.active);
  $('[data-count]').textContent=active.length;$('[data-units]').textContent=active.reduce((s,p)=>s+Number(p.stock_quantity||0),0).toLocaleString('pt-BR');
  $('[data-low]').textContent=active.filter(p=>Number(p.stock_quantity)<=Number(p.minimum_stock)).length;
