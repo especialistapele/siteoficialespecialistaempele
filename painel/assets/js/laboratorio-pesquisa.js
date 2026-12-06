@@ -259,7 +259,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         planned_maceration_days:maceration,planned_rest_days:rest,olfactory_analysis_days:days,
         evaluation_alert_days_before:alertDays,maceration_conditions:val(form,"conditions")||null,
         status:"macerating",formulation_id:formulation.id,formulation_version:formulation.version,
-        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),ingredients:validation.snapshot}
+        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,packaging:formulation.packaging,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),ingredients:validation.snapshot}
       };
       const submit=ev.submitter; if(submit){submit.disabled=true;submit.textContent="Registrando experimento…";}
       try{
@@ -300,6 +300,9 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     if(remove){
       const target=state.formulations.find(x=>x.id===remove.dataset.formulaDelete);if(!target)return;
       if(!confirm('Excluir definitivamente a fórmula '+target.code+' v'+target.version+' — '+target.name+'? Os ingredientes e verificações de qualidade vinculados também serão excluídos. Esta ação não pode ser desfeita.'))return;
+      const {count:experimentCount,error:experimentCheckError}=await supabase.from("lab_experiments").select("id",{count:"exact",head:true}).eq("formulation_id",target.id);
+      if(experimentCheckError)return notify(show,"Não foi possível verificar experimentos vinculados: "+experimentCheckError.message,"erro");
+      if(experimentCount>0)return notify(show,"Esta formulação já originou experimento(s). Para preservar a receita original e sua rastreabilidade, não é permitido excluí-la.","erro");
       const {count,error:checkError}=await supabase.from("lab_stability_studies").select("id",{count:"exact",head:true}).eq("formulation_id",target.id);
       if(checkError)return notify(show,"Não foi possível verificar vínculos de estabilidade: "+checkError.message,"erro");
       if(count>0)return notify(show,"Esta fórmula possui estudo(s) de estabilidade vinculado(s). Para preservar o histórico técnico, não é permitido excluí-la.","erro");
