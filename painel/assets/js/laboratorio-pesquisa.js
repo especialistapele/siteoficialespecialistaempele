@@ -99,8 +99,19 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     $("#stability-formulation").innerHTML=opts(state.formulations,x=>x.code+" v"+x.version+" — "+x.name);
     renderFormulations();
   };
-  function renderFormulations(){
-    $("[data-formulations]").innerHTML=state.formulations.length?state.formulations.map(x=>'<tr><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button> <button type="button" data-formula-delete="'+esc(x.id)+'" class="btn-p btn-p-perigo">Excluir</button></td></tr>').join(""):'<tr><td colspan="6" class="lab-empty">Nenhuma formulação cadastrada.</td></tr>';
+  async function renderFormulations(){
+    const rows=await Promise.all(state.formulations.map(async x=>{
+      let image="";
+      if(x.packaging_image_path){
+        try{
+          const url=await packagingImageUrl(x.packaging_image_path);
+          if(url)image='<img src="'+esc(url)+'" alt="Embalagem de '+esc(x.name)+'" loading="lazy" style="display:block;width:58px;height:72px;object-fit:contain;border:1px solid #e7e3da;border-radius:8px;background:#fff;padding:3px">';
+        }catch(error){console.warn("Não foi possível carregar a imagem da embalagem:",error);}
+      }
+      const packagingCell=image||'<span class="lab-muted">Sem foto</span>';
+      return '<tr><td>'+packagingCell+'</td><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button> <button type="button" data-formula-delete="'+esc(x.id)+'" class="btn-p btn-p-perigo">Excluir</button></td></tr>';
+    }));
+    $("[data-formulations]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="lab-empty">Nenhuma formulação cadastrada.</td></tr>';
     const list=$("[data-formulations]");
     if(!list.closest(".lab-card").querySelector("[data-formula-viewer]"))list.closest(".lab-card").insertAdjacentHTML("beforeend",'<section data-formula-viewer class="lab-detail" hidden aria-live="polite" style="margin-top:18px"><div class="lab-actions" style="justify-content:space-between;align-items:center"><h3 data-formula-viewer-title style="margin:0">Detalhes da fórmula</h3><button type="button" data-formula-close>Fechar</button></div><div data-formula-viewer-content></div></section>');
   }
