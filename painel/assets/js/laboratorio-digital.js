@@ -3,6 +3,15 @@ import { renderSidebarAdmin, configurarMenuAdmin } from "/painel/assets/js/admin
 import { escapeHtml } from "/painel/assets/js/sanitize.js";
 import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261206-formula-to-experiment-v6";
 
+// A navegação entre as áreas do laboratório é registrada imediatamente,
+// antes de qualquer chamada assíncrona de autenticação ou consulta ao banco.
+document.addEventListener("click", event => {
+  const tab = event.target.closest(".lab-tab");
+  if (!tab) return;
+  document.querySelectorAll(".lab-tab").forEach(button => button.classList.toggle("active", button === tab));
+  document.querySelectorAll(".lab-panel").forEach(panel => panel.classList.toggle("active", panel.id === "painel-" + tab.dataset.tab));
+});
+
 const sidebar = document.querySelector("[data-sidebar]");
 sidebar.innerHTML = renderSidebarAdmin("laboratorio", "Administrador");
 configurarMenuAdmin();
@@ -60,7 +69,7 @@ function switchTab(name) {
   $$(".lab-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   $$(".lab-panel").forEach(p => p.classList.toggle("active", p.id === "painel-" + name));
 }
-$$(".lab-tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+// A navegação é delegada no início do módulo para não depender da autenticação assíncrona.
 
 async function loadMaterials() {
   const { data, error } = await supabase.from("lab_raw_materials").select("*").order("name");
@@ -1070,18 +1079,28 @@ document.addEventListener("lab:experiments-refresh",async event=>{
   }catch(error){show("O experimento foi criado, mas a atualização da tela falhou: "+error.message,"erro");}
 });
 
-async function init() {
+async function runStartupTask(label, task) {
   try {
-    await loadMaterials();
-    await loadEquipment();
-    await loadStockMovements();
-    await loadExperiments();
-    await loadDashboard();
-    await loadAudit();
-    await initLaboratorioPesquisa({ supabase, userId: contexto.session.user.id, show });
-  } catch(error) {
-    console.error("Laboratório Digital:",error);
-    show("Não foi possível carregar o Laboratório Digital: "+error.message,"erro");
+    await task();
+    return true;
+  } catch (error) {
+    console.error("Laboratório Digital — " + label + ":", error);
+    show("Não foi possível carregar " + label + ": " + (error?.message || error), "erro");
+    return false;
   }
+}
+
+async function init() {
+  // Cada área carrega de forma independente: uma consulta com falha não
+  // interrompe o restante do laboratório nem deixa os submenus sem resposta.
+  await runStartupTask("matérias-primas e lotes", loadMaterials);
+  await runStartupTask("equipamentos", loadEquipment);
+  await runStartupTask("movimentações de estoque", loadStockMovements);
+  await runStartupTask("experimentos", loadExperiments);
+  await runStartupTask("dashboard", loadDashboard);
+  await runStartupTask("histórico", loadAudit);
+  await runStartupTask("biblioteca, formulações e análises", () =>
+    initLaboratorioPesquisa({ supabase, userId: contexto.session.user.id, show })
+  );
 }
 init();
