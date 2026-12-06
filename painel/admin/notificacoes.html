@@ -45,7 +45,7 @@
 <script type="module">
 import { supabase, exigirAdmin, configurarBotaoSair, mostrarFlash } from "/painel/assets/js/painel-auth.js";
 import { renderSidebarAdmin } from "/painel/assets/js/admin-sidebar.js";
-import { carregarNotificacoes, renderResumoNotificacoes, ligarDispensas, limparDispensadas, contarAtivas } from "/painel/assets/js/notifications.js";
+import { carregarNotificacoes, renderResumoNotificacoes, ligarDispensas, limparDispensadas, contarAtivas } from "/painel/assets/js/notifications.js?v=20261206-commercial-expiry";
 const contexto = await exigirAdmin();
 if (!contexto) throw new Error("sem acesso");
 document.querySelector("[data-sidebar]").innerHTML = renderSidebarAdmin("notificacoes", contexto.perfil.full_name);
