@@ -1080,27 +1080,42 @@ document.addEventListener("lab:experiments-refresh",async event=>{
 });
 
 async function runStartupTask(label, task) {
+  let timeoutId;
   try {
-    await task();
+    // Nenhuma consulta individual pode manter todo o laboratório preso
+    // indefinidamente em "Carregando…".
+    await Promise.race([
+      Promise.resolve().then(task),
+      new Promise((_, reject) => {
+        timeoutId = window.setTimeout(
+          () => reject(new Error("A consulta excedeu 20 segundos. Verifique a conexão com o banco.")),
+          20000
+        );
+      })
+    ]);
     return true;
   } catch (error) {
     console.error("Laboratório Digital — " + label + ":", error);
     show("Não foi possível carregar " + label + ": " + (error?.message || error), "erro");
     return false;
+  } finally {
+    if (timeoutId) window.clearTimeout(timeoutId);
   }
 }
 
 async function init() {
-  // Cada área carrega de forma independente: uma consulta com falha não
-  // interrompe o restante do laboratório nem deixa os submenus sem resposta.
-  await runStartupTask("matérias-primas e lotes", loadMaterials);
-  await runStartupTask("equipamentos", loadEquipment);
-  await runStartupTask("movimentações de estoque", loadStockMovements);
-  await runStartupTask("experimentos", loadExperiments);
-  await runStartupTask("dashboard", loadDashboard);
-  await runStartupTask("histórico", loadAudit);
-  await runStartupTask("biblioteca, formulações e análises", () =>
-    initLaboratorioPesquisa({ supabase, userId: contexto.session.user.id, show })
-  );
+  // Inicia todas as áreas juntas. Uma consulta lenta ou travada não impede
+  // as demais seções de buscar e exibir seus próprios dados.
+  const tasks = [
+    ["matérias-primas e lotes", loadMaterials],
+    ["equipamentos", loadEquipment],
+    ["movimentações de estoque", loadStockMovements],
+    ["experimentos", loadExperiments],
+    ["dashboard", loadDashboard],
+    ["histórico", loadAudit],
+    ["biblioteca, formulações e análises", () =>
+      initLaboratorioPesquisa({ supabase, userId: contexto.session.user.id, show })]
+  ];
+  await Promise.all(tasks.map(([label, task]) => runStartupTask(label, task)));
 }
 init();
