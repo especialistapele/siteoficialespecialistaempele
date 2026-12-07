@@ -1,7 +1,7 @@
 import { supabase, exigirAdmin, configurarBotaoSair, mostrarFlash } from "/painel/assets/js/painel-auth.js";
 import { renderSidebarAdmin, configurarMenuAdmin } from "/painel/assets/js/admin-sidebar.js";
 import { escapeHtml } from "/painel/assets/js/sanitize.js";
-import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261206-formula-to-experiment-v6";
+import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261207-muncl-v1";
 
 // A navegação entre as áreas do laboratório é registrada imediatamente,
 // antes de qualquer chamada assíncrona de autenticação ou consulta ao banco.
@@ -886,6 +886,7 @@ async function openExperiment(id) {
     show("Experimento convertido em um único lote de produção com "+fractionCount+" frações. Conclua o roteiro e a qualidade para gerar a ficha técnica e liberar para venda.");
     window.location.href="/painel/admin/producao-rastreabilidade.html?batch="+encodeURIComponent(batch.id);
   });
+  document.dispatchEvent(new CustomEvent("lab:experiment-opened",{detail:{experiment}}));
 }
 
 async function loadEvaluationPhotos() {
