@@ -1064,6 +1064,12 @@ async function generatePdf(id) {
   }catch(error){show("Não foi possível gerar o PDF. Verifique a conexão e tente novamente: "+error.message,"erro");}
 }
 
+document.addEventListener("lab:open-related-experiment",async event=>{
+  const id=event.detail?.id;if(!id)return;
+  try{switchTab("experimentos");await openExperiment(id);}
+  catch(error){show("Não foi possível abrir o experimento vinculado: "+error.message,"erro");}
+});
+
 document.addEventListener("lab:experiments-refresh",async event=>{
   try{
     await Promise.all([loadMaterials(),loadStockMovements(),loadExperiments(),loadDashboard()]);
