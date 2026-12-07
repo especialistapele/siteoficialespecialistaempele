@@ -45,7 +45,7 @@
 <div class="form-campo"><label for="carimbo-y">Vertical</label><input id="carimbo-y" type="number" min="0" max="297" value="245"></div>
 <div class="form-campo"><label for="carimbo-w">Largura</label><input id="carimbo-w" type="number" min="5" max="100" value="38"></div>
 </div>
-<div class="form-acoes"><button type="button" class="btn-p btn-p-fora" id="limpar">Limpar formulário</button><button type="button" class="btn-p btn-p-dourado" id="gerar-pdf">Gerar PDF</button></div>
+<div class="form-acoes"><button type="button" class="btn-p btn-p-fora" id="salvar-config-modelo">Salvar posições neste modelo</button><button type="button" class="btn-p btn-p-fora" id="limpar">Limpar formulário</button><button type="button" class="btn-p btn-p-dourado" id="gerar-pdf">Gerar PDF</button></div>
 </div><div><h4 style="margin-top:0">Pré-visualização A4</h4><div class="rt-preview" id="preview"><div style="position:absolute;inset:0;display:grid;place-items:center;color:#777;text-align:center;padding:20px">Selecione um plano de fundo para visualizar o receituário.</div></div><p class="rt-small" style="margin-top:10px">A pré-visualização é aproximada. O PDF final utiliza a proporção A4 e as posições em milímetros.</p></div></div></div>
 </section>
 <section class="rt-panel" id="painel-fundos"><div class="painel-card" style="margin-bottom:18px"><h3>Cadastrar plano de fundo</h3><p class="texto-suave">Envie a imagem da folha completa do receituário. Cada modelo pode ter seu próprio nome e configurações de posicionamento.</p><form id="form-fundo"><div class="form-linha"><div class="form-campo"><label for="nome-fundo">Nome do modelo</label><input id="nome-fundo" required maxlength="120" placeholder="Ex.: Receituário principal"></div><div class="form-campo"><label for="arquivo-fundo">Imagem do receituário</label><input id="arquivo-fundo" type="file" accept="image/png,image/jpeg" required><small class="rt-small">PNG ou JPG — até 10 MB. Prefira imagem em proporção A4.</small></div></div><div class="form-acoes"><button class="btn-p btn-p-dourado">Salvar plano de fundo</button></div></form></div><div class="painel-card"><h3>Modelos cadastrados</h3><div class="rt-grid" id="lista-fundos"><p class="painel-vazio">Carregando…</p></div></div></section>
@@ -111,7 +111,20 @@ async function atualizarPreview(){
  box.innerHTML='<img class="bg" src="'+bgUrl+'"><div class="pv" style="left:'+pct(val("data-x"),210)+'%;top:'+pct(val("data-y"),297)+'%"> '+esc($("data-receita").value?new Date($("data-receita").value+"T12:00:00").toLocaleDateString("pt-BR"):"Data")+'</div><div class="pv" style="left:'+pct(val("nome-x"),210)+'%;top:'+pct(val("nome-y"),297)+'%">'+esc($("nome-paciente").value||"Nome do paciente")+'</div><div class="pv" style="left:'+pct(val("texto-x"),210)+'%;top:'+pct(val("texto-y"),297)+'%;width:'+pct(val("largura-texto"),210)+'%;font-size:'+Math.max(8,val("tamanho-fonte"))+'px">'+esc($("conteudo-receita").value||"Conteúdo do receituário")+'</div>'+(stampUrl?'<img class="pv-stamp" src="'+stampUrl+'" style="left:'+pct(val("carimbo-x"),210)+'%;top:'+pct(val("carimbo-y"),297)+'%;width:'+pct(val("carimbo-w"),210)+'%">':"");
  }catch(e){box.textContent="Não foi possível carregar a pré-visualização: "+e.message}
 }
-$("fundo-escolhido").addEventListener("change",atualizarPreview);$("carimbo-escolhido").addEventListener("change",atualizarPreview);
+function carregarConfiguracaoModelo(){
+ const bg=fundos.find(x=>x.id===$("fundo-escolhido").value),cfg=bg?.settings||{};
+ const defaults={"data-x":150,"data-y":38,"nome-x":25,"nome-y":53,"texto-x":25,"texto-y":75,"largura-texto":160,"tamanho-fonte":11,"carimbo-x":145,"carimbo-y":245,"carimbo-w":38};
+ ids.forEach(id=>$(id).value=Number.isFinite(Number(cfg[id]))?cfg[id]:defaults[id]);
+ atualizarPreview();
+}
+$("salvar-config-modelo").addEventListener("click",async()=>{
+ const bg=fundos.find(x=>x.id===$("fundo-escolhido").value);if(!bg){aviso("Selecione um plano de fundo antes de salvar as posições.","erro");return}
+ const settings={};ids.forEach(id=>settings[id]=val(id));
+ const{error}=await supabase.from("receituario_assets").update({settings,updated_at:new Date().toISOString()}).eq("id",bg.id);
+ if(error){aviso("Não foi possível salvar as posições: "+error.message,"erro");return}
+ bg.settings=settings;aviso("Posições salvas neste modelo de receituário.");
+});
+$("fundo-escolhido").addEventListener("change",carregarConfiguracaoModelo);$("carimbo-escolhido").addEventListener("change",atualizarPreview);
 ["data-receita","nome-paciente","conteudo-receita",...ids].forEach(id=>$(id).addEventListener("input",atualizarPreview));
 function dataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})}
 $("gerar-pdf").addEventListener("click",async()=>{
