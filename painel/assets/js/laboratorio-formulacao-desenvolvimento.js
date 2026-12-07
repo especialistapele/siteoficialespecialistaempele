@@ -53,7 +53,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       field("Data da avaliação","evaluated_at",record?.evaluated_at?record.evaluated_at.slice(0,10):"","date",available?"":"disabled")+
       field("Responsável pela avaliação","responsible",record?.responsible||"","text",available?"":"disabled")+
       field("Tempo decorrido desde a fabricação (dias)","elapsed_days",record?.elapsed_days??"","number",available?'min="0"':'disabled')+
-      '<div class="lab-field"><label>Status</label><select name="status" '+(available?"":"disabled")+'>'+responseOptions.map(x=>'<option value="'+esc(x[0])+'" '+((record?.status||"pending")===x[0]?'selected':'')+'>'+esc(x[1]||"Pendente")+'</option>').join("")+'</select></div>'+
+      '<div class="lab-field"><label>Status do registro</label><select name="status" '+(available?"":"disabled")+'>'+[["pending","Pendente"],["completed","Concluída"],["not_evaluated","Não avaliada"]].map(x=>'<option value="'+x[0]+'" '+((record?.status||"pending")===x[0]?'selected':'')+'>'+x[1]+'</option>').join("")+'</select></div>'+
       controls+textarea(visual?"Observações adicionais":"Observações olfativas livres","notes",record?.notes||"")+
       (visual?'<div class="lab-field full"><label>Fotografias da preparação</label><input name="photos" type="file" accept="image/*" multiple '+(available?"":"disabled")+'></div>':'')+
       '<div class="lab-field full lab-actions"><button type="submit" class="btn-p btn-p-dourado" '+(available?"":"disabled")+'>'+(record?.id?"Salvar alterações":"Salvar avaliação")+'</button></div></form>'+
@@ -74,6 +74,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
   }
   async function renderHost(host,{formulation,experiment}){
     try{
+      host.querySelector("[data-development-workflow]")?.remove();
       const formulationId=formulation?.id||experiment?.formulation_id;
       const batch=experiment?.formulation_batch_id
         ? (await supabase.from("lab_formulation_batches").select("*").eq("id",experiment.formulation_batch_id).single()).data
@@ -87,6 +88,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       const visual=records.filter(x=>x.analysis_type==="visual_homogeneity").at(-1);
       const olfactory=records.filter(x=>x.analysis_type==="olfactory").at(-1);
       const history=records.length?'<div class="lab-card"><h3>Histórico cronológico das análises</h3>'+records.map(x=>'<div class="lab-diary-entry"><strong>'+esc(x.analysis_type==="visual_homogeneity"?"Avaliação visual e homogeneização":"Avaliação olfativa")+'</strong><span class="lab-muted"> · '+br(x.evaluated_at?.slice(0,10))+' · '+esc(x.status)+'</span><p>'+esc(x.notes||"Sem observações")+'</p></div>').join("")+'</div>':'';
+      if(experiment){Array.from(host.querySelectorAll(".lab-card")).forEach(card=>{const heading=card.querySelector("h3");if(heading&&["Cronograma do experimento","Calendário das avaliações olfativas"].includes(heading.textContent.trim()))card.remove();});const planBlock=Array.from(host.querySelectorAll(".lab-detail")).find(node=>node.textContent.includes("Planejamento das etapas:"));planBlock?.remove();}
       host.insertAdjacentHTML("beforeend",'<div data-development-workflow>'+batchCard(batch,formulation||experiment.formulation_snapshot||{},experiment?.id||"")+
         '<section class="lab-card"><h3>Acompanhamento e Análises da Formulação</h3><p class="lab-muted">Os formulários ficam disponíveis após os 15 dias contados do início real da maturação. Nenhum resultado é preenchido automaticamente.</p>'+
         assessmentForm("visual_homogeneity",visual,available)+assessmentForm("olfactory",olfactory,available)+'</section>'+
