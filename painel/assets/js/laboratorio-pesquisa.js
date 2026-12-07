@@ -177,6 +177,9 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       set("rest_days",0);
       set("olfactory_days","15");
       set("scale",sourceBatch?.planned_quantity&&formulation.target_batch_quantity?Number(sourceBatch.planned_quantity)/Number(formulation.target_batch_quantity):10);
+      ["concentration","solvent","solvent_volume","solvent_volume_unit","plant_mass","plant_mass_unit","ratio","rest_days","olfactory_days","alert_days"].forEach(name=>form.elements.namedItem(name)?.closest(".lab-field")?.setAttribute("hidden",""));
+      const startLabel=form.elements.namedItem("start")?.closest(".lab-field")?.querySelector("label");if(startLabel)startLabel.textContent="Início da maturação";
+      const durationLabel=form.elements.namedItem("maceration_days")?.closest(".lab-field")?.querySelector("label");if(durationLabel)durationLabel.textContent="Período de maturação (dias)";
     }
     const stockOptions='<option value="">Selecione o item correspondente…</option>'+materials.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+(m.botanical_name?" — "+esc(m.botanical_name):"")+' · '+esc(m.stock_unit)+'</option>').join("");
     const rows=ingredients.map((item,index)=>{
@@ -191,7 +194,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     $("[data-conversion-ingredients]",form).innerHTML=rows;
     ingredients.forEach((item,index)=>{const row=$('[data-conversion-row="'+index+'"]',form);if(item.raw_material_id&&materials.some(m=>m.id===item.raw_material_id))$("[data-conversion-stock]",row).value=item.raw_material_id;});
     const initialScale=Number(form.elements.namedItem("scale")?.value||1);
-    if(initialScale!==1)$$("[data-conversion-row]",form).forEach(row=>$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*initialScale).toFixed(6).replace(/\\.?0+$/, ""));
+    if(initialScale!==1)$$("[data-conversion-row]",form).forEach(row=>$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*initialScale).toFixed(6).replace(/\.?0+$/, ""));
     const solventRows=ingredients.filter(x=>/solvente|veículo|veiculo/i.test((x.phase||"")+" "+(x.function||"")));
     const plantRows=ingredients.filter(x=>!solventRows.includes(x)&&["g","kg"].includes(String(x.unit||"").toLowerCase()));
     const volumeRows=solventRows.filter(x=>["ml","l"].includes(String(x.unit||"").toLowerCase()));
@@ -242,6 +245,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       return {ok:issues.length===0,issues,materials:Array.from(totals.values()).map(({material,...x})=>x),snapshot};
     }
     function syncDerivedQuantities(){
+      if(developmentPlan.process?.type==="anhydrous_maturation")return;
       let volumeMl=0,massG=0;let hasVolume=false,hasMass=false;
       const solventNames=[];
       $$("[data-conversion-row]",form).forEach(row=>{
