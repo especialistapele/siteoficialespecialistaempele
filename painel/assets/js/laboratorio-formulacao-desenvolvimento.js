@@ -30,7 +30,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       '<div class="lab-field full lab-actions"><button type="submit" class="btn-p btn-p-dourado">Salvar dados do lote</button></div></form></section>';
   }
   const visualFields=[
-    ["appearance","Aparência geral","text"],["color","Coloração","text"],["texture","Textura","text"],
+    ["container_opened_at","Data de abertura do recipiente","date"],["appearance","Aparência geral","text"],["color","Coloração","text"],["texture","Textura","text"],
     ["visual_uniformity","Uniformidade visual","select"],["lumps","Presença de grumos","select"],
     ["phase_separation","Presença de separação de fases","select"],["visible_changes","Alterações visíveis","text"],
     ["overall_appearance","Aspecto geral da preparação","text"],["homogeneous","A preparação apresenta aspecto homogêneo?","select"],
@@ -60,7 +60,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
   function assessmentForm(type,record,available){
     const visual=type==="visual_homogeneity",title=visual?"Análise 01 — Avaliação Visual e Homogeneização":"Análise 02 — Avaliação Olfativa";
     const fields=visual?visualFields:olfactoryFields,results=record?.results||{};
-    const controls=fields.map(([name,label,kind])=>kind==="select"?select(label,name,responseOptions,results[name]||""):field(label,name,results[name]||"")).join("");
+    const controls=fields.map(([name,label,kind])=>kind==="select"?select(label,name,responseOptions,results[name]||""):field(label,name,results[name]||"",kind==="date"?"date":"text")).join("");
     return '<section class="lab-eval" data-dev-assessment="'+type+'" data-assessment-id="'+esc(record?.id||"")+'"><h4>'+title+'</h4>'+
       '<form class="lab-form-grid" data-dev-assessment-form>'+
       field("Data da avaliação","evaluated_at",record?.evaluated_at?record.evaluated_at.slice(0,10):"","date",available?"":"disabled")+
@@ -95,6 +95,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       if(!batch){host.insertAdjacentHTML("beforeend",'<div class="lab-empty">Nenhum lote de desenvolvimento vinculado.</div>');return;}
       const linkedExperimentId=experiment?.id||batch.experiment_id||null;
       const records=await loadAssessments({formulationId,experimentId:linkedExperimentId,batchId:batch.id});
+      if(batch.experiment_id){const convertButton=host.querySelector("[data-formula-create-experiment]");if(convertButton){convertButton.disabled=true;convertButton.textContent="Experimento já criado para este lote";}}
       const due=batch.maturation_started_at?plusDays(batch.maturation_started_at,batch.maturation_days||15):"";
       const available=Boolean(due&&isoDate(new Date())>=due);
       const fillingQuery=await supabase.from("lab_formulation_fillings").select("*").eq("batch_id",batch.id).order("created_at",{ascending:false}).limit(1);
