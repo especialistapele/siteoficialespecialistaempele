@@ -294,6 +294,57 @@ export async function carregarNotificacoes(supabase) {
     });
   });
 
+  // Reprocessamento de materiais esterilizáveis: cria atalhos diretos para abrir um novo ciclo.
+  const { data: ciclosEsterilizacao, error: ciclosEsterilizacaoError } = await supabase
+    .from("clinic_sterilization_cycles")
+    .select("id, item_id, cycle_number, sterilized_at, next_sterilization_due, status")
+    .eq("status", "released")
+    .not("next_sterilization_due", "is", null)
+    .order("sterilized_at", { ascending: false });
+  if (ciclosEsterilizacaoError) throw ciclosEsterilizacaoError;
+  const ultimoCicloPorItem = new Map();
+  (ciclosEsterilizacao || []).forEach((ciclo) => {
+    if (!ultimoCicloPorItem.has(ciclo.item_id)) ultimoCicloPorItem.set(ciclo.item_id, ciclo);
+  });
+  const ciclosComPrazo = [...ultimoCicloPorItem.values()].filter((ciclo) => {
+    const dataPrevista = new Date(`${ciclo.next_sterilization_due}T12:00:00`);
+    return !Number.isNaN(dataPrevista.getTime()) && diferencaDias(dataPrevista) <= 30;
+  });
+  const idsMateriaisEsterilizaveis = [...new Set(ciclosComPrazo.map((ciclo) => ciclo.item_id))];
+  let materiaisEsterilizaveis = [];
+  if (idsMateriaisEsterilizaveis.length) {
+    const { data, error } = await supabase
+      .from("clinic_stock_items")
+      .select("id, name")
+      .eq("category", "esterilizavel")
+      .in("id", idsMateriaisEsterilizaveis);
+    if (error) throw error;
+    materiaisEsterilizaveis = data || [];
+  }
+  const mapaMateriaisEsterilizaveis = new Map(materiaisEsterilizaveis.map((item) => [item.id, item]));
+  ciclosComPrazo.forEach((ciclo) => {
+    const material = mapaMateriaisEsterilizaveis.get(ciclo.item_id);
+    if (!material) return;
+    const dataPrevista = new Date(`${ciclo.next_sterilization_due}T12:00:00`);
+    const dias = diferencaDias(dataPrevista);
+    const situacao = dias < 0
+      ? `Reprocessamento atrasado há ${Math.abs(dias)} dia(s)`
+      : dias === 0
+        ? "Reprocessamento previsto para hoje"
+        : `Nova esterilização prevista em ${dias} dia(s)`;
+    itens.push({
+      id: `estoque-clinico:esterilizacao:${material.id}:${ciclo.id}`,
+      tipo: "estoque",
+      titulo: `Esterilização necessária — ${material.name}`,
+      descricao: situacao,
+      detalhe: `Ciclo #${ciclo.cycle_number} · Data prevista: ${formatarData(dataPrevista)} · Estoque Clínico`,
+      href: `/painel/admin/estoque-clinico.html?tab=sterilization&item_id=${encodeURIComponent(material.id)}`,
+      data: dataPrevista,
+      prioridade: dias <= 7 ? "alta" : "normal",
+      persistente: true,
+    });
+  });
+
   const [materiasRes, equipamentosRes] = await Promise.all([
     supabase.from("lab_raw_materials").select("id,name,stock_quantity,stock_unit,minimum_stock").eq("active",true),
     supabase.from("lab_equipment").select("id,name,stock_quantity,stock_unit,minimum_stock").eq("active",true),
@@ -318,7 +369,7 @@ function escapeHtml(value) { const el = document.createElement('div'); el.textCo
 
 export function renderNotificacao(item) {
   return `
-    <article class="notificacao-item notificacao-item--${item.prioridade}" data-notificacao-id="${escapeHtml(item.id)}">
+    <article class="notificacao-item notificacao-item--${item.prioridade}" data-notificacao-id="${escapeHtml(item.id)}" data-notificacao-href="${escapeHtml(item.href)}" role="link" tabindex="0" aria-label="Abrir ${escapeHtml(item.titulo)}">
       <div class="notificacao-item__icone" aria-hidden="true">${ICONES[item.tipo] || "•"}</div>
       <div class="notificacao-item__corpo">
         <div class="notificacao-item__topo">
@@ -343,11 +394,25 @@ export function contarAtivas(itens) {
 }
 
 export function ligarDispensas(container, onChange) {
-  container.querySelectorAll("[data-dispensar-notificacao]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      dispensar({ id: btn.dataset.dispensarNotificacao });
-      btn.closest("[data-notificacao-id]")?.remove();
+  container.addEventListener("click", (event) => {
+    const dismiss = event.target.closest("[data-dispensar-notificacao]");
+    if (dismiss) {
+      event.preventDefault();
+      event.stopPropagation();
+      dispensar({ id: dismiss.dataset.dispensarNotificacao });
+      dismiss.closest("[data-notificacao-id]")?.remove();
       onChange?.();
-    });
+      return;
+    }
+    const card = event.target.closest("[data-notificacao-href]");
+    if (!card || event.target.closest("a, button")) return;
+    window.location.assign(card.dataset.notificacaoHref);
+  });
+  container.addEventListener("keydown", (event) => {
+    const card = event.target.closest("[data-notificacao-href]");
+    if (!card || (event.key !== "Enter" && event.key !== " ")) return;
+    if (event.target.closest("a, button")) return;
+    event.preventDefault();
+    window.location.assign(card.dataset.notificacaoHref);
   });
 }
