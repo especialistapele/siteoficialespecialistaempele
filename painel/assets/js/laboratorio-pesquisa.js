@@ -1,3 +1,5 @@
+import { initFormulationDevelopment } from "/painel/assets/js/laboratorio-formulacao-desenvolvimento.js?v=20261207-muncl-v1";
+
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -137,19 +139,22 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       '<p><strong>Notas:</strong> '+esc(f.notes||"Nenhuma")+'</p>'+
       '<div class="lab-actions"><button type="button" class="btn-p btn-p-dourado" data-formula-create-experiment="'+esc(f.id)+'">Criar experimento a partir desta fórmula</button></div>'+
       '<p class="lab-muted">A fórmula original permanece preservada. O estoque só será movimentado após a confirmação final do novo experimento.</p>';
+    document.dispatchEvent(new CustomEvent("lab:formulation-viewer-opened",{detail:{formulation:f,host:content}}));
     if(f.packaging_image_path){try{const url=await packagingImageUrl(f.packaging_image_path);const img=$("[data-formula-package-preview]",content);if(img)img.src=url;}catch(err){notify(show,"Não foi possível carregar a imagem da embalagem: "+err.message,"erro");}}
   }
 
   async function startExperimentFromFormulation(formulationId) {
     const formulation=state.formulations.find(x=>x.id===formulationId);
     if(!formulation)return;
-    const [ingredientsRes,materialsRes,lotsRes]=await Promise.all([
+    const [ingredientsRes,materialsRes,lotsRes,batchRes]=await Promise.all([
       supabase.from("lab_formulation_ingredients").select("*").eq("formulation_id",formulationId).order("sort_order"),
       supabase.from("lab_raw_materials").select("id,name,botanical_name,stock_unit,stock_quantity,minimum_stock,expires_at,expiry_indefinite,active").eq("active",true).order("name"),
-      supabase.from("lab_material_lots").select("id,raw_material_id,lot_code,quantity_available,unit,expires_at,status").order("expires_at",{ascending:true,nullsFirst:false})
+      supabase.from("lab_material_lots").select("id,raw_material_id,lot_code,quantity_available,unit,expires_at,status").order("expires_at",{ascending:true,nullsFirst:false}),
+      supabase.from("lab_formulation_batches").select("*").eq("formulation_id",formulationId).order("created_at",{ascending:false}).limit(1).maybeSingle()
     ]);
-    for(const r of [ingredientsRes,materialsRes,lotsRes])if(r.error)throw r.error;
-    const ingredients=ingredientsRes.data||[],materials=materialsRes.data||[],lots=lotsRes.data||[];
+    for(const r of [ingredientsRes,materialsRes,lotsRes,batchRes])if(r.error)throw r.error;
+    const ingredients=ingredientsRes.data||[],materials=materialsRes.data||[],lots=lotsRes.data||[],sourceBatch=batchRes.data||null;
+    const developmentPlan={...(formulation.development_plan||{}),batch:sourceBatch?{id:sourceBatch.id,batch_code:sourceBatch.batch_code,planned_quantity:sourceBatch.planned_quantity,planned_unit:sourceBatch.planned_unit,maturation_days:sourceBatch.maturation_days,maturation_started_at:sourceBatch.maturation_started_at,first_evaluation_due:sourceBatch.first_evaluation_due}:null};
     if(!ingredients.length)throw new Error("Esta formulação não possui ingredientes para converter em experimento.");
     let dialog=$("#formulation-experiment-dialog");
     if(!dialog){
@@ -165,7 +170,14 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     set("objective",formulation.objective||"");
     set("conditions",formulation.process_description||"");
     set("source",formulation.code+" v"+formulation.version);
-    set("start",nowLocal);
+    set("start",sourceBatch?.maturation_started_at?sourceBatch.maturation_started_at+"T09:00":nowLocal);
+    if(developmentPlan.process?.type==="anhydrous_maturation"){
+      set("method","Maturação de preparação anidra (sem filtração)");
+      set("maceration_days",developmentPlan.process.maturation_days||15);
+      set("rest_days",0);
+      set("olfactory_days","15");
+      set("scale",sourceBatch?.planned_quantity&&formulation.target_batch_quantity?Number(sourceBatch.planned_quantity)/Number(formulation.target_batch_quantity):10);
+    }
     const stockOptions='<option value="">Selecione o item correspondente…</option>'+materials.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+(m.botanical_name?" — "+esc(m.botanical_name):"")+' · '+esc(m.stock_unit)+'</option>').join("");
     const rows=ingredients.map((item,index)=>{
       const itemUnit=item.unit&&item.unit!=="%"?item.unit:(formulation.target_batch_unit||"");
@@ -290,7 +302,9 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         planned_maceration_days:maceration,planned_rest_days:rest,olfactory_analysis_days:days,
         evaluation_alert_days_before:alertDays,maceration_conditions:val(form,"conditions")||null,
         status:"macerating",formulation_id:formulation.id,formulation_version:formulation.version,
-        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,packaging:formulation.packaging,packaging_image_path:formulation.packaging_image_path||null,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),ingredients:validation.snapshot},
+        formulation_batch_id:sourceBatch?.id||null,
+        formulation_development_plan:developmentPlan,
+        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,packaging:formulation.packaging,packaging_image_path:formulation.packaging_image_path||null,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),ingredients:validation.snapshot,development_plan:developmentPlan,batch:developmentPlan.batch},
         packaging_image_path:formulation.packaging_image_path||null
       };
       const submit=ev.submitter; if(submit){submit.disabled=true;submit.textContent="Registrando experimento…";}
@@ -560,6 +574,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     });
   });
 
+  initFormulationDevelopment({supabase,userId,show});
   await Promise.all([reloadMaterials(),reloadExperiments(),reloadReferences(),reloadLots(),reloadFormulations(),reloadStudies()]);
   fillQualityTarget();await reloadQuality();await reloadCalculationHistory();
 }
