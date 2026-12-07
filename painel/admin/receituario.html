@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Receituário — Painel</title>
+<link rel="stylesheet" href="/painel/assets/css/painel.css">
+<link rel="icon" href="/assets/favicon.ico" sizes="any">
+<style>
+.rt-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.rt-tab{border:1px solid var(--borda,#ddd);background:transparent;border-radius:9px;padding:10px 15px;cursor:pointer;font:inherit}.rt-tab.ativo{background:var(--cor-dourada,#b58b52);color:#fff;border-color:transparent}
+.rt-panel{display:none}.rt-panel.ativo{display:block}.rt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.rt-asset{border:1px solid var(--borda,#ddd);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center;min-width:0}.rt-thumb{width:74px;height:90px;object-fit:contain;background:#f7f5f3;border-radius:7px;flex:none}.rt-thumb.carimbo{height:64px}.rt-meta{min-width:0;flex:1}.rt-meta strong{display:block;overflow-wrap:anywhere}.rt-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.rt-small{font-size:12px;color:var(--texto-suave,#777)}.rt-preview{position:relative;width:min(100%,520px);aspect-ratio:210/297;background:#f4f1ed;border:1px solid #ddd;margin:0 auto;overflow:hidden}.rt-preview>img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}.rt-preview .pv{position:absolute;color:#222;font:12px Arial;white-space:pre-wrap;overflow-wrap:anywhere}.rt-preview .pv-stamp{position:absolute;object-fit:contain}.rt-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px, .85fr);gap:22px;align-items:start}.rt-field{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rt-field .form-campo{min-width:0}.rt-field input{width:100%}@media(max-width:850px){.rt-two{grid-template-columns:1fr}}@media(max-width:560px){.rt-field{grid-template-columns:1fr}}
+</style></head>
+<body><div class="painel-layout"><aside class="painel-sidebar" data-sidebar></aside><main class="painel-main">
+<div class="painel-topo"><div><h1>Receituário</h1><p class="texto-suave">Biblioteca de modelos de folha e carimbos para emissão de receituários em PDF.</p></div></div>
+<div class="aviso-flash" data-flash></div>
+<nav class="rt-tabs" aria-label="Áreas do receituário">
+<button class="rt-tab ativo" data-tab="emitir">Emitir receituário</button><button class="rt-tab" data-tab="fundos">Biblioteca de fundos</button><button class="rt-tab" data-tab="carimbos">Biblioteca de carimbos</button><button class="rt-tab" data-tab="historico">Histórico</button>
+</nav>
+<section class="rt-panel ativo" id="painel-emitir">
+<div class="painel-card"><h3>Novo receituário</h3><p class="texto-suave">Escolha um modelo de folha e um carimbo cadastrado. Os arquivos originais permanecem na biblioteca.</p>
+<div class="rt-two"><div>
+<div class="form-linha">
+<div class="form-campo"><label for="fundo-escolhido">Plano de fundo</label><select id="fundo-escolhido" class="input-p"><option value="">Selecione um modelo…</option></select></div>
+<div class="form-campo"><label for="carimbo-escolhido">Carimbo (opcional)</label><select id="carimbo-escolhido" class="input-p"><option value="">Sem carimbo</option></select></div>
+</div>
+<div class="form-linha">
+<div class="form-campo"><label for="paciente">Paciente cadastrado (opcional)</label><select id="paciente" class="input-p"><option value="">Selecionar paciente…</option></select></div>
+<div class="form-campo"><label for="nome-paciente">Nome do paciente</label><input id="nome-paciente" maxlength="180" placeholder="Nome completo"></div>
+</div>
+<div class="form-linha"><div class="form-campo"><label for="data-receita">Data</label><input type="date" id="data-receita"></div></div>
+<div class="form-campo"><label for="conteudo-receita">Conteúdo do receituário</label><textarea id="conteudo-receita" rows="10" placeholder="Digite a prescrição e as orientações..."></textarea><small class="rt-small">O texto será ajustado à largura da área de escrita configurada abaixo.</small></div>
+<h4 style="margin:20px 0 10px">Posicionamento dos textos (mm)</h4>
+<div class="rt-field">
+<div class="form-campo"><label for="data-x">Data — horizontal</label><input id="data-x" type="number" min="0" max="210" value="150"></div>
+<div class="form-campo"><label for="data-y">Data — vertical</label><input id="data-y" type="number" min="0" max="297" value="38"></div>
+<div class="form-campo"><label for="nome-x">Paciente — horizontal</label><input id="nome-x" type="number" min="0" max="210" value="25"></div>
+<div class="form-campo"><label for="nome-y">Paciente — vertical</label><input id="nome-y" type="number" min="0" max="297" value="53"></div>
+<div class="form-campo"><label for="texto-x">Texto — horizontal</label><input id="texto-x" type="number" min="0" max="210" value="25"></div>
+<div class="form-campo"><label for="texto-y">Texto — vertical</label><input id="texto-y" type="number" min="0" max="297" value="75"></div>
+<div class="form-campo"><label for="largura-texto">Largura do texto (mm)</label><input id="largura-texto" type="number" min="30" max="190" value="160"></div>
+<div class="form-campo"><label for="tamanho-fonte">Tamanho da fonte (pt)</label><input id="tamanho-fonte" type="number" min="7" max="18" value="11"></div>
+</div>
+<h4 style="margin:20px 0 10px">Posicionamento do carimbo (mm)</h4>
+<div class="rt-field">
+<div class="form-campo"><label for="carimbo-x">Horizontal</label><input id="carimbo-x" type="number" min="0" max="210" value="145"></div>
+<div class="form-campo"><label for="carimbo-y">Vertical</label><input id="carimbo-y" type="number" min="0" max="297" value="245"></div>
+<div class="form-campo"><label for="carimbo-w">Largura</label><input id="carimbo-w" type="number" min="5" max="100" value="38"></div>
+</div>
+<div class="form-acoes"><button type="button" class="btn-p btn-p-fora" id="limpar">Limpar formulário</button><button type="button" class="btn-p btn-p-dourado" id="gerar-pdf">Gerar PDF</button></div>
+</div><div><h4 style="margin-top:0">Pré-visualização A4</h4><div class="rt-preview" id="preview"><div style="position:absolute;inset:0;display:grid;place-items:center;color:#777;text-align:center;padding:20px">Selecione um plano de fundo para visualizar o receituário.</div></div><p class="rt-small" style="margin-top:10px">A pré-visualização é aproximada. O PDF final utiliza a proporção A4 e as posições em milímetros.</p></div></div></div>
+</section>
+<section class="rt-panel" id="painel-fundos"><div class="painel-card" style="margin-bottom:18px"><h3>Cadastrar plano de fundo</h3><p class="texto-suave">Envie a imagem da folha completa do receituário. Cada modelo pode ter seu próprio nome e configurações de posicionamento.</p><form id="form-fundo"><div class="form-linha"><div class="form-campo"><label for="nome-fundo">Nome do modelo</label><input id="nome-fundo" required maxlength="120" placeholder="Ex.: Receituário principal"></div><div class="form-campo"><label for="arquivo-fundo">Imagem do receituário</label><input id="arquivo-fundo" type="file" accept="image/png,image/jpeg,image/webp" required><small class="rt-small">PNG, JPG ou WebP — até 10 MB. Prefira imagem em proporção A4.</small></div></div><div class="form-acoes"><button class="btn-p btn-p-dourado">Salvar plano de fundo</button></div></form></div><div class="painel-card"><h3>Modelos cadastrados</h3><div class="rt-grid" id="lista-fundos"><p class="painel-vazio">Carregando…</p></div></div></section>
+<section class="rt-panel" id="painel-carimbos"><div class="painel-card" style="margin-bottom:18px"><h3>Cadastrar carimbo</h3><p class="texto-suave">Cadastre quantas opções desejar. O carimbo escolhido será aplicado somente ao PDF gerado. PNG com fundo transparente é recomendado.</p><form id="form-carimbo"><div class="form-linha"><div class="form-campo"><label for="nome-carimbo">Identificação do carimbo</label><input id="nome-carimbo" required maxlength="120" placeholder="Ex.: Carimbo profissional"></div><div class="form-campo"><label for="arquivo-carimbo">Imagem do carimbo</label><input id="arquivo-carimbo" type="file" accept="image/png,image/jpeg,image/webp" required><small class="rt-small">PNG, JPG ou WebP — até 10 MB.</small></div></div><div class="form-acoes"><button class="btn-p btn-p-dourado">Salvar carimbo</button></div></form></div><div class="painel-card"><h3>Carimbos cadastrados</h3><div class="rt-grid" id="lista-carimbos"><p class="painel-vazio">Carregando…</p></div></div></section>
+<section class="rt-panel" id="painel-historico"><div class="painel-card"><h3>Receituários emitidos</h3><p class="texto-suave">Registro das emissões realizadas neste painel. O PDF é baixado no dispositivo no momento da geração.</p><div style="overflow-x:auto"><table class="tabela-p"><thead><tr><th>Data</th><th>Paciente</th><th>Modelo</th><th>Carimbo</th></tr></thead><tbody id="lista-historico"><tr><td colspan="4" class="painel-vazio">Carregando…</td></tr></tbody></table></div></div></section>
+</main></div>
+<script type="module">
+import { supabase, exigirAdmin, configurarBotaoSair, mostrarFlash } from "/painel/assets/js/painel-auth.js";
+import { renderSidebarAdmin, configurarMenuAdmin } from "/painel/assets/js/admin-sidebar.js";
+import { escapeHtml } from "/painel/assets/js/sanitize.js";
+import { jsPDF } from "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm";
+const sidebar=document.querySelector("[data-sidebar]");sidebar.innerHTML=renderSidebarAdmin("documentos","Administrador");configurarMenuAdmin();
+const contexto=await exigirAdmin();if(!contexto)throw new Error("sem acesso");sidebar.innerHTML=renderSidebarAdmin("documentos",contexto.perfil.full_name);configurarMenuAdmin();configurarBotaoSair();
+const flash=document.querySelector("[data-flash]"),bucket="documentos-pacientes";let fundos=[],carimbos=[],pacientes=[],urls=new Map();
+const $=id=>document.getElementById(id);
+const esc=escapeHtml;
+function aviso(msg,tipo="sucesso"){mostrarFlash(flash,msg,tipo)}
+function trocarAba(nome){document.querySelectorAll(".rt-tab").forEach(b=>b.classList.toggle("ativo",b.dataset.tab===nome));document.querySelectorAll(".rt-panel").forEach(p=>p.classList.toggle("ativo",p.id==="painel-"+nome));}
+document.querySelectorAll(".rt-tab").forEach(b=>b.addEventListener("click",()=>trocarAba(b.dataset.tab)));
+function dataHoje(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+$("data-receita").value=dataHoje();
+async function urlImagem(path){if(urls.has(path))return urls.get(path);const{data,error}=await supabase.storage.from(bucket).download(path);if(error)throw error;const url=URL.createObjectURL(data);urls.set(path,url);return url}
+async function carregarBibliotecas(){
+ const{data,error}=await supabase.from("receituario_assets").select("*").eq("active",true).order("created_at",{ascending:false});
+ if(error)throw error;fundos=(data||[]).filter(x=>x.kind==="background");carimbos=(data||[]).filter(x=>x.kind==="stamp");
+ $("fundo-escolhido").innerHTML='<option value="">Selecione um modelo…</option>'+fundos.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("");
+ $("carimbo-escolhido").innerHTML='<option value="">Sem carimbo</option>'+carimbos.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("");
+ await renderAssets("background");await renderAssets("stamp");atualizarPreview();
+}
+async function renderAssets(kind){
+ const list=$(kind==="background"?"lista-fundos":"lista-carimbos"),items=kind==="background"?fundos:carimbos;
+ if(!items.length){list.innerHTML='<p class="painel-vazio">Nenhum '+(kind==="background"?"plano de fundo":"carimbo")+' cadastrado ainda.</p>';return}
+ list.innerHTML=items.map(x=>'<article class="rt-asset"><img class="rt-thumb '+(kind==="stamp"?"carimbo":"")+'" data-img="'+esc(x.id)+'" alt=""><div class="rt-meta"><strong>'+esc(x.name)+'</strong><div class="rt-small">'+(kind==="background"?"Plano de fundo":"Carimbo")+'</div><div class="rt-actions"><button class="btn-p btn-p-mini btn-p-perigo" data-excluir-asset="'+esc(x.id)+'">Excluir</button></div></div></article>').join("");
+ for(const img of list.querySelectorAll("[data-img]")){const item=items.find(x=>x.id===img.dataset.img);try{img.src=await urlImagem(item.file_path)}catch(e){img.alt="Imagem indisponível"}}
+ list.querySelectorAll("[data-excluir-asset]").forEach(btn=>btn.addEventListener("click",()=>excluirAsset(kind,btn.dataset.excluirAsset)));
+}
+async function salvarAsset(kind,nome,file){
+ if(!file||!["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("Envie uma imagem PNG, JPG ou WebP.");
+ if(file.size>10*1024*1024)throw new Error("A imagem deve ter no máximo 10 MB.");
+ const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"png",path="receituarios/"+kind+"/"+crypto.randomUUID()+"."+ext;
+ const{error:upErr}=await supabase.storage.from(bucket).upload(path,file,{contentType:file.type,upsert:false});if(upErr)throw upErr;
+ const{error}=await supabase.from("receituario_assets").insert({kind,name:nome.trim(),file_path:path,settings:{},active:true});
+ if(error){await supabase.storage.from(bucket).remove([path]);throw error}
+}
+async function excluirAsset(kind,id){
+ const item=(kind==="background"?fundos:carimbos).find(x=>x.id===id);if(!item||!confirm('Excluir "'+item.name+'" da biblioteca?'))return;
+ const{error}=await supabase.from("receituario_assets").delete().eq("id",id);if(error){aviso("Não foi possível excluir: "+error.message,"erro");return}
+ const{error:storageError}=await supabase.storage.from(bucket).remove([item.file_path]);if(storageError)console.warn("Arquivo de biblioteca não removido:",storageError.message);
+ urls.delete(item.file_path);aviso("Item removido da biblioteca.");await carregarBibliotecas();
+}
+$("form-fundo").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await salvarAsset("background",$("nome-fundo").value,$("arquivo-fundo").files[0]);e.target.reset();aviso("Plano de fundo cadastrado.");await carregarBibliotecas()}catch(err){aviso("Não foi possível cadastrar: "+err.message,"erro")}finally{b.disabled=false}});
+$("form-carimbo").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await salvarAsset("stamp",$("nome-carimbo").value,$("arquivo-carimbo").files[0]);e.target.reset();aviso("Carimbo cadastrado.");await carregarBibliotecas()}catch(err){aviso("Não foi possível cadastrar: "+err.message,"erro")}finally{b.disabled=false}});
+async function carregarPacientes(){const{data,error}=await supabase.from("patients").select("id,full_name").order("full_name");if(error)throw error;pacientes=data||[];$("paciente").innerHTML='<option value="">Selecionar paciente…</option>'+pacientes.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.full_name)+'</option>').join("")}
+$("paciente").addEventListener("change",()=>{const p=pacientes.find(x=>x.id===$("paciente").value);if(p)$("nome-paciente").value=p.full_name});
+const ids=["data-x","data-y","nome-x","nome-y","texto-x","texto-y","largura-texto","tamanho-fonte","carimbo-x","carimbo-y","carimbo-w"];
+function val(id){return Math.max(0,Number($(id).value)||0)}
+async function atualizarPreview(){
+ const bg=fundos.find(x=>x.id===$("fundo-escolhido").value),stamp=carimbos.find(x=>x.id===$("carimbo-escolhido").value),box=$("preview");
+ if(!bg){box.innerHTML='<div style="position:absolute;inset:0;display:grid;place-items:center;color:#777;text-align:center;padding:20px">Selecione um plano de fundo para visualizar o receituário.</div>';return}
+ try{
+ const bgUrl=await urlImagem(bg.file_path),stampUrl=stamp?await urlImagem(stamp.file_path):null;
+ const pct=(mm,total)=>mm/total*100;
+ box.innerHTML='<img class="bg" src="'+bgUrl+'"><div class="pv" style="left:'+pct(val("data-x"),210)+'%;top:'+pct(val("data-y"),297)+'%"> '+esc($("data-receita").value?new Date($("data-receita").value+"T12:00:00").toLocaleDateString("pt-BR"):"Data")+'</div><div class="pv" style="left:'+pct(val("nome-x"),210)+'%;top:'+pct(val("nome-y"),297)+'%">'+esc($("nome-paciente").value||"Nome do paciente")+'</div><div class="pv" style="left:'+pct(val("texto-x"),210)+'%;top:'+pct(val("texto-y"),297)+'%;width:'+pct(val("largura-texto"),210)+'%;font-size:'+Math.max(8,val("tamanho-fonte"))+'px">'+esc($("conteudo-receita").value||"Conteúdo do receituário")+'</div>'+(stampUrl?'<img class="pv-stamp" src="'+stampUrl+'" style="left:'+pct(val("carimbo-x"),210)+'%;top:'+pct(val("carimbo-y"),297)+'%;width:'+pct(val("carimbo-w"),210)+'%">':"");
+ }catch(e){box.textContent="Não foi possível carregar a pré-visualização: "+e.message}
+}
+$("fundo-escolhido").addEventListener("change",atualizarPreview);$("carimbo-escolhido").addEventListener("change",atualizarPreview);
+["data-receita","nome-paciente","conteudo-receita",...ids].forEach(id=>$(id).addEventListener("input",atualizarPreview));
+function dataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})}
+$("gerar-pdf").addEventListener("click",async()=>{
+ const bg=fundos.find(x=>x.id===$("fundo-escolhido").value),stamp=carimbos.find(x=>x.id===$("carimbo-escolhido").value),nome=$("nome-paciente").value.trim(),conteudo=$("conteudo-receita").value.trim(),data=$("data-receita").value;
+ if(!bg||!nome||!conteudo||!data){aviso("Selecione um plano de fundo e preencha data, nome do paciente e conteúdo.","erro");return}
+ const btn=$("gerar-pdf");btn.disabled=true;btn.textContent="Gerando PDF…";
+ try{
+ const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+ const bgBlob=await (await fetch(await urlImagem(bg.file_path))).blob(),bgData=await dataUrl(bgBlob),bgType=bgBlob.type==="image/png"?"PNG":bgBlob.type==="image/webp"?"WEBP":"JPEG";
+ pdf.addImage(bgData,bgType,0,0,210,297,undefined,"FAST");
+ pdf.setTextColor(25,25,25);pdf.setFont("helvetica","normal");
+ pdf.setFontSize(10);pdf.text(new Date(data+"T12:00:00").toLocaleDateString("pt-BR"),val("data-x"),val("data-y"));
+ pdf.text(nome,val("nome-x"),val("nome-y"));
+ pdf.setFontSize(Math.min(18,Math.max(7,val("tamanho-fonte"))));
+ const linhas=pdf.splitTextToSize(conteudo,Math.min(190,Math.max(30,val("largura-texto"))));
+ pdf.text(linhas,val("texto-x"),val("texto-y"),{lineHeightFactor:1.35});
+ if(stamp){const blob=await (await fetch(await urlImagem(stamp.file_path))).blob(),img=await dataUrl(blob),type=blob.type==="image/png"?"PNG":blob.type==="image/webp"?"WEBP":"JPEG";const props=pdf.getImageProperties(img),w=Math.min(100,Math.max(5,val("carimbo-w"))),h=w*props.height/props.width;pdf.addImage(img,type,val("carimbo-x"),val("carimbo-y"),w,h,undefined,"FAST")}
+ const safe=nome.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,60)||"paciente";
+ pdf.save("receituario-"+safe+"-"+data+".pdf");
+ const{data:{user}}=await supabase.auth.getUser();
+ const{error}=await supabase.from("receituario_issued").insert({patient_id:$("paciente").value||null,patient_name:nome,issue_date:data,content:conteudo,background_id:bg.id,stamp_id:stamp?.id||null,created_by:user?.id||null});
+ if(error)console.warn("PDF gerado, mas o histórico não foi salvo:",error.message);
+ aviso(error?"PDF gerado e baixado. Não foi possível registrar no histórico: "+error.message:"PDF gerado e registrado no histórico.");
+ await carregarHistorico();
+ }catch(err){aviso("Não foi possível gerar o PDF: "+err.message,"erro")}finally{btn.disabled=false;btn.textContent="Gerar PDF"}
+});
+$("limpar").addEventListener("click",()=>{$("paciente").value="";$("nome-paciente").value="";$("conteudo-receita").value="";$("data-receita").value=dataHoje();$("carimbo-escolhido").value="";atualizarPreview()});
+async function carregarHistorico(){const{data,error}=await supabase.from("receituario_issued").select("id,patient_name,issue_date,background_id,stamp_id,created_at").order("created_at",{ascending:false}).limit(100);const tb=$("lista-historico");if(error){tb.innerHTML='<tr><td colspan="4" class="painel-vazio">'+esc(error.message)+'</td></tr>';return}tb.innerHTML=data?.length?data.map(r=>{const f=fundos.find(x=>x.id===r.background_id),c=carimbos.find(x=>x.id===r.stamp_id);return '<tr><td>'+new Date(r.issue_date+"T12:00:00").toLocaleDateString("pt-BR")+'</td><td>'+esc(r.patient_name)+'</td><td>'+esc(f?.name||"Modelo removido")+'</td><td>'+esc(c?.name||"Sem carimbo")+'</td></tr>'}).join(""):'<tr><td colspan="4" class="painel-vazio">Nenhum receituário emitido ainda.</td></tr>'}
+try{await Promise.all([carregarBibliotecas(),carregarPacientes(),carregarHistorico()])}catch(err){aviso("Falha ao carregar dados do receituário: "+err.message,"erro");console.error(err)}
+</script></body></html>
