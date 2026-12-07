@@ -322,6 +322,7 @@ async function renderRecent() {
   target.innerHTML = rows.map(e => {
     const timeline = [];
     const startDate = e.maceration_start_at;
+    const isAnhydrous=e.formulation_development_plan?.process?.type==="anhydrous_maturation";
     if (startDate) {
       timeline.push({label:isAnhydrous?"Início da maturação":"Início da maceração",date:startDate,kind:"actual"});
       const processDays = Number(isAnhydrous?(e.formulation_development_plan.process.maturation_days||15):(e.planned_maceration_days ?? 30));
@@ -337,7 +338,6 @@ async function renderRecent() {
         }
       }
     }
-    const isAnhydrous=e.formulation_development_plan?.process?.type==="anhydrous_maturation";
     const currentLabel = isAnhydrous?"Em maturação":(labelStatus[e.status] || e.status || "Em acompanhamento");
     return '<article class="lab-recent-timeline-card"><div class="lab-recent-timeline-head"><div><strong>'+safe(e.code)+'</strong><h3>'+safe(e.title)+'</h3><small>'+(isAnhydrous?"Início da maturação: ":"Início da maceração: ")+(startDate?fmtDate(startDate):'Não informado')+'</small></div><span class="lab-chip">'+safe(currentLabel)+'</span></div><div class="lab-horizontal-timeline" role="list" aria-label="Etapas previstas do experimento '+safe(e.code)+'">'+(timeline.length?timeline.map(item=>'<div class="lab-timeline-step '+(item.kind==="actual"?'is-done':'is-pending')+'" role="listitem"><span class="lab-timeline-node" aria-hidden="true"></span><strong>'+safe(item.label)+'</strong><small>'+fmtDate(item.date)+'</small>'+(item.kind==="actual"&&e.created_at?'<small class="lab-timeline-created">Criado no sistema em '+fmtDate(e.created_at)+'</small>':'')+(item.kind==="forecast"?'<small class="lab-timeline-created">Data prevista</small>':'')+'</div>').join(""):'<p class="lab-muted">Informe a data de início da maceração para calcular as próximas etapas previstas.</p>')+'</div><div class="lab-recent-timeline-actions"><button type="button" data-recent-open="'+safe(e.id)+'">Abrir experimento</button></div></article>';
   }).join("");
