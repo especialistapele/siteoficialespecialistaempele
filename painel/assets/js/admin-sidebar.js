@@ -43,6 +43,7 @@ const ITENS = [
   { id: "promocoes", label: "Campanhas Promocionais", href: "/painel/admin/promocoes.html" },
   { id: "resultados", label: "Resultados", href: "/painel/admin/resultados.html" },
   { id: "documentos", label: "Documentos", href: "/painel/admin/documentos.html" },
+  { id: "receituario", label: "Receituário", href: "/painel/admin/receituario.html", group: "documentos" },
   { id: "contratos", label: "Contratos", href: "/painel/admin/contratos.html" },
   { id: "anuncios", label: "Avisos", href: "/painel/admin/anuncios.html" },
   { id: "agenda", label: "Agenda", href: "/painel/admin/agenda.html" },
