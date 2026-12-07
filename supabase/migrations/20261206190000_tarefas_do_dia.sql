@@ -1,0 +1,18 @@
+create table if not exists public.admin_tasks (id uuid primary key default gen_random_uuid(), title text not null check (length(btrim(title)) > 0), description text, responsible text, task_date date not null default current_date, is_completed boolean not null default false, completed_at timestamptz, created_by uuid not null references auth.users(id), updated_by uuid references auth.users(id), created_at timestamptz not null default now(), updated_at timestamptz not null default now(), deleted_at timestamptz, seed_key text unique);
+create index if not exists admin_tasks_date_active_idx on public.admin_tasks (task_date, is_completed, created_at) where deleted_at is null;
+create table if not exists public.admin_task_history (id uuid primary key default gen_random_uuid(), task_id uuid not null references public.admin_tasks(id), event_type text not null check (event_type in ('created','updated','completed','reopened','deleted')), task_snapshot jsonb not null default '{}'::jsonb, event_by uuid references auth.users(id), event_at timestamptz not null default now());
+create index if not exists admin_task_history_task_idx on public.admin_task_history (task_id, event_at desc);
+alter table public.admin_tasks enable row level security;
+alter table public.admin_task_history enable row level security;
+drop policy if exists admin_tasks_select_admin on public.admin_tasks;
+create policy admin_tasks_select_admin on public.admin_tasks for select to authenticated using ((select public.is_admin()));
+drop policy if exists admin_tasks_insert_admin on public.admin_tasks;
+create policy admin_tasks_insert_admin on public.admin_tasks for insert to authenticated with check ((select public.is_admin()) and created_by = (select auth.uid()));
+drop policy if exists admin_tasks_update_admin on public.admin_tasks;
+create policy admin_tasks_update_admin on public.admin_tasks for update to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+drop policy if exists admin_tasks_history_select_admin on public.admin_task_history;
+create policy admin_tasks_history_select_admin on public.admin_task_history for select to authenticated using ((select public.is_admin()));
+drop policy if exists admin_tasks_history_insert_admin on public.admin_task_history;
+create policy admin_tasks_history_insert_admin on public.admin_task_history for insert to authenticated with check ((select public.is_admin()) and event_by = (select auth.uid()));
+grant select, insert, update on public.admin_tasks to authenticated;
+grant select, insert on public.admin_task_history to authenticated;
