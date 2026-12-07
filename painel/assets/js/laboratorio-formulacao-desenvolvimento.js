@@ -1,0 +1,135 @@
+const $ = (s, root=document) => root.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const br = v => v ? new Date(v+"T12:00:00").toLocaleDateString("pt-BR") : "—";
+const isoDate = d => {const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");};
+const plusDays = (date,days) => {if(!date)return "";const d=new Date(date+"T12:00:00");d.setDate(d.getDate()+Number(days||0));return isoDate(d);};
+const field = (label,name,value="",type="text",extra="") => '<div class="lab-field"><label>'+label+'</label><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></div>';
+const select = (label,name,options,value="") => '<div class="lab-field"><label>'+label+'</label><select name="'+name+'">'+options.map(x=>'<option value="'+esc(x[0])+'" '+(x[0]===value?'selected':'')+'>'+esc(x[1])+'</option>').join("")+'</select></div>';
+const textarea = (label,name,value="",full=true) => '<div class="lab-field '+(full?'full':'')+'"><label>'+label+'</label><textarea name="'+name+'">'+esc(value)+'</textarea></div>';
+const getForm = form => Object.fromEntries(new FormData(form).entries());
+
+export function initFormulationDevelopment({supabase,userId,show}) {
+  const notify=(message,type="sucesso")=>show(message,type);
+  async function signedPhoto(path){if(!path)return "";const {data,error}=await supabase.storage.from("laboratorio-digital").createSignedUrl(path,3600);if(error)throw error;return data?.signedUrl||"";}
+  async function loadBatch(formulationId){const {data,error}=await supabase.from("lab_formulation_batches").select("*").eq("formulation_id",formulationId).order("created_at",{ascending:false}).limit(1).maybeSingle();if(error)throw error;return data;}
+  async function loadAssessments({formulationId,experimentId,batchId}){let q=supabase.from("lab_formulation_assessments").select("*").eq("batch_id",batchId).order("created_at",{ascending:true});q=experimentId?q.eq("experiment_id",experimentId):q.eq("formulation_id",formulationId);const {data,error}=await q;if(error)throw error;return data||[];}
+  function batchCard(batch,formulation,experimentId=""){
+    const expected=batch?.maturation_started_at?plusDays(batch.maturation_started_at,batch.maturation_days||15):"";
+    const now=isoDate(new Date());
+    const available=Boolean(expected&&now>=expected);
+    return '<section class="lab-card" data-dev-batch="'+esc(batch.id)+'"><h3>Lote e maturação</h3><p class="lab-muted">Lote planejado: '+Number(batch.planned_quantity||400)+' '+esc(batch.planned_unit||"g")+' · '+Number(batch.planned_quantity||400)/40+' unidades nominais de 40 g · sem filtração</p><form class="lab-form-grid" data-dev-batch-form>'+
+      field("Código do lote","batch_code",batch.batch_code||"")+
+      field("Data de fabricação","manufacture_date",batch.manufacture_date||"","date")+
+      field("Início da maturação","maturation_started_at",batch.maturation_started_at||"","date")+
+      field("Período de maturação (dias)","maturation_days",batch.maturation_days||15,"number",'min="1" max="365" required')+
+      field("Validade (preencher após definição técnica)","expiry_date",batch.expiry_date||"","date")+
+      field("Responsável pela fabricação","manufacture_responsible",batch.manufacture_responsible||"")+
+      '<div class="lab-field"><label>Condições de armazenamento</label><input name="storage_conditions" value="'+esc(batch.storage_conditions||"")+'"></div>'+
+      textarea("Observações","notes",batch.notes||"")+
+      '<div class="lab-field full"><p class="lab-detail"><strong>Primeira avaliação prevista:</strong> <span data-dev-due>'+br(expected)+'</span><br><strong>Situação:</strong> <span data-dev-status>'+(!batch.maturation_started_at?"Aguardando início da maturação":available?"Avaliação disponível":"Aguardando maturação")+'</span></p></div>'+
+      '<div class="lab-field full lab-actions"><button type="submit" class="btn-p btn-p-dourado">Salvar dados do lote</button></div></form></section>';
+  }
+  const visualFields=[
+    ["appearance","Aparência geral","text"],["color","Coloração","text"],["texture","Textura","text"],
+    ["visual_uniformity","Uniformidade visual","select"],["lumps","Presença de grumos","select"],
+    ["phase_separation","Presença de separação de fases","select"],["visible_changes","Alterações visíveis","text"],
+    ["overall_appearance","Aspecto geral da preparação","text"],["homogeneous","A preparação apresenta aspecto homogêneo?","select"],
+    ["texture_uniform","A textura está uniforme?","select"],["regional_differences","Diferenças visíveis entre regiões","select"],
+    ["component_separation","Sinais de separação dos componentes","select"],["conclusion","Conclusão da avaliação","select"]
+  ];
+  const olfactoryFields=[
+    ["intensity","Intensidade do aroma","text"],["predominant","Característica predominante","text"],
+    ["orange_perception","Percepção do aroma de laranja","text"],["aromatic_balance","Equilíbrio aromático entre os ingredientes","text"],
+    ["unwanted_odors","Presença de odores indesejados","text"],["changes","Alterações percebidas em relação ao aroma esperado","text"],
+    ["conclusion","Conclusão da avaliação olfativa","select"]
+  ];
+  const responseOptions=[["","Selecione…"],["Satisfatório","Satisfatório"],["Necessita acompanhamento","Necessita acompanhamento"],["Insatisfatório","Insatisfatório"],["Não avaliado","Não avaliado"]];
+  function assessmentForm(type,record,available){
+    const visual=type==="visual_homogeneity",title=visual?"Análise 01 — Avaliação Visual e Homogeneização":"Análise 02 — Avaliação Olfativa";
+    const fields=visual?visualFields:olfactoryFields,results=record?.results||{};
+    const controls=fields.map(([name,label,kind])=>kind==="select"?select(label,name,responseOptions,results[name]||""):field(label,name,results[name]||"")).join("");
+    return '<section class="lab-eval" data-dev-assessment="'+type+'" data-assessment-id="'+esc(record?.id||"")+'"><h4>'+title+'</h4>'+
+      '<form class="lab-form-grid" data-dev-assessment-form>'+
+      field("Data da avaliação","evaluated_at",record?.evaluated_at?record.evaluated_at.slice(0,10):"","date",available?"":"disabled")+
+      field("Responsável pela avaliação","responsible",record?.responsible||"","text",available?"":"disabled")+
+      field("Tempo decorrido desde a fabricação (dias)","elapsed_days",record?.elapsed_days??"","number",available?'min="0"':'disabled')+
+      '<div class="lab-field"><label>Status</label><select name="status" '+(available?"":"disabled")+'>'+responseOptions.map(x=>'<option value="'+esc(x[0])+'" '+((record?.status||"pending")===x[0]?'selected':'')+'>'+esc(x[1]||"Pendente")+'</option>').join("")+'</select></div>'+
+      controls+textarea(visual?"Observações adicionais":"Observações olfativas livres","notes",record?.notes||"")+
+      (visual?'<div class="lab-field full"><label>Fotografias da preparação</label><input name="photos" type="file" accept="image/*" multiple '+(available?"":"disabled")+'></div>':'')+
+      '<div class="lab-field full lab-actions"><button type="submit" class="btn-p btn-p-dourado" '+(available?"":"disabled")+'>'+(record?.id?"Salvar alterações":"Salvar avaliação")+'</button></div></form>'+
+      (record?.photo_paths?.length?'<div class="lab-actions" data-dev-photos>'+record.photo_paths.map((p,i)=>'<span class="lab-muted">Foto '+(i+1)+'</span>').join("")+'</div>':'')+
+      (record?.created_at?'<p class="lab-muted">Registro criado em '+new Date(record.created_at).toLocaleString("pt-BR")+' · alterações auditadas</p>':'')+'</section>';
+  }
+  function fillingForm(batch,records,experimentId=""){
+    const last=records?.[0];
+    return '<section class="lab-card" data-dev-filling><h3>Etapa posterior — Envase do Lote</h3><p class="lab-muted">Não há filtração neste processo. Registrar o envase somente após as avaliações e a decisão técnica.</p><form class="lab-form-grid" data-dev-filling-form>'+
+      field("Data do envase","filling_date",last?.filling_date||"","date")+
+      field("Massa total disponível (g)","total_mass_available",last?.total_mass_available??"","number",'min="0" step="0.001"')+
+      field("Quantidade de potes envasados","filled_count",last?.filled_count??"","number",'min="0" step="1"')+
+      field("Peso efetivo por pote (g)","unit_weight",last?.unit_weight??40,"number",'min="0" step="0.001"')+
+      field("Perdas durante o processo (g)","losses",last?.losses??"","number",'min="0" step="0.001"')+
+      field("Responsável pelo envase","responsible",last?.responsible||"")+
+      textarea("Observações do envase","observations",last?.observations||"")+
+      '<div class="lab-field full lab-actions"><button type="submit" class="btn-p btn-p-dourado">Salvar registro de envase</button></div></form></section>';
+  }
+  async function renderHost(host,{formulation,experiment}){
+    try{
+      const formulationId=formulation?.id||experiment?.formulation_id;
+      const batch=experiment?.formulation_batch_id
+        ? (await supabase.from("lab_formulation_batches").select("*").eq("id",experiment.formulation_batch_id).single()).data
+        : await loadBatch(formulationId);
+      if(!batch){host.insertAdjacentHTML("beforeend",'<div class="lab-empty">Nenhum lote de desenvolvimento vinculado.</div>');return;}
+      const records=await loadAssessments({formulationId,experimentId:experiment?.id,batchId:batch.id});
+      const due=batch.maturation_started_at?plusDays(batch.maturation_started_at,batch.maturation_days||15):"";
+      const available=Boolean(due&&isoDate(new Date())>=due);
+      const fillingQuery=await supabase.from("lab_formulation_fillings").select("*").eq("batch_id",batch.id).order("created_at",{ascending:false}).limit(1);
+      if(fillingQuery.error)throw fillingQuery.error;
+      const visual=records.filter(x=>x.analysis_type==="visual_homogeneity").at(-1);
+      const olfactory=records.filter(x=>x.analysis_type==="olfactory").at(-1);
+      const history=records.length?'<div class="lab-card"><h3>Histórico cronológico das análises</h3>'+records.map(x=>'<div class="lab-diary-entry"><strong>'+esc(x.analysis_type==="visual_homogeneity"?"Avaliação visual e homogeneização":"Avaliação olfativa")+'</strong><span class="lab-muted"> · '+br(x.evaluated_at?.slice(0,10))+' · '+esc(x.status)+'</span><p>'+esc(x.notes||"Sem observações")+'</p></div>').join("")+'</div>':'';
+      host.insertAdjacentHTML("beforeend",'<div data-development-workflow>'+batchCard(batch,formulation||experiment.formulation_snapshot||{},experiment?.id||"")+
+        '<section class="lab-card"><h3>Acompanhamento e Análises da Formulação</h3><p class="lab-muted">Os formulários ficam disponíveis após os 15 dias contados do início real da maturação. Nenhum resultado é preenchido automaticamente.</p>'+
+        assessmentForm("visual_homogeneity",visual,available)+assessmentForm("olfactory",olfactory,available)+'</section>'+
+        fillingForm(batch,fillingQuery.data||[],experiment?.id||"")+history+'</div>');
+      const root=host.querySelector("[data-development-workflow]");
+      root.querySelector("[data-dev-batch-form]").addEventListener("submit",async ev=>{
+        ev.preventDefault();const f=ev.currentTarget,d=getForm(f),start=d.maturation_started_at||null,days=Number(d.maturation_days||15);
+        const expected=start?plusDays(start,days):null;
+        const payload={batch_code:d.batch_code||null,manufacture_date:d.manufacture_date||null,maturation_started_at:start,maturation_days:days,first_evaluation_due:expected,expiry_date:d.expiry_date||null,manufacture_responsible:d.manufacture_responsible||null,storage_conditions:d.storage_conditions||null,notes:d.notes||null,status:!start?"planned":isoDate(new Date())>=expected?"evaluation_due":"maturing"};
+        const {error}=await supabase.from("lab_formulation_batches").update(payload).eq("id",batch.id);
+        if(error)return notify("Não foi possível salvar o lote: "+error.message,"erro");
+        notify("Dados do lote e cronograma de maturação salvos.");await renderHost(host,{formulation,experiment});
+      });
+      root.querySelectorAll("[data-dev-assessment]").forEach(section=>{
+        section.querySelector("form").addEventListener("submit",async ev=>{
+          ev.preventDefault();const form=ev.currentTarget,d=getForm(form),type=section.dataset.devAssessment;
+          const results={};(type==="visual_homogeneity"?visualFields:olfactoryFields).forEach(([key])=>{results[key]=d[key]||null;});
+          const paths=[...(section.dataset.assessmentId&&((type==="visual_homogeneity"?visual:olfactory)?.photo_paths||[])||[])];
+          const files=Array.from(form.elements.photos?.files||[]);
+          for(const file of files){if(file.size>8*1024*1024)return notify("Cada fotografia deve ter no máximo 8 MB.","erro");const path="formulacoes/"+formulationId+"/"+batch.id+"/"+type+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const up=await supabase.storage.from("laboratorio-digital").upload(path,file,{upsert:false,contentType:file.type});if(up.error)return notify("Falha ao enviar fotografia: "+up.error.message,"erro");paths.push(path);}
+          const payload={formulation_id:experiment?.id?null:formulationId,experiment_id:experiment?.id||null,batch_id:batch.id,analysis_type:type,evaluated_at:d.evaluated_at?new Date(d.evaluated_at+"T12:00:00").toISOString():null,responsible:d.responsible||null,elapsed_days:d.elapsed_days===""?null:Number(d.elapsed_days),status:d.status||"pending",results,notes:d.notes||null,photo_paths:paths,updated_by:userId,created_by:userId};
+          const existingId=section.dataset.assessmentId;
+          const res=existingId?await supabase.from("lab_formulation_assessments").update(payload).eq("id",existingId):await supabase.from("lab_formulation_assessments").insert(payload);
+          if(res.error)return notify("Não foi possível salvar a análise: "+res.error.message,"erro");
+          notify("Análise salva no histórico do lote.");await renderHost(host,{formulation,experiment});
+        });
+      });
+      root.querySelector("[data-dev-filling-form]").addEventListener("submit",async ev=>{
+        ev.preventDefault();const d=getForm(ev.currentTarget);
+        const payload={formulation_id:experiment?.id?null:formulationId,experiment_id:experiment?.id||null,batch_id:batch.id,filling_date:d.filling_date||null,total_mass_available:d.total_mass_available===""?null:Number(d.total_mass_available),filled_count:d.filled_count===""?null:Number(d.filled_count),unit_weight:d.unit_weight===""?null:Number(d.unit_weight),unit_weight_unit:"g",losses:d.losses===""?null:Number(d.losses),losses_unit:"g",observations:d.observations||null,responsible:d.responsible||null,created_by:userId};
+        const {error}=await supabase.from("lab_formulation_fillings").insert(payload);
+        if(error)return notify("Não foi possível salvar o envase: "+error.message,"erro");
+        const update=await supabase.from("lab_formulation_batches").update({filling_date:payload.filling_date,produced_quantity:payload.total_mass_available,produced_unit:"g",filled_count:payload.filled_count,unit_weight:payload.unit_weight,unit_weight_unit:"g",losses:payload.losses,losses_unit:"g",filling_responsible:payload.responsible,status:"filled"}).eq("id",batch.id);
+        if(update.error)return notify("Envase salvo, mas o lote não foi atualizado: "+update.error.message,"erro");
+        notify("Registro de envase salvo com rastreabilidade.");await renderHost(host,{formulation,experiment});
+      });
+    }catch(error){host.insertAdjacentHTML("beforeend",'<div class="lab-empty">Não foi possível carregar o acompanhamento: '+esc(error.message)+'</div>');}
+  }
+  document.addEventListener("lab:formulation-viewer-opened",ev=>{
+    const host=ev.detail?.host,formulation=ev.detail?.formulation;if(host&&formulation)renderHost(host,{formulation});
+  });
+  document.addEventListener("lab:experiment-opened",ev=>{
+    const host=document.querySelector("[data-experiment-detail]"),experiment=ev.detail?.experiment;
+    if(host&&experiment?.formulation_development_plan?.process?.type==="anhydrous_maturation")renderHost(host,{experiment});
+  });
+}
