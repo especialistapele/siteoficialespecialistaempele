@@ -1,7 +1,7 @@
 import { supabase, exigirAdmin, configurarBotaoSair, mostrarFlash } from "/painel/assets/js/painel-auth.js";
 import { renderSidebarAdmin, configurarMenuAdmin } from "/painel/assets/js/admin-sidebar.js";
 import { escapeHtml } from "/painel/assets/js/sanitize.js";
-import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261207-muncl-v2";
+import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261207-muncl-v3";
 
 // A navegação entre as áreas do laboratório é registrada imediatamente,
 // antes de qualquer chamada assíncrona de autenticação ou consulta ao banco.
