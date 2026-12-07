@@ -44,6 +44,19 @@ export function initFormulationDevelopment({supabase,userId,show}) {
     ["conclusion","Conclusão da avaliação olfativa","select"]
   ];
   const responseOptions=[["","Selecione…"],["Satisfatório","Satisfatório"],["Necessita acompanhamento","Necessita acompanhamento"],["Insatisfatório","Insatisfatório"],["Não avaliado","Não avaliado"]];
+  function financeCard(batch){
+    const acquisition=batch.acquisition_costs||{},direct=batch.direct_costs||{},commercial=batch.commercial_plan||{};
+    const money=v=>"R$ "+Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+    const acqItems=(acquisition.items||[]).map(x=>'<li>'+esc(x.name)+': '+esc(x.quantity)+' — '+money(x.cost_brl)+'</li>').join("");
+    const directItems=(direct.items||[]).map(x=>'<li>'+esc(x.name)+': '+money(x.cost_brl)+'</li>').join("");
+    return '<section class="lab-card"><h3>Custos, investimento e precificação</h3><div class="lab-grid"><div class="lab-stat"><small>Investimento de aquisição</small><strong>'+money(acquisition.total_brl||182.79)+'</strong></div><div class="lab-stat"><small>Custo direto estimado por pote</small><strong>'+money(direct.per_unit_brl||7.86)+'</strong></div><div class="lab-stat"><small>Custo direto estimado do lote</small><strong>'+money(direct.lot_10_units_brl||78.62)+'</strong></div></div><div class="lab-form-grid"><div class="lab-field"><strong>Matérias-primas e embalagens adquiridas</strong><ul>'+acqItems+'</ul></div><div class="lab-field"><strong>Custos diretos proporcionais por unidade</strong><ul>'+directItems+'</ul></div></div><form class="lab-form-grid" data-dev-finance-form>'+
+      field("Preço de venda por pote (R$)","sale_price_brl",commercial.sale_price_brl??49.90,"number",'min="0" step="0.01"')+
+      field("Comissão da parceira (%)","partner_commission_percent",commercial.partner_commission_percent??20,"number",'min="0" max="100" step="0.01"')+
+      field("Custo direto por pote (R$)","direct_cost_per_unit_brl",direct.per_unit_brl??7.86,"number",'min="0" step="0.01"')+
+      field("Custo direto do lote de 10 potes (R$)","direct_cost_lot_brl",direct.lot_10_units_brl??78.62,"number",'min="0" step="0.01"')+
+      '<div class="lab-field full"><button type="submit" class="btn-p btn-p-dourado">Salvar custos e precificação</button></div></form>'+
+      '<p class="lab-muted">Valores informados são estimativas; rótulos, lacres, frete, mão de obra, perdas, testes e regularização não estão incluídos. A avaliação sensorial e os 15 dias de maturação não comprovam segurança, estabilidade ou autorização de comercialização.</p></section>';
+  }
   function assessmentForm(type,record,available){
     const visual=type==="visual_homogeneity",title=visual?"Análise 01 — Avaliação Visual e Homogeneização":"Análise 02 — Avaliação Olfativa";
     const fields=visual?visualFields:olfactoryFields,results=record?.results||{};
@@ -89,11 +102,23 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       const olfactory=records.filter(x=>x.analysis_type==="olfactory").at(-1);
       const history=records.length?'<div class="lab-card"><h3>Histórico cronológico das análises</h3>'+records.map(x=>'<div class="lab-diary-entry"><strong>'+esc(x.analysis_type==="visual_homogeneity"?"Avaliação visual e homogeneização":"Avaliação olfativa")+'</strong><span class="lab-muted"> · '+br(x.evaluated_at?.slice(0,10))+' · '+esc(x.status)+'</span><p>'+esc(x.notes||"Sem observações")+'</p></div>').join("")+'</div>':'';
       if(experiment){Array.from(host.querySelectorAll(".lab-card")).forEach(card=>{const heading=card.querySelector("h3");if(heading&&["Cronograma do experimento","Calendário das avaliações olfativas"].includes(heading.textContent.trim()))card.remove();});const planBlock=Array.from(host.querySelectorAll(".lab-detail")).find(node=>node.textContent.includes("Planejamento das etapas:"));planBlock?.remove();}
-      host.insertAdjacentHTML("beforeend",'<div data-development-workflow>'+batchCard(batch,formulation||experiment.formulation_snapshot||{},experiment?.id||"")+
+      host.insertAdjacentHTML("beforeend",'<div data-development-workflow>'+batchCard(batch,formulation||experiment.formulation_snapshot||{},experiment?.id||"")+financeCard(batch)+
         '<section class="lab-card"><h3>Acompanhamento e Análises da Formulação</h3><p class="lab-muted">Os formulários ficam disponíveis após os 15 dias contados do início real da maturação. Nenhum resultado é preenchido automaticamente.</p>'+
         assessmentForm("visual_homogeneity",visual,available)+assessmentForm("olfactory",olfactory,available)+'</section>'+
         fillingForm(batch,fillingQuery.data||[],experiment?.id||"")+history+'</div>');
       const root=host.querySelector("[data-development-workflow]");
+      root.querySelector("[data-dev-finance-form]").addEventListener("submit",async ev=>{
+        ev.preventDefault();const d=getForm(ev.currentTarget);
+        const price=Number(d.sale_price_brl),commission=Number(d.partner_commission_percent),unitCost=Number(d.direct_cost_per_unit_brl),lotCost=Number(d.direct_cost_lot_brl);
+        if(!(price>=0&&commission>=0&&commission<=100&&unitCost>=0&&lotCost>=0))return notify("Revise os valores de preço, comissão e custos.","erro");
+        const fee=price*commission/100,net=price-fee,profit=net-unitCost;
+        const previous=batch.commercial_plan||{},oldDirect=batch.direct_costs||{};
+        const commercial={...previous,sale_price_brl:price,partner_commission_percent:commission,partner_commission_brl:fee,manufacturer_net_brl:net,estimated_profit_per_unit_brl:profit,estimated_return_percent:unitCost?profit/unitCost*100:0,projection_10:{revenue_brl:price*10,commission_brl:fee*10,net_brl:net*10,direct_cost_brl:lotCost,profit_brl:net*10-lotCost}};
+        const direct={...oldDirect,per_unit_brl:unitCost,lot_10_units_brl:lotCost};
+        const {error}=await supabase.from("lab_formulation_batches").update({commercial_plan:commercial,direct_costs:direct}).eq("id",batch.id);
+        if(error)return notify("Não foi possível salvar a precificação: "+error.message,"erro");
+        notify("Custos e precificação atualizados. O histórico de alterações foi preservado.");await renderHost(host,{formulation,experiment});
+      });
       root.querySelector("[data-dev-batch-form]").addEventListener("submit",async ev=>{
         ev.preventDefault();const f=ev.currentTarget,d=getForm(f),start=d.maturation_started_at||null,days=Number(d.maturation_days||15);
         const expected=start?plusDays(start,days):null;
