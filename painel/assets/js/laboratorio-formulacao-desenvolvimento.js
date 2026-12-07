@@ -53,6 +53,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
     return '<section class="lab-card"><h3>Custos, investimento e precificação</h3><div class="lab-grid"><div class="lab-stat"><small>Investimento de aquisição</small><strong>'+money(acquisition.total_brl||182.79)+'</strong></div><div class="lab-stat"><small>Custo direto estimado por pote</small><strong>'+money(direct.per_unit_brl||7.86)+'</strong></div><div class="lab-stat"><small>Custo direto estimado do lote</small><strong>'+money(direct.lot_10_units_brl||78.62)+'</strong></div></div><div class="lab-grid"><div class="lab-stat"><small>Comissão por unidade</small><strong>'+money(fee)+'</strong></div><div class="lab-stat"><small>Líquido da fabricante</small><strong>'+money(net)+'</strong></div><div class="lab-stat"><small>Lucro estimado por pote</small><strong>'+money(profit)+'</strong></div><div class="lab-stat"><small>Retorno sobre custo direto</small><strong>'+roi.toLocaleString("pt-BR",{maximumFractionDigits:1})+'%</strong></div></div><p><strong>Projeção para 10 potes:</strong> Faturamento '+money(projection.revenue_brl)+' · comissão '+money(projection.commission_brl)+' · líquido '+money(projection.net_brl)+' · custo direto '+money(projection.direct_cost_brl)+' · lucro '+money(projection.profit_brl)+'.</p><div class="lab-form-grid"><div class="lab-field"><strong>Matérias-primas e embalagens adquiridas</strong><ul>'+acqItems+'</ul></div><div class="lab-field"><strong>Custos diretos proporcionais por unidade</strong><ul>'+directItems+'</ul></div></div><form class="lab-form-grid" data-dev-finance-form>'+
       field("Preço de venda por pote (R$)","sale_price_brl",commercial.sale_price_brl??49.90,"number",'min="0" step="0.01"')+
       field("Comissão da parceira (%)","partner_commission_percent",commercial.partner_commission_percent??20,"number",'min="0" max="100" step="0.01"')+
+      field("Investimento total de aquisição (R$)","acquisition_total_brl",acquisition.total_brl??182.79,"number",'min="0" step="0.01"')+
       field("Custo direto por pote (R$)","direct_cost_per_unit_brl",direct.per_unit_brl??7.86,"number",'min="0" step="0.01"')+
       field("Custo direto do lote de 10 potes (R$)","direct_cost_lot_brl",direct.lot_10_units_brl??78.62,"number",'min="0" step="0.01"')+
       '<div class="lab-field full"><button type="submit" class="btn-p btn-p-dourado">Salvar custos e precificação</button></div></form>'+
@@ -112,13 +113,14 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       const root=host.querySelector("[data-development-workflow]");
       root.querySelector("[data-dev-finance-form]").addEventListener("submit",async ev=>{
         ev.preventDefault();const d=getForm(ev.currentTarget);
-        const price=Number(d.sale_price_brl),commission=Number(d.partner_commission_percent),unitCost=Number(d.direct_cost_per_unit_brl),lotCost=Number(d.direct_cost_lot_brl);
-        if(!(price>=0&&commission>=0&&commission<=100&&unitCost>=0&&lotCost>=0))return notify("Revise os valores de preço, comissão e custos.","erro");
+        const price=Number(d.sale_price_brl),commission=Number(d.partner_commission_percent),acquisitionTotal=Number(d.acquisition_total_brl),unitCost=Number(d.direct_cost_per_unit_brl),lotCost=Number(d.direct_cost_lot_brl);
+        if(!(price>=0&&commission>=0&&commission<=100&&acquisitionTotal>=0&&unitCost>=0&&lotCost>=0))return notify("Revise os valores de preço, comissão e custos.","erro");
         const fee=price*commission/100,net=price-fee,profit=net-unitCost;
         const previous=batch.commercial_plan||{},oldDirect=batch.direct_costs||{};
         const commercial={...previous,sale_price_brl:price,partner_commission_percent:commission,partner_commission_brl:fee,manufacturer_net_brl:net,estimated_profit_per_unit_brl:profit,estimated_return_percent:unitCost?profit/unitCost*100:0,projection_10:{revenue_brl:price*10,commission_brl:fee*10,net_brl:net*10,direct_cost_brl:lotCost,profit_brl:net*10-lotCost}};
         const direct={...oldDirect,per_unit_brl:unitCost,lot_10_units_brl:lotCost};
-        const {error}=await supabase.from("lab_formulation_batches").update({commercial_plan:commercial,direct_costs:direct}).eq("id",batch.id);
+        const acquisitionUpdated={...acquisition,total_brl:acquisitionTotal};
+        const {error}=await supabase.from("lab_formulation_batches").update({commercial_plan:commercial,direct_costs:direct,acquisition_costs:acquisitionUpdated}).eq("id",batch.id);
         if(error)return notify("Não foi possível salvar a precificação: "+error.message,"erro");
         notify("Custos e precificação atualizados. O histórico de alterações foi preservado.");await renderHost(host,{formulation,experiment});
       });
