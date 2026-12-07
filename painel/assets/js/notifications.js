@@ -369,7 +369,7 @@ function escapeHtml(value) { const el = document.createElement('div'); el.textCo
 
 export function renderNotificacao(item) {
   return `
-    <article class="notificacao-item notificacao-item--${item.prioridade}" data-notificacao-id="${escapeHtml(item.id)}" data-notificacao-href="${escapeHtml(item.href)}" role="link" tabindex="0" aria-label="Abrir ${escapeHtml(item.titulo)}">
+    <article class="notificacao-item notificacao-item--${item.prioridade}" data-notificacao-id="${escapeHtml(item.id)}" data-notificacao-href="${escapeHtml(item.href)}" role="link" tabindex="0" title="Toque para abrir este item" style="cursor:pointer" aria-label="Abrir ${escapeHtml(item.titulo)}">
       <div class="notificacao-item__icone" aria-hidden="true">${ICONES[item.tipo] || "•"}</div>
       <div class="notificacao-item__corpo">
         <div class="notificacao-item__topo">
