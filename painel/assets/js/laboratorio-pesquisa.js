@@ -1,4 +1,4 @@
-import { initFormulationDevelopment } from "/painel/assets/js/laboratorio-formulacao-desenvolvimento.js?v=20261207-muncl-v2";
+import { initFormulationDevelopment } from "/painel/assets/js/laboratorio-formulacao-desenvolvimento.js?v=20261207-muncl-v3";
 
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
