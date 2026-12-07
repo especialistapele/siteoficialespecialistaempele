@@ -81,7 +81,7 @@
 
     <section class="painel-card dashboard-tarefas" aria-labelledby="dashboard-tarefas-title">
       <div class="dashboard-tarefas__cabecalho">
-        <div><h3 id="dashboard-tarefas-title" style="margin:0">Tarefas do Dia</h3><p class="texto-suave" style="margin:3px 0 0">Acompanhe o que precisa ser feito hoje.</p></div>
+        <div><h3 id="dashboard-tarefas-title" style="margin:0">Tarefas do Dia</h3><p class="texto-suave" style="margin:3px 0 0" data-dashboard-tarefas-data>Carregando data das tarefas…</p></div>
         <a class="btn-p btn-p-fora" href="/painel/admin/tarefas.html">Abrir tarefas</a>
       </div>
       <div class="dashboard-tarefas__resumo" data-dashboard-tarefas-resumo><span class="dashboard-tarefas__numero">Carregando tarefas…</span></div>
@@ -178,9 +178,25 @@
   const hojeTarefasISO = (() => { const agora = new Date(); return `${agora.getFullYear()}-${String(agora.getMonth()+1).padStart(2,"0")}-${String(agora.getDate()).padStart(2,"0")}`; })();
   const resumoTarefas = document.querySelector("[data-dashboard-tarefas-resumo]");
   const listaTarefas = document.querySelector("[data-dashboard-tarefas-lista]");
-  const { data: tarefasDashboard, error: erroTarefasDashboard } = await supabase
-    .from("admin_tasks").select("*").eq("task_date", hojeTarefasISO).is("deleted_at", null)
+  let dataTarefasDashboard = hojeTarefasISO;
+  let { data: tarefasDashboard, error: erroTarefasDashboard } = await supabase
+    .from("admin_tasks").select("*").eq("task_date", dataTarefasDashboard).is("deleted_at", null)
     .order("is_completed", { ascending: true }).order("created_at", { ascending: true });
+  if (!erroTarefasDashboard && !(tarefasDashboard || []).length) {
+    const { data: proximaData, error: erroProximaData } = await supabase.from("admin_tasks")
+      .select("task_date").gte("task_date", hojeTarefasISO).is("deleted_at", null)
+      .order("task_date", { ascending: true }).limit(1);
+    if (!erroProximaData && proximaData?.length) {
+      dataTarefasDashboard = proximaData[0].task_date;
+      const proximaLista = await supabase.from("admin_tasks").select("*")
+        .eq("task_date", dataTarefasDashboard).is("deleted_at", null)
+        .order("is_completed", { ascending: true }).order("created_at", { ascending: true });
+      tarefasDashboard = proximaLista.data;
+      erroTarefasDashboard = proximaLista.error;
+    }
+  }
+  document.querySelector("[data-dashboard-tarefas-data]").textContent =
+    "Tarefas de " + new Date(dataTarefasDashboard + "T00:00:00").toLocaleDateString("pt-BR");
   if (erroTarefasDashboard) {
     resumoTarefas.innerHTML = '<span class="dashboard-tarefas__numero">Não foi possível carregar as tarefas.</span>';
   } else {
@@ -194,7 +210,7 @@
         <label class="dashboard-tarefas__item">
           <input type="checkbox" data-tarefa-dashboard="${escapeHtml(t.id)}" aria-label="Concluir ${escapeHtml(t.title)}">
           <span><strong>${escapeHtml(t.title)}</strong>${t.responsible ? `<p>Responsável: ${escapeHtml(t.responsible)}</p>` : ""}<p>${escapeHtml(t.description || "")}</p></span>
-        </label>`).join("") : '<p class="texto-suave">Nenhuma tarefa pendente para hoje. Você está em dia!</p>';
+        </label>`).join("") : '<p class="texto-suave">Nenhuma tarefa pendente para esta data. Você está em dia!</p>';
       listaTarefas.querySelectorAll("[data-tarefa-dashboard]").forEach(input => input.addEventListener("change", async () => {
         const tarefa = tarefasHoje.find(t => t.id === input.dataset.tarefaDashboard);
         if (!tarefa) return;
