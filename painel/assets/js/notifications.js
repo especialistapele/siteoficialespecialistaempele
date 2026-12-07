@@ -298,7 +298,6 @@ export async function carregarNotificacoes(supabase) {
   const { data: ciclosEsterilizacao, error: ciclosEsterilizacaoError } = await supabase
     .from("clinic_sterilization_cycles")
     .select("id, item_id, cycle_number, sterilized_at, next_sterilization_due, status")
-    .not("next_sterilization_due", "is", null)
     .order("sterilized_at", { ascending: false });
   if (ciclosEsterilizacaoError) throw ciclosEsterilizacaoError;
   const ultimoCicloPorItem = new Map();
@@ -306,7 +305,7 @@ export async function carregarNotificacoes(supabase) {
     if (!ultimoCicloPorItem.has(ciclo.item_id)) ultimoCicloPorItem.set(ciclo.item_id, ciclo);
   });
   const ciclosComPrazo = [...ultimoCicloPorItem.values()].filter((ciclo) => {
-    if (ciclo.status !== "released") return false;
+    if (ciclo.status !== "released" || !ciclo.next_sterilization_due) return false;
     const dataPrevista = new Date(`${ciclo.next_sterilization_due}T12:00:00`);
     return !Number.isNaN(dataPrevista.getTime()) && diferencaDias(dataPrevista) <= 30;
   });
