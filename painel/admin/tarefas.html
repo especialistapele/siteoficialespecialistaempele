@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Tarefas do Dia — Painel</title>
+<link rel="stylesheet" href="/painel/assets/css/painel.css">
+<link rel="icon" href="/assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="512x512" href="/assets/favicon-512.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<style>
+.tasks-toolbar{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.tasks-date{display:grid;gap:6px;min-width:190px;font-size:12px;font-weight:700;color:var(--muted)}
+.tasks-date input,.tasks-form input,.tasks-form textarea{border:1px solid var(--linha);border-radius:9px;padding:10px 12px;background:#fff;color:var(--texto);font:inherit;min-width:0}
+.tasks-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.tasks-summary .stat-card{min-width:0}
+.tasks-summary .stat-card__valor{font-size:26px}
+.tasks-list{display:grid;gap:10px}
+.task-card{border:1px solid var(--linha);border-radius:12px;background:#fff;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
+.task-check{width:19px;height:19px;margin:3px 0 0;accent-color:var(--gold)}
+.task-main{min-width:0}
+.task-title{font-size:14px;font-weight:750;color:var(--texto);overflow-wrap:anywhere}
+.task-card--done .task-title{text-decoration:line-through;color:var(--muted)}
+.task-meta{display:flex;gap:7px;flex-wrap:wrap;margin-top:6px}
+.task-pill{font-size:11px;padding:4px 8px;border-radius:999px;background:#f6f3ec;color:#675a42}
+.task-pill--done{background:#eaf3ec;color:#28613d}
+.task-description{font-size:13px;line-height:1.55;color:var(--muted);white-space:pre-line;margin:9px 0 0;overflow-wrap:anywhere}
+.task-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.task-actions button,.tasks-secondary{border:1px solid var(--linha);border-radius:8px;padding:7px 10px;background:#fff;color:var(--texto);font:inherit;font-size:12px;cursor:pointer}
+.task-actions button:hover,.tasks-secondary:hover{border-color:var(--gold)}
+.task-history{grid-column:2 / -1;margin-top:2px;font-size:12px;color:var(--muted)}
+.task-history summary{cursor:pointer;font-weight:650}
+.task-history ol{padding-left:18px;line-height:1.6}
+.tasks-form-card{margin-bottom:18px}
+.tasks-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tasks-form label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+.tasks-form label.wide{grid-column:1 / -1}
+.tasks-form textarea{min-height:112px;resize:vertical}
+.tasks-form-actions{display:flex;gap:8px;flex-wrap:wrap;grid-column:1 / -1}
+.tasks-empty{padding:22px;border:1px dashed var(--linha);border-radius:10px;text-align:center;color:var(--muted);font-size:13px}
+.tasks-progress{height:7px;background:#eeeae1;border-radius:99px;overflow:hidden;margin-top:10px}
+.tasks-progress span{display:block;height:100%;background:var(--gold);width:0;transition:width .2s}
+@media(max-width:640px){.tasks-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.tasks-summary .stat-card{padding:10px}.tasks-summary .stat-card__valor{font-size:22px}.task-card{grid-template-columns:auto minmax(0,1fr)}.task-actions{grid-column:2;justify-content:flex-start}.task-history{grid-column:2}.tasks-form{grid-template-columns:1fr}.tasks-form label.wide,.tasks-form-actions{grid-column:1}}
+</style>
+</head>
+<body>
+<div class="painel-layout">
+  <aside class="painel-sidebar" data-sidebar></aside>
+  <main class="painel-main">
+    <div class="painel-topo">
+      <div><h1>Tarefas do Dia</h1><p class="texto-suave">Organize as atividades, acompanhe as conclusões e consulte o histórico.</p></div>
+    </div>
+    <div class="aviso-flash" data-flash></div>
+    <div class="tasks-toolbar">
+      <label class="tasks-date">Data das tarefas<input type="date" data-task-date></label>
+      <button type="button" class="btn-p btn-p-dourado" data-new-task>+ Nova tarefa</button>
+    </div>
+    <div class="tasks-summary">
+      <div class="stat-card"><span class="stat-card__legenda">Total do dia</span><div class="stat-card__valor" data-total>0</div></div>
+      <div class="stat-card"><span class="stat-card__legenda">Pendentes</span><div class="stat-card__valor" data-pending>0</div></div>
+      <div class="stat-card"><span class="stat-card__legenda">Concluídas</span><div class="stat-card__valor" data-completed>0</div></div>
+    </div>
+    <div class="tasks-progress" aria-label="Progresso das tarefas"><span data-progress></span></div>
+    <p class="texto-suave" style="font-size:12px;margin:7px 0 16px" data-progress-label>0% concluído</p>
+
+    <section class="painel-card tasks-form-card" data-form-card hidden>
+      <h3 data-form-heading>Nova tarefa</h3>
+      <form class="tasks-form" data-task-form>
+        <input type="hidden" name="id">
+        <label>Título<input name="title" maxlength="180" required placeholder="Ex.: Encaminhar fórmula para manipulação"></label>
+        <label>Responsável<input name="responsible" maxlength="180" placeholder="Farmácia, pessoa ou equipe"></label>
+        <label>Data de execução<input name="task_date" type="date" required></label>
+        <label class="wide">Descrição<textarea name="description" maxlength="6000" placeholder="Detalhes, orientações ou composição da fórmula"></textarea></label>
+        <div class="tasks-form-actions">
+          <button type="submit" class="btn-p btn-p-dourado" data-save-task>Salvar tarefa</button>
+          <button type="button" class="tasks-secondary" data-cancel-form>Cancelar</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="painel-card">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+        <h3 style="margin:0" data-list-title>Tarefas</h3>
+        <span class="texto-suave" style="font-size:12px" data-list-count></span>
+      </div>
+      <div class="tasks-list" data-task-list><div class="tasks-empty">Carregando tarefas…</div></div>
+    </section>
+  </main>
+</div>
+<script type="module">
+import { supabase, exigirAdmin, configurarBotaoSair } from "/painel/assets/js/painel-auth.js";
+import { renderSidebarAdmin } from "/painel/assets/js/admin-sidebar.js";
+import { escapeHtml } from "/painel/assets/js/sanitize.js";
+
+const contexto = await exigirAdmin();
+if (!contexto) throw new Error("sem acesso");
+document.querySelector("[data-sidebar]").innerHTML = renderSidebarAdmin("tarefas", contexto.perfil.full_name);
+configurarBotaoSair();
+
+const flash = document.querySelector("[data-flash]");
+const dateInput = document.querySelector("[data-task-date]");
+const list = document.querySelector("[data-task-list]");
+const form = document.querySelector("[data-task-form]");
+const formCard = document.querySelector("[data-form-card]");
+const userId = contexto.session.user.id;
+let tarefas = [];
+let historicos = [];
+
+const localISO = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+const formatDate = (value) => value ? new Date(value + "T00:00:00").toLocaleDateString("pt-BR") : "—";
+const showFlash = (message, type = "sucesso") => {
+  flash.textContent = message;
+  flash.className = "aviso-flash visivel " + (type === "erro" ? "erro" : "sucesso");
+};
+const snapshot = (task) => ({
+  title: task.title, description: task.description, responsible: task.responsible,
+  task_date: task.task_date, is_completed: task.is_completed, completed_at: task.completed_at
+});
+async function registrarHistorico(task, eventType) {
+  const { error } = await supabase.from("admin_task_history").insert({
+    task_id: task.id, event_type: eventType, task_snapshot: snapshot(task), event_by: userId
+  });
+  if (error) throw error;
+}
+function atualizarResumo() {
+  const total = tarefas.length;
+  const concluidas = tarefas.filter(t => t.is_completed).length;
+  const pendentes = total - concluidas;
+  const percentual = total ? Math.round(concluidas / total * 100) : 0;
+  document.querySelector("[data-total]").textContent = total;
+  document.querySelector("[data-pending]").textContent = pendentes;
+  document.querySelector("[data-completed]").textContent = concluidas;
+  document.querySelector("[data-progress]").style.width = percentual + "%";
+  document.querySelector("[data-progress-label]").textContent = percentual + "% concluído";
+  document.querySelector("[data-list-title]").textContent = "Tarefas de " + formatDate(dateInput.value);
+  document.querySelector("[data-list-count]").textContent = total + (total === 1 ? " tarefa" : " tarefas");
+}
+function renderizar() {
+  atualizarResumo();
+  if (!tarefas.length) {
+    list.innerHTML = '<div class="tasks-empty">Nenhuma tarefa cadastrada para esta data. Use “Nova tarefa” para adicionar a primeira.</div>';
+    return;
+  }
+  list.innerHTML = tarefas.map(task => {
+    const events = historicos.filter(h => h.task_id === task.id);
+    const historyMarkup = events.length ? `<details class="task-history"><summary>Histórico de execução (${events.length})</summary><ol>${events.map(event => {
+      const names = {created:"Criada",updated:"Editada",completed:"Concluída",reopened:"Reaberta",deleted:"Excluída"};
+      return `<li>${escapeHtml(names[event.event_type] || event.event_type)} — ${new Date(event.event_at).toLocaleString("pt-BR")}</li>`;
+    }).join("")}</ol></details>` : "";
+    return `<article class="task-card ${task.is_completed ? "task-card--done" : ""}" data-task-card="${escapeHtml(task.id)}">
+      <input class="task-check" type="checkbox" data-toggle-task="${escapeHtml(task.id)}" ${task.is_completed ? "checked" : ""} aria-label="Marcar ${escapeHtml(task.title)} como concluída">
+      <div class="task-main">
+        <div class="task-title">${escapeHtml(task.title)}</div>
+        <div class="task-meta">
+          <span class="task-pill ${task.is_completed ? "task-pill--done" : ""}">${task.is_completed ? "Concluída" : "Pendente"}</span>
+          <span class="task-pill">${formatDate(task.task_date)}</span>
+          ${task.responsible ? `<span class="task-pill">Responsável: ${escapeHtml(task.responsible)}</span>` : ""}
+        </div>
+        ${task.description ? `<p class="task-description">${escapeHtml(task.description)}</p>` : ""}
+        ${task.completed_at ? `<p class="texto-suave" style="font-size:11px;margin:7px 0 0">Última conclusão: ${new Date(task.completed_at).toLocaleString("pt-BR")}</p>` : ""}
+      </div>
+      <div class="task-actions">
+        <button type="button" data-edit-task="${escapeHtml(task.id)}">Editar</button>
+        <button type="button" data-delete-task="${escapeHtml(task.id)}">Excluir</button>
+      </div>
+      ${historyMarkup}
+    </article>`;
+  }).join("");
+
+  list.querySelectorAll("[data-toggle-task]").forEach(input => input.addEventListener("change", () => alternarConclusao(input)));
+  list.querySelectorAll("[data-edit-task]").forEach(button => button.addEventListener("click", () => editarTarefa(button.dataset.editTask)));
+  list.querySelectorAll("[data-delete-task]").forEach(button => button.addEventListener("click", () => excluirTarefa(button.dataset.deleteTask)));
+}
+async function carregarTarefas() {
+  list.innerHTML = '<div class="tasks-empty">Carregando tarefas…</div>';
+  const { data, error } = await supabase.from("admin_tasks").select("*")
+    .eq("task_date", dateInput.value).is("deleted_at", null)
+    .order("is_completed", { ascending: true }).order("created_at", { ascending: true });
+  if (error) {
+    list.innerHTML = '<div class="tasks-empty">Não foi possível carregar as tarefas: ' + escapeHtml(error.message) + '</div>';
+    return;
+  }
+  tarefas = data || [];
+  const ids = tarefas.map(t => t.id);
+  if (ids.length) {
+    const { data: events, error: historyError } = await supabase.from("admin_task_history")
+      .select("id,task_id,event_type,event_at").in("task_id", ids).order("event_at", { ascending: false });
+    historicos = historyError ? [] : (events || []);
+  } else historicos = [];
+  renderizar();
+}
+function abrirFormulario(task = null) {
+  form.reset();
+  form.elements.id.value = task?.id || "";
+  form.elements.title.value = task?.title || "";
+  form.elements.responsible.value = task?.responsible || "";
+  form.elements.description.value = task?.description || "";
+  form.elements.task_date.value = task?.task_date || dateInput.value || localISO();
+  document.querySelector("[data-form-heading]").textContent = task ? "Editar tarefa" : "Nova tarefa";
+  document.querySelector("[data-save-task]").textContent = task ? "Salvar alterações" : "Salvar tarefa";
+  formCard.hidden = false;
+  formCard.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function fecharFormulario() {
+  form.reset();
+  formCard.hidden = true;
+}
+function editarTarefa(id) {
+  const task = tarefas.find(t => t.id === id);
+  if (task) abrirFormulario(task);
+}
+async function alternarConclusao(input) {
+  const task = tarefas.find(t => t.id === input.dataset.toggleTask);
+  if (!task) return;
+  input.disabled = true;
+  const concluindo = input.checked;
+  const updated = {
+    is_completed: concluindo,
+    completed_at: concluindo ? new Date().toISOString() : task.completed_at,
+    updated_at: new Date().toISOString(),
+    updated_by: userId
+  };
+  const { error } = await supabase.from("admin_tasks").update(updated).eq("id", task.id);
+  if (error) {
+    input.checked = !concluindo;
+    input.disabled = false;
+    showFlash("Não foi possível atualizar a tarefa: " + error.message, "erro");
+    return;
+  }
+  Object.assign(task, updated);
+  try {
+    await registrarHistorico(task, concluindo ? "completed" : "reopened");
+  } catch (historyError) {
+    showFlash("A tarefa foi atualizada, mas não foi possível registrar o histórico: " + historyError.message, "erro");
+  }
+  tarefas.sort((a,b) => Number(a.is_completed) - Number(b.is_completed) || a.created_at.localeCompare(b.created_at));
+  await carregarTarefas();
+}
+async function excluirTarefa(id) {
+  const task = tarefas.find(t => t.id === id);
+  if (!task || !confirm('Excluir a tarefa "' + task.title + '"? Ela sairá da lista, mas o registro histórico será preservado.')) return;
+  const now = new Date().toISOString();
+  const { error } = await supabase.from("admin_tasks").update({ deleted_at: now, updated_at: now, updated_by: userId }).eq("id", id);
+  if (error) { showFlash("Não foi possível excluir a tarefa: " + error.message, "erro"); return; }
+  try { await registrarHistorico({ ...task, deleted_at: now }, "deleted"); }
+  catch (historyError) { showFlash("A tarefa foi arquivada, mas o histórico não foi atualizado: " + historyError.message, "erro"); }
+  showFlash("Tarefa excluída da lista e mantida no histórico.");
+  await carregarTarefas();
+}
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const values = new FormData(form);
+  const id = String(values.get("id") || "");
+  const payload = {
+    title: String(values.get("title") || "").trim(),
+    responsible: String(values.get("responsible") || "").trim() || null,
+    description: String(values.get("description") || "").trim() || null,
+    task_date: String(values.get("task_date") || ""),
+    updated_at: new Date().toISOString(),
+    updated_by: userId
+  };
+  if (!payload.title || !payload.task_date) { showFlash("Informe o título e a data da tarefa.", "erro"); return; }
+  const saveButton = document.querySelector("[data-save-task]");
+  saveButton.disabled = true;
+  let savedTask = null;
+  if (id) {
+    const { data, error } = await supabase.from("admin_tasks").update(payload).eq("id", id).select("*").single();
+    if (error) { showFlash("Não foi possível editar a tarefa: " + error.message, "erro"); saveButton.disabled = false; return; }
+    savedTask = data;
+  } else {
+    const { data, error } = await supabase.from("admin_tasks").insert({ ...payload, is_completed: false, created_by: userId }).select("*").single();
+    if (error) { showFlash("Não foi possível cadastrar a tarefa: " + error.message, "erro"); saveButton.disabled = false; return; }
+    savedTask = data;
+  }
+  try { await registrarHistorico(savedTask, id ? "updated" : "created"); }
+  catch (historyError) { showFlash("Tarefa salva, mas houve falha ao registrar o histórico: " + historyError.message, "erro"); }
+  dateInput.value = payload.task_date;
+  fecharFormulario();
+  saveButton.disabled = false;
+  showFlash(id ? "Tarefa atualizada." : "Tarefa cadastrada.");
+  await carregarTarefas();
+});
+document.querySelector("[data-new-task]").addEventListener("click", () => abrirFormulario());
+document.querySelector("[data-cancel-form]").addEventListener("click", fecharFormulario);
+dateInput.addEventListener("change", carregarTarefas);
+
+async function inicializar() {
+  const hoje = localISO();
+  dateInput.value = hoje;
+  const { data, error } = await supabase.from("admin_tasks").select("task_date")
+    .is("deleted_at", null).gte("task_date", hoje).order("task_date", { ascending: true }).limit(1);
+  if (!error && !(await supabase.from("admin_tasks").select("id", { count: "exact", head: true }).eq("task_date", hoje).is("deleted_at", null)).count && data?.length) {
+    dateInput.value = data[0].task_date;
+  }
+  await carregarTarefas();
+}
+await inicializar();
+</script>
+</body>
+</html>
