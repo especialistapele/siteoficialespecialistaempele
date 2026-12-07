@@ -17,7 +17,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
     const expected=batch?.maturation_started_at?plusDays(batch.maturation_started_at,batch.maturation_days||15):"";
     const now=isoDate(new Date());
     const available=Boolean(expected&&now>=expected);
-    return '<section class="lab-card" data-dev-batch="'+esc(batch.id)+'"><h3>Lote e maturação</h3><p class="lab-muted">Lote planejado: '+Number(batch.planned_quantity||400)+' '+esc(batch.planned_unit||"g")+' · '+Number(batch.planned_quantity||400)/40+' unidades nominais de 40 g · sem filtração</p><form class="lab-form-grid" data-dev-batch-form>'+
+    return '<section class="lab-card" data-dev-batch="'+esc(batch.id)+'"><h3>Lote e maturação</h3><p class="lab-muted">Lote planejado: '+Number(batch.planned_quantity||400)+' '+esc(batch.planned_unit||"g")+' · '+Number(batch.planned_quantity||400)/40+' unidades nominais de 40 g · sem filtração</p>'+(batch.experiment_id?'<p><span class="lab-chip">Transformado em experimento</span> <button type="button" data-dev-open-experiment="'+esc(batch.experiment_id)+'">Abrir experimento vinculado</button></p>':'')+'<form class="lab-form-grid" data-dev-batch-form>'+
       field("Código do lote","batch_code",batch.batch_code||"")+
       field("Data de fabricação","manufacture_date",batch.manufacture_date||"","date")+
       field("Início da maturação","maturation_started_at",batch.maturation_started_at||"","date")+
@@ -93,7 +93,8 @@ export function initFormulationDevelopment({supabase,userId,show}) {
         ? (await supabase.from("lab_formulation_batches").select("*").eq("id",experiment.formulation_batch_id).single()).data
         : await loadBatch(formulationId);
       if(!batch){host.insertAdjacentHTML("beforeend",'<div class="lab-empty">Nenhum lote de desenvolvimento vinculado.</div>');return;}
-      const records=await loadAssessments({formulationId,experimentId:experiment?.id,batchId:batch.id});
+      const linkedExperimentId=experiment?.id||batch.experiment_id||null;
+      const records=await loadAssessments({formulationId,experimentId:linkedExperimentId,batchId:batch.id});
       const due=batch.maturation_started_at?plusDays(batch.maturation_started_at,batch.maturation_days||15):"";
       const available=Boolean(due&&isoDate(new Date())>=due);
       const fillingQuery=await supabase.from("lab_formulation_fillings").select("*").eq("batch_id",batch.id).order("created_at",{ascending:false}).limit(1);
@@ -119,6 +120,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
         if(error)return notify("Não foi possível salvar a precificação: "+error.message,"erro");
         notify("Custos e precificação atualizados. O histórico de alterações foi preservado.");await renderHost(host,{formulation,experiment});
       });
+      root.querySelector("[data-dev-open-experiment]")?.addEventListener("click",ev=>document.dispatchEvent(new CustomEvent("lab:open-related-experiment",{detail:{id:ev.currentTarget.dataset.devOpenExperiment}})));
       root.querySelector("[data-dev-batch-form]").addEventListener("submit",async ev=>{
         ev.preventDefault();const f=ev.currentTarget,d=getForm(f),start=d.maturation_started_at||null,days=Number(d.maturation_days||15);
         const expected=start?plusDays(start,days):null;
@@ -134,7 +136,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
           const paths=[...(section.dataset.assessmentId&&((type==="visual_homogeneity"?visual:olfactory)?.photo_paths||[])||[])];
           const files=Array.from(form.elements.photos?.files||[]);
           for(const file of files){if(file.size>8*1024*1024)return notify("Cada fotografia deve ter no máximo 8 MB.","erro");const path="formulacoes/"+formulationId+"/"+batch.id+"/"+type+"/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const up=await supabase.storage.from("laboratorio-digital").upload(path,file,{upsert:false,contentType:file.type});if(up.error)return notify("Falha ao enviar fotografia: "+up.error.message,"erro");paths.push(path);}
-          const payload={formulation_id:experiment?.id?null:formulationId,experiment_id:experiment?.id||null,batch_id:batch.id,analysis_type:type,evaluated_at:d.evaluated_at?new Date(d.evaluated_at+"T12:00:00").toISOString():null,responsible:d.responsible||null,elapsed_days:d.elapsed_days===""?null:Number(d.elapsed_days),status:d.status||"pending",results,notes:d.notes||null,photo_paths:paths,updated_by:userId,created_by:userId};
+          const payload={formulation_id:linkedExperimentId?null:formulationId,experiment_id:linkedExperimentId,batch_id:batch.id,analysis_type:type,evaluated_at:d.evaluated_at?new Date(d.evaluated_at+"T12:00:00").toISOString():null,responsible:d.responsible||null,elapsed_days:d.elapsed_days===""?null:Number(d.elapsed_days),status:d.status||"pending",results,notes:d.notes||null,photo_paths:paths,updated_by:userId,created_by:userId};
           const existingId=section.dataset.assessmentId;
           const res=existingId?await supabase.from("lab_formulation_assessments").update(payload).eq("id",existingId):await supabase.from("lab_formulation_assessments").insert(payload);
           if(res.error)return notify("Não foi possível salvar a análise: "+res.error.message,"erro");
@@ -143,7 +145,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       });
       root.querySelector("[data-dev-filling-form]").addEventListener("submit",async ev=>{
         ev.preventDefault();const d=getForm(ev.currentTarget);
-        const payload={formulation_id:experiment?.id?null:formulationId,experiment_id:experiment?.id||null,batch_id:batch.id,filling_date:d.filling_date||null,total_mass_available:d.total_mass_available===""?null:Number(d.total_mass_available),filled_count:d.filled_count===""?null:Number(d.filled_count),unit_weight:d.unit_weight===""?null:Number(d.unit_weight),unit_weight_unit:"g",losses:d.losses===""?null:Number(d.losses),losses_unit:"g",observations:d.observations||null,responsible:d.responsible||null,created_by:userId};
+        const payload={formulation_id:linkedExperimentId?null:formulationId,experiment_id:linkedExperimentId,batch_id:batch.id,filling_date:d.filling_date||null,total_mass_available:d.total_mass_available===""?null:Number(d.total_mass_available),filled_count:d.filled_count===""?null:Number(d.filled_count),unit_weight:d.unit_weight===""?null:Number(d.unit_weight),unit_weight_unit:"g",losses:d.losses===""?null:Number(d.losses),losses_unit:"g",observations:d.observations||null,responsible:d.responsible||null,created_by:userId};
         const {error}=await supabase.from("lab_formulation_fillings").insert(payload);
         if(error)return notify("Não foi possível salvar o envase: "+error.message,"erro");
         const update=await supabase.from("lab_formulation_batches").update({filling_date:payload.filling_date,produced_quantity:payload.total_mass_available,produced_unit:"g",filled_count:payload.filled_count,unit_weight:payload.unit_weight,unit_weight_unit:"g",losses:payload.losses,losses_unit:"g",filling_responsible:payload.responsible,status:"filled"}).eq("id",batch.id);
