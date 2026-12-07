@@ -111,7 +111,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         }catch(error){console.warn("Não foi possível carregar a imagem da embalagem:",error);}
       }
       const packagingCell=image||'<span class="lab-muted">Sem foto</span>';
-      return '<tr><td>'+packagingCell+'</td><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button> <button type="button" data-formula-delete="'+esc(x.id)+'" class="btn-p btn-p-perigo">Excluir</button></td></tr>';
+      return '<tr><td>'+packagingCell+'</td><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status==="in_review"?"Desenvolvimento / Em avaliação":x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button> <button type="button" data-formula-delete="'+esc(x.id)+'" class="btn-p btn-p-perigo">Excluir</button></td></tr>';
     }));
     $("[data-formulations]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="lab-empty">Nenhuma formulação cadastrada.</td></tr>';
     const list=$("[data-formulations]");
@@ -124,7 +124,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     viewer.scrollIntoView({behavior:"smooth",block:"nearest"});
     const {data,error}=await supabase.from("lab_formulation_ingredients").select("*").eq("formulation_id",id).order("sort_order");
     if(error){content.innerHTML='<p class="lab-empty">Não foi possível carregar a composição: '+esc(error.message)+'</p>';return;}
-    const statusLabels={draft:"Rascunho",active:"Ativa",approved:"Aprovada",archived:"Arquivada"};
+    const statusLabels={draft:"Rascunho",in_review:"Desenvolvimento / Em avaliação",active:"Ativa",approved:"Aprovada",archived:"Arquivada"};
     const rows=(data||[]).map((item,index)=>{
       const amount=item.quantity==null?"—":numberBR(item.quantity)+" "+esc(item.unit||"");
       const percentage=item.percentage==null||Number(item.percentage)===0?"—":numberBR(item.percentage)+"%";
