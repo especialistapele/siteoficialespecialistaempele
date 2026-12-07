@@ -39,6 +39,19 @@
   .dashboard-tipos-comparativo__variacao.negativo{color:#a94438}
   .dashboard-tipos-comparativo__variacao.neutro{color:var(--muted)}
   @media(max-width:600px){.dashboard-tipos-comparativo__linha{grid-template-columns:minmax(90px,1.3fr) repeat(2,minmax(50px,.8fr));gap:7px;padding:9px}.dashboard-tipos-comparativo__linha>*:last-child{grid-column:2 / -1}.dashboard-tipos-comparativo__linha--cabecalho>*:last-child{grid-column:2 / -1}}
+
+  .dashboard-tarefas{margin-bottom:18px}
+  .dashboard-tarefas__cabecalho{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .dashboard-tarefas__resumo{display:flex;gap:8px;flex-wrap:wrap}
+  .dashboard-tarefas__numero{padding:5px 9px;border-radius:999px;background:#f7f4ed;color:var(--texto);font-size:12px;font-weight:700}
+  .dashboard-tarefas__lista{display:grid;gap:8px}
+  .dashboard-tarefas__item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--linha);border-radius:9px;background:#fff}
+  .dashboard-tarefas__item input{width:17px;height:17px;margin-top:2px;accent-color:var(--gold);flex:0 0 auto}
+  .dashboard-tarefas__item strong{font-size:13px}
+  .dashboard-tarefas__item p{margin:3px 0 0;font-size:12px;color:var(--muted);white-space:pre-line}
+  .dashboard-tarefas__item--concluida{opacity:.72}
+  .dashboard-tarefas__item--concluida strong{text-decoration:line-through}
+
 </style>
 </head>
 <body>
@@ -64,6 +77,16 @@
       </div>
       <div class="dashboard-notificacoes__lista" data-dashboard-notificacoes><p class="texto-suave">Carregando…</p></div>
     </div>
+
+
+    <section class="painel-card dashboard-tarefas" aria-labelledby="dashboard-tarefas-title">
+      <div class="dashboard-tarefas__cabecalho">
+        <div><h3 id="dashboard-tarefas-title" style="margin:0">Tarefas do Dia</h3><p class="texto-suave" style="margin:3px 0 0">Acompanhe o que precisa ser feito hoje.</p></div>
+        <a class="btn-p btn-p-fora" href="/painel/admin/tarefas.html">Abrir tarefas</a>
+      </div>
+      <div class="dashboard-tarefas__resumo" data-dashboard-tarefas-resumo><span class="dashboard-tarefas__numero">Carregando tarefas…</span></div>
+      <div class="dashboard-tarefas__lista" data-dashboard-tarefas-lista></div>
+    </section>
 
     <div class="stats-grid">
       <div class="stat-card">
@@ -150,6 +173,48 @@
 
   document.querySelector("[data-primeiro-nome]").textContent = (contexto.perfil.full_name || "").split(" ")[0] || "";
   document.querySelector("[data-data-hoje]").textContent = new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+
+
+  const hojeTarefasISO = (() => { const agora = new Date(); return `${agora.getFullYear()}-${String(agora.getMonth()+1).padStart(2,"0")}-${String(agora.getDate()).padStart(2,"0")}`; })();
+  const resumoTarefas = document.querySelector("[data-dashboard-tarefas-resumo]");
+  const listaTarefas = document.querySelector("[data-dashboard-tarefas-lista]");
+  const { data: tarefasDashboard, error: erroTarefasDashboard } = await supabase
+    .from("admin_tasks").select("*").eq("task_date", hojeTarefasISO).is("deleted_at", null)
+    .order("is_completed", { ascending: true }).order("created_at", { ascending: true });
+  if (erroTarefasDashboard) {
+    resumoTarefas.innerHTML = '<span class="dashboard-tarefas__numero">Não foi possível carregar as tarefas.</span>';
+  } else {
+    const tarefasHoje = tarefasDashboard || [];
+    const concluidas = tarefasHoje.filter(t => t.is_completed).length;
+    const pendentes = tarefasHoje.length - concluidas;
+    resumoTarefas.innerHTML = `<span class="dashboard-tarefas__numero">${pendentes} pendente(s)</span><span class="dashboard-tarefas__numero">${concluidas} concluída(s)</span>`;
+    const renderTarefasDashboard = () => {
+      const abertas = tarefasHoje.filter(t => !t.is_completed);
+      listaTarefas.innerHTML = abertas.length ? abertas.map(t => `
+        <label class="dashboard-tarefas__item">
+          <input type="checkbox" data-tarefa-dashboard="${escapeHtml(t.id)}" aria-label="Concluir ${escapeHtml(t.title)}">
+          <span><strong>${escapeHtml(t.title)}</strong>${t.responsible ? `<p>Responsável: ${escapeHtml(t.responsible)}</p>` : ""}<p>${escapeHtml(t.description || "")}</p></span>
+        </label>`).join("") : '<p class="texto-suave">Nenhuma tarefa pendente para hoje. Você está em dia!</p>';
+      listaTarefas.querySelectorAll("[data-tarefa-dashboard]").forEach(input => input.addEventListener("change", async () => {
+        const tarefa = tarefasHoje.find(t => t.id === input.dataset.tarefaDashboard);
+        if (!tarefa) return;
+        input.disabled = true;
+        const atualizado = { ...tarefa, is_completed: input.checked, completed_at: input.checked ? new Date().toISOString() : tarefa.completed_at, updated_at: new Date().toISOString(), updated_by: contexto.session.user.id };
+        const { error: erroAtualizacao } = await supabase.from("admin_tasks").update({
+          is_completed: atualizado.is_completed, completed_at: atualizado.completed_at, updated_at: atualizado.updated_at, updated_by: atualizado.updated_by
+        }).eq("id", tarefa.id);
+        if (erroAtualizacao) { input.checked = false; input.disabled = false; flash.textContent = "Não foi possível concluir a tarefa: " + erroAtualizacao.message; flash.className = "aviso-flash visivel erro"; return; }
+        const { error: erroHistorico } = await supabase.from("admin_task_history").insert({
+          task_id: tarefa.id, event_type: "completed", task_snapshot: atualizado, event_by: contexto.session.user.id
+        });
+        if (erroHistorico) console.error("Não foi possível registrar o histórico da tarefa:", erroHistorico);
+        Object.assign(tarefa, atualizado);
+        resumoTarefas.innerHTML = `<span class="dashboard-tarefas__numero">${tarefasHoje.filter(t => !t.is_completed).length} pendente(s)</span><span class="dashboard-tarefas__numero">${tarefasHoje.filter(t => t.is_completed).length} concluída(s)</span>`;
+        renderTarefasDashboard();
+      }));
+    };
+    renderTarefasDashboard();
+  }
 
   const flash = document.querySelector("[data-flash]");
 
