@@ -16,6 +16,10 @@
 .tasks-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
 .tasks-summary .stat-card{min-width:0}
 .tasks-summary .stat-card__valor{font-size:26px}
+.tasks-summary .stat-card--filter{width:100%;text-align:left;border:1px solid var(--linha);cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s,background .15s}
+.tasks-summary .stat-card--filter:hover{border-color:var(--gold)}
+.tasks-summary .stat-card--filter[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);background:#fbf8f1}
+.tasks-summary .stat-card--filter:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .tasks-list{display:grid;gap:10px}
 .task-card{border:1px solid var(--linha);border-radius:12px;background:#fff;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
 .task-check{width:19px;height:19px;margin:3px 0 0;accent-color:var(--gold)}
@@ -57,9 +61,9 @@
       <button type="button" class="btn-p btn-p-dourado" data-new-task>+ Nova tarefa</button>
     </div>
     <div class="tasks-summary">
-      <div class="stat-card"><span class="stat-card__legenda">Total do dia</span><div class="stat-card__valor" data-total>0</div></div>
-      <div class="stat-card"><span class="stat-card__legenda">Pendentes</span><div class="stat-card__valor" data-pending>0</div></div>
-      <div class="stat-card"><span class="stat-card__legenda">Concluídas</span><div class="stat-card__valor" data-completed>0</div></div>
+      <button type="button" class="stat-card stat-card--filter" data-filter="total" aria-pressed="true"><span class="stat-card__legenda">Total do dia</span><div class="stat-card__valor" data-total>0</div></button>
+      <button type="button" class="stat-card stat-card--filter" data-filter="pending" aria-pressed="false"><span class="stat-card__legenda">Pendentes</span><div class="stat-card__valor" data-pending>0</div></button>
+      <button type="button" class="stat-card stat-card--filter" data-filter="completed" aria-pressed="false"><span class="stat-card__legenda">Concluídas</span><div class="stat-card__valor" data-completed>0</div></button>
     </div>
     <div class="tasks-progress" aria-label="Progresso das tarefas"><span data-progress></span></div>
     <p class="texto-suave" style="font-size:12px;margin:7px 0 16px" data-progress-label>0% concluído</p>
@@ -106,6 +110,7 @@ const formCard = document.querySelector("[data-form-card]");
 const userId = contexto.session.user.id;
 let tarefas = [];
 let historicos = [];
+let filtroAtual = "total";
 
 const localISO = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
 const formatDate = (value) => value ? new Date(value + "T00:00:00").toLocaleDateString("pt-BR") : "—";
@@ -133,16 +138,24 @@ function atualizarResumo() {
   document.querySelector("[data-completed]").textContent = concluidas;
   document.querySelector("[data-progress]").style.width = percentual + "%";
   document.querySelector("[data-progress-label]").textContent = percentual + "% concluído";
-  document.querySelector("[data-list-title]").textContent = "Tarefas de " + formatDate(dateInput.value);
-  document.querySelector("[data-list-count]").textContent = total + (total === 1 ? " tarefa" : " tarefas");
+  document.querySelector("[data-list-title]").textContent = (filtroAtual === "pending" ? "Tarefas pendentes de " : filtroAtual === "completed" ? "Tarefas concluídas de " : "Todas as tarefas de ") + formatDate(dateInput.value);
+  const visiveis = tarefas.filter(task => filtroAtual === "pending" ? !task.is_completed : filtroAtual === "completed" ? task.is_completed : true);
+  document.querySelector("[data-list-count]").textContent = visiveis.length + (visiveis.length === 1 ? " tarefa" : " tarefas");
+  document.querySelectorAll("[data-filter]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.filter === filtroAtual)));
+  return visiveis;
 }
 function renderizar() {
-  atualizarResumo();
-  if (!tarefas.length) {
-    list.innerHTML = '<div class="tasks-empty">Nenhuma tarefa cadastrada para esta data. Use “Nova tarefa” para adicionar a primeira.</div>';
+  const visiveis = atualizarResumo();
+  if (!visiveis.length) {
+    const mensagem = filtroAtual === "pending"
+      ? "Não há tarefas pendentes para esta data."
+      : filtroAtual === "completed"
+        ? "Nenhuma tarefa foi concluída nesta data."
+        : "Nenhuma tarefa cadastrada para esta data. Use “Nova tarefa” para adicionar a primeira.";
+    list.innerHTML = '<div class="tasks-empty">' + mensagem + '</div>';
     return;
   }
-  list.innerHTML = tarefas.map(task => {
+  list.innerHTML = visiveis.map(task => {
     const events = historicos.filter(h => h.task_id === task.id);
     const historyMarkup = events.length ? `<details class="task-history"><summary>Histórico de execução (${events.length})</summary><ol>${events.map(event => {
       const names = {created:"Criada",updated:"Editada",completed:"Concluída",reopened:"Reaberta",deleted:"Excluída"};
@@ -280,6 +293,12 @@ form.addEventListener("submit", async event => {
   saveButton.disabled = false;
   showFlash(id ? "Tarefa atualizada." : "Tarefa cadastrada.");
   await carregarTarefas();
+});
+document.querySelectorAll("[data-filter]").forEach(button => {
+  button.addEventListener("click", () => {
+    filtroAtual = button.dataset.filter;
+    renderizar();
+  });
 });
 document.querySelector("[data-new-task]").addEventListener("click", () => abrirFormulario());
 document.querySelector("[data-cancel-form]").addEventListener("click", fecharFormulario);
