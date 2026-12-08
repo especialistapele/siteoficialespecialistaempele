@@ -61,8 +61,8 @@
       <button type="button" class="btn-p btn-p-dourado" data-new-task>+ Nova tarefa</button>
     </div>
     <div class="tasks-summary">
-      <button type="button" class="stat-card stat-card--filter" data-filter="total" aria-pressed="true"><span class="stat-card__legenda">Total do dia</span><div class="stat-card__valor" data-total>0</div></button>
-      <button type="button" class="stat-card stat-card--filter" data-filter="pending" aria-pressed="false"><span class="stat-card__legenda">Pendentes</span><div class="stat-card__valor" data-pending>0</div></button>
+      <button type="button" class="stat-card stat-card--filter" data-filter="total" aria-pressed="true"><span class="stat-card__legenda">Total exibido</span><div class="stat-card__valor" data-total>0</div></button>
+      <button type="button" class="stat-card stat-card--filter" data-filter="pending" aria-pressed="false"><span class="stat-card__legenda">Pendentes no mês</span><div class="stat-card__valor" data-pending>0</div></button>
       <button type="button" class="stat-card stat-card--filter" data-filter="completed" aria-pressed="false"><span class="stat-card__legenda">Concluídas</span><div class="stat-card__valor" data-completed>0</div></button>
     </div>
     <div class="tasks-progress" aria-label="Progresso das tarefas"><span data-progress></span></div>
@@ -138,7 +138,7 @@ function atualizarResumo() {
   document.querySelector("[data-completed]").textContent = concluidas;
   document.querySelector("[data-progress]").style.width = percentual + "%";
   document.querySelector("[data-progress-label]").textContent = percentual + "% concluído";
-  document.querySelector("[data-list-title]").textContent = (filtroAtual === "pending" ? "Tarefas pendentes de " : filtroAtual === "completed" ? "Tarefas concluídas de " : "Todas as tarefas de ") + formatDate(dateInput.value);
+  document.querySelector("[data-list-title]").textContent = (filtroAtual === "pending" ? "Pendências do mês de " : filtroAtual === "completed" ? "Tarefas concluídas em " : "Tarefas de " + formatDate(dateInput.value) + " e pendências do mês de ") + (filtroAtual === "pending" || filtroAtual === "completed" ? formatDate(dateInput.value) : formatDate(dateInput.value.slice(0, 7) + "-01").slice(3));
   const visiveis = tarefas.filter(task => filtroAtual === "pending" ? !task.is_completed : filtroAtual === "completed" ? task.is_completed : true);
   document.querySelector("[data-list-count]").textContent = visiveis.length + (visiveis.length === 1 ? " tarefa" : " tarefas");
   document.querySelectorAll("[data-filter]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.filter === filtroAtual)));
@@ -148,10 +148,10 @@ function renderizar() {
   const visiveis = atualizarResumo();
   if (!visiveis.length) {
     const mensagem = filtroAtual === "pending"
-      ? "Não há tarefas pendentes para esta data."
+      ? "Não há tarefas pendentes neste mês."
       : filtroAtual === "completed"
-        ? "Nenhuma tarefa foi concluída nesta data."
-        : "Nenhuma tarefa cadastrada para esta data. Use “Nova tarefa” para adicionar a primeira.";
+        ? "Nenhuma tarefa foi concluída na data selecionada."
+        : "Não há tarefas para esta data nem pendências neste mês. Use “Nova tarefa” para adicionar uma.";
     list.innerHTML = '<div class="tasks-empty">' + mensagem + '</div>';
     return;
   }
@@ -187,14 +187,19 @@ function renderizar() {
 }
 async function carregarTarefas() {
   list.innerHTML = '<div class="tasks-empty">Carregando tarefas…</div>';
+  const mes = dateInput.value.slice(0, 7);
+  const inicioMes = mes + "-01";
+  const ultimoDia = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).getDate();
+  const fimMes = mes + "-" + String(ultimoDia).padStart(2, "0");
   const { data, error } = await supabase.from("admin_tasks").select("*")
-    .eq("task_date", dateInput.value).is("deleted_at", null)
-    .order("is_completed", { ascending: true }).order("created_at", { ascending: true });
+    .gte("task_date", inicioMes).lte("task_date", fimMes).is("deleted_at", null)
+    .order("is_completed", { ascending: true }).order("task_date", { ascending: true }).order("created_at", { ascending: true });
   if (error) {
     list.innerHTML = '<div class="tasks-empty">Não foi possível carregar as tarefas: ' + escapeHtml(error.message) + '</div>';
     return;
   }
-  tarefas = data || [];
+  // Mantém todas as tarefas da data selecionada e acrescenta as pendentes de qualquer outro dia do mesmo mês.
+  tarefas = (data || []).filter(task => task.task_date === dateInput.value || !task.is_completed);
   const ids = tarefas.map(t => t.id);
   if (ids.length) {
     const { data: events, error: historyError } = await supabase.from("admin_task_history")
@@ -307,11 +312,6 @@ dateInput.addEventListener("change", carregarTarefas);
 async function inicializar() {
   const hoje = localISO();
   dateInput.value = hoje;
-  const { data, error } = await supabase.from("admin_tasks").select("task_date")
-    .is("deleted_at", null).gte("task_date", hoje).order("task_date", { ascending: true }).limit(1);
-  if (!error && !(await supabase.from("admin_tasks").select("id", { count: "exact", head: true }).eq("task_date", hoje).is("deleted_at", null)).count && data?.length) {
-    dateInput.value = data[0].task_date;
-  }
   await carregarTarefas();
 }
 await inicializar();
