@@ -992,12 +992,12 @@ async function loadDashboard() {
     nextSteps.map(item=>'<tr data-open-experiment-row="'+safe(item.experiment.id)+'" role="button" tabindex="0" title="Abrir a ficha deste experimento" style="cursor:pointer"><td>'+fmtDate(item.date)+'</td><td><strong>'+safe(item.experiment.code)+'</strong> — '+safe(item.experiment.title)+'</td><td>'+safe(item.label)+'</td><td><span class="lab-chip">'+safe(item.status)+'</span></td><td><button type="button" class="btn-p btn-p-secundario" data-open-experiment="'+safe(item.experiment.id)+'">Abrir experimento</button> '+(item.experiment.filtration_at?'':'<button type="button" class="btn-p btn-p-dourado" data-register-filtration="'+safe(item.experiment.id)+'">Registrar filtragem</button>')+'</td></tr>').join("")+
     '</tbody></table></div>';
   const abrirFichaDashboard = async (id) => { switchTab("experimentos"); await openExperiment(id); };
-  $("[data-open-experiment-row]",$("[data-upcoming]")).forEach(row=>{
+  $$("[data-open-experiment-row]",$("[data-upcoming]")).forEach(row=>{
     row.addEventListener("click",event=>{if(event.target.closest("button,a"))return;abrirFichaDashboard(row.dataset.openExperimentRow);});
     row.addEventListener("keydown",event=>{if(event.key!=="Enter"&&event.key!==" ")return;if(event.target.closest("button,a"))return;event.preventDefault();abrirFichaDashboard(row.dataset.openExperimentRow);});
   });
-  $("[data-open-experiment]",$("[data-upcoming]")).forEach(button=>button.addEventListener("click",()=>abrirFichaDashboard(button.dataset.openExperiment)));
-  $("[data-register-filtration]",$("[data-upcoming]")).forEach(button=>button.addEventListener("click",async()=>{
+  $$("[data-open-experiment]",$("[data-upcoming]")).forEach(button=>button.addEventListener("click",()=>abrirFichaDashboard(button.dataset.openExperiment)));
+  $$("[data-register-filtration]",$("[data-upcoming]")).forEach(button=>button.addEventListener("click",async()=>{
     const id=button.dataset.registerFiltration;
     switchTab("experimentos");
     await openExperiment(id);
