@@ -75,6 +75,10 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       (record?.photo_paths?.length?'<div class="lab-actions" data-dev-photos>'+record.photo_paths.map((p,i)=>'<span class="lab-muted">Foto '+(i+1)+'</span>').join("")+'</div>':'')+
       (record?.created_at?'<p class="lab-muted">Registro criado em '+new Date(record.created_at).toLocaleString("pt-BR")+' · alterações auditadas</p>':'')+'</section>';
   }
+  function decisionCard(batch,canDecide){
+    const current=batch.commercial_plan?.technical_decision||"";
+    return '<section class="lab-card"><h3>Decisão técnica para envase</h3><p class="lab-muted">A conclusão das análises não aprova automaticamente o produto. Registre uma decisão explícita.</p><form class="lab-form-grid" data-dev-decision-form>'+select("Decisão técnica","technical_decision",[["","Selecione…"],["approved","Aprovado para envase"],["adjustments","Necessita de ajustes"],["observation","Manter em observação"],["rejected","Reprovado para envase"]],current)+textarea("Justificativa da decisão","technical_decision_notes",batch.commercial_plan?.technical_decision_notes||"")+'<div class="lab-field full"><button type="submit" class="btn-p btn-p-dourado" '+(canDecide?"":"disabled")+'>Salvar decisão técnica</button></div></form></section>';
+  }
   function fillingForm(batch,records,experimentId="",canFill=false){
     const last=records?.[0];
     return '<section class="lab-card" data-dev-filling><h3>Etapa posterior — Envase do Lote</h3><p class="lab-muted">Não há filtração neste processo. O envase só é liberado após 6 dias completos de maturação e conclusão das avaliações visual e olfativa.</p>'+(canFill?'<p class="lab-chip">Pré-requisitos de maturação e avaliações atendidos. A decisão técnica ainda é necessária.</p>':'<p class="lab-empty">Envase bloqueado: aguarde a maturação e conclua as duas avaliações com status “Concluída”.</p>')+'<form class="lab-form-grid" data-dev-filling-form>'+
@@ -141,13 +145,15 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       const visual=records.filter(x=>x.analysis_type==="visual_homogeneity").at(-1);
       const olfactory=records.filter(x=>x.analysis_type==="olfactory").at(-1);
       const assessmentsReady=Boolean(visual?.status==="completed"&&olfactory?.status==="completed");
-      const canFill=Boolean(available&&assessmentsReady);
+      const canDecide=Boolean(available&&assessmentsReady);
+      const decisionApproved=batch.commercial_plan?.technical_decision==="approved";
+      const canFill=Boolean(canDecide&&decisionApproved);
       const history=records.length?'<div class="lab-card"><h3>Histórico cronológico das análises</h3>'+records.map(x=>'<div class="lab-diary-entry"><strong>'+esc(x.analysis_type==="visual_homogeneity"?"Avaliação visual e homogeneização":"Avaliação olfativa")+'</strong><span class="lab-muted"> · '+br(x.evaluated_at?.slice(0,10))+' · '+esc(x.status)+'</span><p>'+esc(x.notes||"Sem observações")+'</p></div>').join("")+'</div>':'';
       if(experiment){Array.from(host.querySelectorAll(".lab-card")).forEach(card=>{const heading=card.querySelector("h3");if(heading&&["Cronograma do experimento","Calendário das avaliações olfativas"].includes(heading.textContent.trim()))card.remove();});const planBlock=Array.from(host.querySelectorAll(".lab-detail")).find(node=>node.textContent.includes("Planejamento das etapas:"));planBlock?.remove();}
       host.insertAdjacentHTML("beforeend",'<div data-development-workflow>'+batchCard(batch,formulation||experiment.formulation_snapshot||{},experiment?.id||"")+financeCard(batch)+
         '<section class="lab-card"><h3>Acompanhamento e Análises da Formulação</h3><p class="lab-muted">Os formulários ficam disponíveis somente após 6 dias completos contados do início real da maturação. Nenhum resultado é preenchido automaticamente.</p>'+
         assessmentForm("visual_homogeneity",visual,available)+assessmentForm("olfactory",olfactory,available)+'</section>'+
-        fillingForm(batch,fillingQuery.data||[],experiment?.id||"",canFill)+history+'</div>');
+        decisionCard(batch,canDecide)+fillingForm(batch,fillingQuery.data||[],experiment?.id||"",canFill)+history+'</div>');
       const root=host.querySelector("[data-development-workflow]");
       root.querySelector("[data-dev-finance-form]").addEventListener("submit",async ev=>{
         ev.preventDefault();const d=getForm(ev.currentTarget);
@@ -163,6 +169,17 @@ export function initFormulationDevelopment({supabase,userId,show}) {
         notify("Custos e precificação atualizados. O histórico de alterações foi preservado.");await renderHost(host,{formulation,experiment});
       });
       root.querySelector("[data-dev-open-experiment]")?.addEventListener("click",ev=>document.dispatchEvent(new CustomEvent("lab:open-related-experiment",{detail:{id:ev.currentTarget.dataset.devOpenExperiment}})));
+      root.querySelector("[data-dev-decision-form]").addEventListener("submit",async ev=>{
+        ev.preventDefault();const d=getForm(ev.currentTarget);
+        if(!canDecide)return notify("A decisão só pode ser registrada após os 6 dias e as duas avaliações concluídas.","erro");
+        const previous=batch.commercial_plan||{};
+        const next={...previous,technical_decision:d.technical_decision||null,technical_decision_notes:d.technical_decision_notes||null,technical_decision_at:new Date().toISOString()};
+        const saved=await supabase.from("lab_formulation_batches").update({commercial_plan:next}).eq("id",batch.id);
+        if(saved.error)return notify("Não foi possível salvar a decisão: "+saved.error.message,"erro");
+        notify("Decisão técnica registrada no histórico do lote.");
+        await renderHost(host,{formulation,experiment});
+      });
+
       root.querySelector("[data-dev-create-experiment]")?.addEventListener("click",async()=>{
         if(!formulation?.id)return notify("A fórmula de origem não foi identificada.","erro");
         if(!batch.maturation_started_at)return notify("Registre o início real da maturação antes de criar o experimento vinculado.","erro");
