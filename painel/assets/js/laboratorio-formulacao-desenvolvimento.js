@@ -215,7 +215,12 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       });
       root.querySelectorAll("[data-dev-assessment]").forEach(section=>{
         section.querySelector("form").addEventListener("submit",async ev=>{
-          ev.preventDefault();const form=ev.currentTarget,d=getForm(form),type=section.dataset.devAssessment;
+          ev.preventDefault();
+          const currentBatch=await supabase.from("lab_formulation_batches").select("maturation_started_at,maturation_days").eq("id",batch.id).single();
+          if(currentBatch.error)return notify("Não foi possível validar a maturação: "+currentBatch.error.message,"erro");
+          const assessmentDue=currentBatch.data.maturation_started_at?plusDays(currentBatch.data.maturation_started_at,currentBatch.data.maturation_days||6):"";
+          if(!assessmentDue||isoDate(new Date())<assessmentDue)return notify("Avaliação bloqueada: aguarde os 6 dias completos de maturação.","erro");
+          const form=ev.currentTarget,d=getForm(form),type=section.dataset.devAssessment;
           const results={};(type==="visual_homogeneity"?visualFields:olfactoryFields).forEach(([key])=>{results[key]=d[key]||null;});
           const paths=[...(section.dataset.assessmentId&&((type==="visual_homogeneity"?visual:olfactory)?.photo_paths||[])||[])];
           const files=Array.from(form.elements.photos?.files||[]);
@@ -229,7 +234,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       });
       root.querySelector("[data-dev-filling-form]").addEventListener("submit",async ev=>{
         ev.preventDefault();
-        const freshBatch=await supabase.from("lab_formulation_batches").select("maturation_started_at,maturation_days").eq("id",batch.id).single();
+        const freshBatch=await supabase.from("lab_formulation_batches").select("maturation_started_at,maturation_days,commercial_plan").eq("id",batch.id).single();
         if(freshBatch.error)return notify("Não foi possível validar a maturação: "+freshBatch.error.message,"erro");
         const dueDate=freshBatch.data.maturation_started_at?plusDays(freshBatch.data.maturation_started_at,freshBatch.data.maturation_days||6):"";
         if(!dueDate||isoDate(new Date())<dueDate)return notify("Envase bloqueado: são necessários 6 dias completos de maturação.","erro");
@@ -237,6 +242,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
         if(freshAssessments.error)return notify("Não foi possível validar as avaliações: "+freshAssessments.error.message,"erro");
         const completedTypes=new Set((freshAssessments.data||[]).filter(x=>x.status==="completed").map(x=>x.analysis_type));
         if(!completedTypes.has("visual_homogeneity")||!completedTypes.has("olfactory"))return notify("Envase bloqueado: conclua as avaliações visual e olfativa antes de registrar o envase.","erro");
+        if(freshBatch.data.commercial_plan?.technical_decision!=="approved")return notify("Envase bloqueado: registre a decisão técnica “Aprovado para envase”.","erro");
         const d=getForm(ev.currentTarget);
         const payload={formulation_id:linkedExperimentId?null:formulationId,experiment_id:linkedExperimentId,batch_id:batch.id,filling_date:d.filling_date||null,total_mass_available:d.total_mass_available===""?null:Number(d.total_mass_available),filled_count:d.filled_count===""?null:Number(d.filled_count),unit_weight:d.unit_weight===""?null:Number(d.unit_weight),unit_weight_unit:"g",losses:d.losses===""?null:Number(d.losses),losses_unit:"g",observations:d.observations||null,responsible:d.responsible||null,created_by:userId};
         const {error}=await supabase.from("lab_formulation_fillings").insert(payload);
