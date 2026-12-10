@@ -17,7 +17,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
     const expected=batch?.maturation_started_at?plusDays(batch.maturation_started_at,batch.maturation_days||6):"";
     const now=isoDate(new Date());
     const available=Boolean(expected&&now>=expected);
-    return '<section class="lab-card" data-dev-batch="'+esc(batch.id)+'"><h3>Lote e maturação</h3><p class="lab-muted">Lote planejado: '+Number(batch.planned_quantity||50)+' '+esc(batch.planned_unit||"g")+' · '+Number(batch.planned_quantity||50)/50+' unidades nominais de 50 g · sem filtração</p>'+(batch.experiment_id?'<p><span class="lab-chip">Transformado em experimento</span> <button type="button" data-dev-open-experiment="'+esc(batch.experiment_id)+'">Abrir experimento vinculado</button></p>':'')+'<form class="lab-form-grid" data-dev-batch-form>'+
+    return '<section class="lab-card" data-dev-batch="'+esc(batch.id)+'"><h3>Lote e maturação</h3><p class="lab-muted">Lote planejado: '+Number(batch.planned_quantity||50)+' '+esc(batch.planned_unit||"g")+' · '+Number(batch.planned_quantity||50)/50+' unidades nominais de 50 g · sem filtração</p>'+(batch.experiment_id?'<p><span class="lab-chip">Transformado em experimento</span> <button type="button" data-dev-open-experiment="'+esc(batch.experiment_id)+'">Abrir experimento vinculado</button></p>':'<p><button type="button" class="btn-p btn-p-dourado" data-dev-create-experiment>Transformar fórmula em experimento</button></p>')+'<form class="lab-form-grid" data-dev-batch-form>'+
       field("Código do lote","batch_code",batch.batch_code||"")+
       field("Data de fabricação","manufacture_date",batch.manufacture_date||"","date")+
       field("Início da maturação","maturation_started_at",batch.maturation_started_at||"","date")+
@@ -163,6 +163,31 @@ export function initFormulationDevelopment({supabase,userId,show}) {
         notify("Custos e precificação atualizados. O histórico de alterações foi preservado.");await renderHost(host,{formulation,experiment});
       });
       root.querySelector("[data-dev-open-experiment]")?.addEventListener("click",ev=>document.dispatchEvent(new CustomEvent("lab:open-related-experiment",{detail:{id:ev.currentTarget.dataset.devOpenExperiment}})));
+      root.querySelector("[data-dev-create-experiment]")?.addEventListener("click",async()=>{
+        if(!formulation?.id)return notify("A fórmula de origem não foi identificada.","erro");
+        if(!batch.maturation_started_at)return notify("Registre o início real da maturação antes de criar o experimento vinculado.","erro");
+        const snapshot=batch.commercial_plan?.production_plan||{};
+        const formulaSnapshot={code:formulation.code,name:formulation.name,version:formulation.version,ingredients:snapshot.ingredients||[],batch_plan:{units:snapshot.unit_count||1,unit_net_content:50,unit_net_unit:"g",total_quantity:batch.planned_quantity,total_unit:"g",scale_factor:snapshot.scale_factor||1}};
+        const code=(formulation.code||"FORMULA")+"-EXP-"+Date.now().toString().slice(-8);
+        const insert=await supabase.from("lab_experiments").insert({
+          code,title:"Desenvolvimento — "+(formulation.name||"Formulação"),
+          objective:"Avaliar o comportamento físico, visual e olfativo da formulação anidra durante a maturação.",
+          hypothesis:"A formulação manterá homogeneidade, consistência e equilíbrio aromático durante o período de maturação.",
+          extraction_method:"Desenvolvimento de formulação anidra — sem maceração ou filtração",
+          status:"in_progress",created_by:userId,
+          formulation_id:formulation.id,formulation_version:formulation.version||1,
+          formulation_snapshot:formulaSnapshot,formulation_batch_id:batch.id,
+          maceration_start_at:new Date(batch.maturation_started_at+"T12:00:00").toISOString(),
+          planned_maceration_days:batch.maturation_days||6,
+          formulation_development_plan:{process:{type:"anhydrous_maturation",maturation_days:batch.maturation_days||6},unit_count:snapshot.unit_count||1,inventory_decrement:"Somente após confirmação de produção e envase."}
+        }).select("id").single();
+        if(insert.error)return notify("Não foi possível criar o experimento: "+insert.error.message,"erro");
+        const linked=await supabase.from("lab_formulation_batches").update({experiment_id:insert.data.id}).eq("id",batch.id);
+        if(linked.error)return notify("Experimento criado, mas não foi possível vinculá-lo ao lote: "+linked.error.message,"erro");
+        notify("Experimento criado e vinculado ao lote, preservando a fórmula original.");
+        document.dispatchEvent(new CustomEvent("lab:open-related-experiment",{detail:{id:insert.data.id}}));
+      });
+
       root.querySelector("[data-dev-batch-form]").addEventListener("submit",async ev=>{
         ev.preventDefault();const f=ev.currentTarget,d=getForm(f),start=d.maturation_started_at||null,days=Number(d.maturation_days||6);
         const expected=start?plusDays(start,days):null;
