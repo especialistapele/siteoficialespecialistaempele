@@ -113,16 +113,16 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       const ingredientCost=scaled.reduce((sum,x)=>sum+(x.cost_brl||0),0);
       const {data:packaging,error:packError}=await supabase.from("commercial_stock_products").select("id,name,unit,cost_price,stock_quantity").eq("sku","EMB-BISNAGA-DESOD-50G").maybeSingle();
       if(packError)return notify("Não foi possível consultar as embalagens: "+packError.message,"erro");
-      const packagingCost=packaging?Number(packaging.cost_price||0)*units:0;
+      const packagingCost=packaging?Number(packaging.cost_price||0)*units:null;
       const shortages=scaled.filter(x=>x.stock_sufficient===false);
       const stockWarnings=scaled.filter(x=>x.stock_sufficient===null);
-      const unitCost=(ingredientCost+packagingCost)/units;
+      const totalKnownCost=ingredientCost+(packagingCost??0);const unitCost=(totalKnownCost)/units;if(!packaging)unresolved.push({name:"Bisnaga transparente para desodorante 50 g"});
       const code=(formulation.code||"FORMULA")+"-LOTE-"+Date.now().toString().slice(-8);
-      const plan={unit_count:units,unit_net_content:50,unit_net_unit:"g",total_quantity:units*50,total_unit:"g",scale_factor:units,ingredients:scaled,ingredient_cost_brl:ingredientCost,packaging:{product_id:packaging?.id||null,name:packaging?.name||"Bisnaga transparente para desodorante 50 g",quantity:units,unit_cost_brl:Number(packaging?.cost_price||0),total_cost_brl:packagingCost,stock_quantity:packaging?Number(packaging.stock_quantity):null},estimated_unit_cost_brl:unitCost,estimated_total_cost_brl:ingredientCost+packagingCost,unresolved_cost_items:unresolved.map(x=>x.name),stock_shortages:shortages.map(x=>x.name),stock_unit_review:stockWarnings.map(x=>x.name),inventory_decrement:"Somente após confirmação de produção e envase."};
-      const payload={formulation_id:formulation.id,batch_code:code,planned_quantity:units*50,planned_unit:"g",maturation_days:6,status:"planned",acquisition_costs:{items:scaled.map(x=>({name:x.name,quantity:x.quantity+" "+x.unit,cost_brl:x.cost_brl})),total_brl:ingredientCost+packagingCost},direct_costs:{items:scaled.map(x=>({name:x.name,cost_brl:x.cost_brl})).concat([{name:"Bisnaga 50 g",cost_brl:packagingCost}]),per_unit_brl:unitCost,lot_10_units_brl:unitCost*10},commercial_plan:{unit_count:units,packaging:plan.packaging,production_plan:plan},notes:"Planejamento criado sem baixa de estoque. Custos incompletos quando a unidade de compra e a unidade de fórmula não coincidem; validar densidade/conversão antes da produção."};
+      const plan={unit_count:units,unit_net_content:50,unit_net_unit:"g",total_quantity:units*50,total_unit:"g",scale_factor:units,ingredients:scaled,ingredient_cost_brl:ingredientCost,packaging:{product_id:packaging?.id||null,name:packaging?.name||"Bisnaga transparente para desodorante 50 g",quantity:units,unit_cost_brl:Number(packaging?.cost_price||0),total_cost_brl:packagingCost,stock_quantity:packaging?Number(packaging.stock_quantity):null},estimated_unit_cost_brl:unresolved.length?null:unitCost,estimated_total_cost_brl:unresolved.length?null:totalKnownCost,unresolved_cost_items:unresolved.map(x=>x.name),stock_shortages:shortages.map(x=>x.name),stock_unit_review:stockWarnings.map(x=>x.name),inventory_decrement:"Somente após confirmação de produção e envase."};
+      const payload={formulation_id:formulation.id,batch_code:code,planned_quantity:units*50,planned_unit:"g",maturation_days:6,status:"planned",acquisition_costs:{items:scaled.map(x=>({name:x.name,quantity:x.quantity+" "+x.unit,cost_brl:x.cost_brl})),total_brl:ingredientCost+packagingCost},direct_costs:{items:scaled.map(x=>({name:x.name,cost_brl:x.cost_brl})).concat([{name:"Bisnaga 50 g",cost_brl:packagingCost}]),per_unit_brl:unresolved.length?null:unitCost,lot_10_units_brl:unresolved.length?null:unitCost*10},commercial_plan:{unit_count:units,packaging:plan.packaging,production_plan:plan},notes:"Planejamento criado sem baixa de estoque. Custos incompletos quando a unidade de compra e a unidade de fórmula não coincidem; validar densidade/conversão antes da produção."};
       const inserted=await supabase.from("lab_formulation_batches").insert(payload).select("*").single();
       if(inserted.error)return notify("Não foi possível criar o planejamento: "+inserted.error.message,"erro");
-      const warning=[shortages.length?"Estoque insuficiente: "+shortages.map(x=>x.name).join(", "):"",unresolved.length?"Custo pendente por unidade/conversão não validada: "+unresolved.map(x=>x.name).join(", "):"",stockWarnings.length?"Unidade de estoque requer conferência: "+stockWarnings.map(x=>x.name).join(", "):""].filter(Boolean).join(" ");
+      const warning=[!packaging?"Embalagem não encontrada no estoque comercial; custo e baixa permanecem pendentes.":"",packaging&&Number(packaging.stock_quantity)<units?"Embalagens insuficientes para o lote planejado.":"",shortages.length?"Estoque insuficiente: "+shortages.map(x=>x.name).join(", "):"",unresolved.length?"Custo pendente por unidade/conversão não validada: "+unresolved.map(x=>x.name).join(", "):"",stockWarnings.length?"Unidade de estoque requer conferência: "+stockWarnings.map(x=>x.name).join(", "):""].filter(Boolean).join(" ");
       notify("Planejamento criado para "+units+" bisnaga(s), sem baixa de estoque. "+warning,warning?"aviso":"sucesso");
       await renderHost(host,{formulation});
     });
@@ -163,7 +163,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
         const previous=batch.commercial_plan||{},oldDirect=batch.direct_costs||{};
         const commercial={...previous,sale_price_brl:price,partner_commission_percent:commission,partner_commission_brl:fee,manufacturer_net_brl:net,estimated_profit_per_unit_brl:profit,estimated_return_percent:unitCost?profit/unitCost*100:0,projection_10:{revenue_brl:price*10,commission_brl:fee*10,net_brl:net*10,direct_cost_brl:lotCost,profit_brl:net*10-lotCost}};
         const direct={...oldDirect,per_unit_brl:unitCost,lot_10_units_brl:lotCost};
-        const acquisitionUpdated={...acquisition,total_brl:acquisitionTotal};
+        const acquisitionUpdated={...(batch.acquisition_costs||{}),total_brl:acquisitionTotal};
         const {error}=await supabase.from("lab_formulation_batches").update({commercial_plan:commercial,direct_costs:direct,acquisition_costs:acquisitionUpdated}).eq("id",batch.id);
         if(error)return notify("Não foi possível salvar a precificação: "+error.message,"erro");
         notify("Custos e precificação atualizados. O histórico de alterações foi preservado.");await renderHost(host,{formulation,experiment});
@@ -245,11 +245,10 @@ export function initFormulationDevelopment({supabase,userId,show}) {
         if(freshBatch.data.commercial_plan?.technical_decision!=="approved")return notify("Envase bloqueado: registre a decisão técnica “Aprovado para envase”.","erro");
         const d=getForm(ev.currentTarget);
         const payload={formulation_id:linkedExperimentId?null:formulationId,experiment_id:linkedExperimentId,batch_id:batch.id,filling_date:d.filling_date||null,total_mass_available:d.total_mass_available===""?null:Number(d.total_mass_available),filled_count:d.filled_count===""?null:Number(d.filled_count),unit_weight:d.unit_weight===""?null:Number(d.unit_weight),unit_weight_unit:"g",losses:d.losses===""?null:Number(d.losses),losses_unit:"g",observations:d.observations||null,responsible:d.responsible||null,created_by:userId};
-        const {error}=await supabase.from("lab_formulation_fillings").insert(payload);
-        if(error)return notify("Não foi possível salvar o envase: "+error.message,"erro");
-        const update=await supabase.from("lab_formulation_batches").update({filling_date:payload.filling_date,produced_quantity:payload.total_mass_available,produced_unit:"g",filled_count:payload.filled_count,unit_weight:payload.unit_weight,unit_weight_unit:"g",losses:payload.losses,losses_unit:"g",filling_responsible:payload.responsible,status:"filled"}).eq("id",batch.id);
-        if(update.error)return notify("Envase salvo, mas o lote não foi atualizado: "+update.error.message,"erro");
-        notify("Registro de envase salvo com rastreabilidade.");await renderHost(host,{formulation,experiment});
+        const {data:confirmed,error}=await supabase.rpc("confirm_lab_formulation_filling",{p_batch_id:batch.id,p_filling:payload});
+        if(error)return notify("Envase não confirmado; nenhuma baixa foi efetivada: "+error.message,"erro");
+        notify("Envase confirmado. Matérias-primas, lotes e embalagens foram baixados em uma única operação, com histórico de movimentações.");
+        await renderHost(host,{formulation,experiment});
       });
     }catch(error){host.insertAdjacentHTML("beforeend",'<div class="lab-empty">Não foi possível carregar o acompanhamento: '+esc(error.message)+'</div>');}
   }
