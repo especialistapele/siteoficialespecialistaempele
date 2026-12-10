@@ -38,8 +38,12 @@ const paginaNano = paginaHtml({
   faq: [],
 }, { relacionados: [] });
 assert.ok(paginaNano.includes("<title>Limpeza de Pele Nanotecnológica | Especialista em Pele</title>"));
+assert.ok(paginaNano.includes('name="description" content="Conheça a limpeza de pele profunda com técnica profissional, extração criteriosa e finalização nanotecnológica. Saiba mais sobre esse protocolo."'));
+assert.ok(paginaNano.includes('og:type" content="article"'));
+assert.ok(paginaNano.includes('name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"'));
 assert.ok(paginaNano.includes('<h2 id="diferenca">Diferença entre os procedimentos</h2>'));
 assert.match(paginaNano, /href="#diferenca"/);
+assert.ok(paginaNano.includes('/tratamentos/limpeza-de-pele.html'));
 assert.ok(paginaNano.includes('<link rel="canonical" href="https://www.especialistaempele.com.br/blog/limpeza-de-pele-nanotecnologica-diferenca.html">'));
 
 // Teste de regressão do HTML gerado: metadados, canonical, schema e link interno.
