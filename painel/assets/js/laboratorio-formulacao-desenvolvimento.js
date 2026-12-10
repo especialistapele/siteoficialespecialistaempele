@@ -14,14 +14,14 @@ export function initFormulationDevelopment({supabase,userId,show}) {
   async function loadBatch(formulationId){const {data,error}=await supabase.from("lab_formulation_batches").select("*").eq("formulation_id",formulationId).order("created_at",{ascending:false}).limit(1).maybeSingle();if(error)throw error;return data;}
   async function loadAssessments({formulationId,experimentId,batchId}){let q=supabase.from("lab_formulation_assessments").select("*").eq("batch_id",batchId).order("created_at",{ascending:true});q=experimentId?q.eq("experiment_id",experimentId):q.eq("formulation_id",formulationId);const {data,error}=await q;if(error)throw error;return data||[];}
   function batchCard(batch,formulation,experimentId=""){
-    const expected=batch?.maturation_started_at?plusDays(batch.maturation_started_at,batch.maturation_days||15):"";
+    const expected=batch?.maturation_started_at?plusDays(batch.maturation_started_at,batch.maturation_days||6):"";
     const now=isoDate(new Date());
     const available=Boolean(expected&&now>=expected);
-    return '<section class="lab-card" data-dev-batch="'+esc(batch.id)+'"><h3>Lote e maturação</h3><p class="lab-muted">Lote planejado: '+Number(batch.planned_quantity||400)+' '+esc(batch.planned_unit||"g")+' · '+Number(batch.planned_quantity||400)/40+' unidades nominais de 40 g · sem filtração</p>'+(batch.experiment_id?'<p><span class="lab-chip">Transformado em experimento</span> <button type="button" data-dev-open-experiment="'+esc(batch.experiment_id)+'">Abrir experimento vinculado</button></p>':'')+'<form class="lab-form-grid" data-dev-batch-form>'+
+    return '<section class="lab-card" data-dev-batch="'+esc(batch.id)+'"><h3>Lote e maturação</h3><p class="lab-muted">Lote planejado: '+Number(batch.planned_quantity||50)+' '+esc(batch.planned_unit||"g")+' · '+Number(batch.planned_quantity||50)/50+' unidades nominais de 50 g · sem filtração</p>'+(batch.experiment_id?'<p><span class="lab-chip">Transformado em experimento</span> <button type="button" data-dev-open-experiment="'+esc(batch.experiment_id)+'">Abrir experimento vinculado</button></p>':'')+'<form class="lab-form-grid" data-dev-batch-form>'+
       field("Código do lote","batch_code",batch.batch_code||"")+
       field("Data de fabricação","manufacture_date",batch.manufacture_date||"","date")+
       field("Início da maturação","maturation_started_at",batch.maturation_started_at||"","date")+
-      field("Período de maturação (dias)","maturation_days",batch.maturation_days||15,"number",'min="1" max="365" required')+
+      field("Período de maturação (dias)","maturation_days",batch.maturation_days||6,"number",'min="1" max="365" required')+
       field("Validade (preencher após definição técnica)","expiry_date",batch.expiry_date||"","date")+
       field("Responsável pela fabricação","manufacture_responsible",batch.manufacture_responsible||"")+
       '<div class="lab-field"><label>Condições de armazenamento</label><input name="storage_conditions" value="'+esc(batch.storage_conditions||"")+'"></div>'+
@@ -39,7 +39,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
   ];
   const olfactoryFields=[
     ["intensity","Intensidade do aroma","text"],["predominant","Característica predominante","text"],
-    ["orange_perception","Percepção do aroma de laranja","text"],["aromatic_balance","Equilíbrio aromático entre os ingredientes","text"],
+    ["orange_perception","Percepção do aroma de lavanda","text"],["aromatic_balance","Equilíbrio entre lavanda e baunilha","text"],
     ["unwanted_odors","Presença de odores indesejados","text"],["changes","Alterações percebidas em relação ao aroma esperado","text"],
     ["conclusion","Conclusão da avaliação olfativa","select"]
   ];
@@ -57,7 +57,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       field("Custo direto por pote (R$)","direct_cost_per_unit_brl",direct.per_unit_brl??7.86,"number",'min="0" step="0.01"')+
       field("Custo direto do lote de 10 potes (R$)","direct_cost_lot_brl",direct.lot_10_units_brl??78.62,"number",'min="0" step="0.01"')+
       '<div class="lab-field full"><button type="submit" class="btn-p btn-p-dourado">Salvar custos e precificação</button></div></form>'+
-      '<p class="lab-muted">Valores informados são estimativas; rótulos, lacres, frete, mão de obra, perdas, testes e regularização não estão incluídos. A avaliação sensorial e os 15 dias de maturação não comprovam segurança, estabilidade ou autorização de comercialização.</p></section>';
+      '<p class="lab-muted">Valores informados são estimativas; rótulos, lacres, frete, mão de obra, perdas, testes e regularização não estão incluídos. A avaliação sensorial e os 6 dias de maturação não comprovam segurança, estabilidade ou autorização de comercialização.</p></section>';
   }
   function assessmentForm(type,record,available){
     const visual=type==="visual_homogeneity",title=visual?"Análise 01 — Avaliação Visual e Homogeneização":"Análise 02 — Avaliação Olfativa";
@@ -81,7 +81,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       field("Data do envase","filling_date",last?.filling_date||"","date")+
       field("Massa total disponível (g)","total_mass_available",last?.total_mass_available??"","number",'min="0" step="0.001"')+
       field("Quantidade de potes envasados","filled_count",last?.filled_count??"","number",'min="0" step="1"')+
-      field("Peso efetivo por pote (g)","unit_weight",last?.unit_weight??40,"number",'min="0" step="0.001"')+
+      field("Peso efetivo por pote (g)","unit_weight",last?.unit_weight??50,"number",'min="0" step="0.001"')+
       field("Perdas durante o processo (g)","losses",last?.losses??"","number",'min="0" step="0.001"')+
       field("Responsável pelo envase","responsible",last?.responsible||"")+
       textarea("Observações do envase","observations",last?.observations||"")+
@@ -98,7 +98,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       const linkedExperimentId=experiment?.id||batch.experiment_id||null;
       const records=await loadAssessments({formulationId,experimentId:linkedExperimentId,batchId:batch.id});
       if(batch.experiment_id){const convertButton=host.querySelector("[data-formula-create-experiment]");if(convertButton){convertButton.disabled=true;convertButton.textContent="Experimento já criado para este lote";}}
-      const due=batch.maturation_started_at?plusDays(batch.maturation_started_at,batch.maturation_days||15):"";
+      const due=batch.maturation_started_at?plusDays(batch.maturation_started_at,batch.maturation_days||6):"";
       const available=Boolean(due&&isoDate(new Date())>=due);
       const fillingQuery=await supabase.from("lab_formulation_fillings").select("*").eq("batch_id",batch.id).order("created_at",{ascending:false}).limit(1);
       if(fillingQuery.error)throw fillingQuery.error;
@@ -107,7 +107,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       const history=records.length?'<div class="lab-card"><h3>Histórico cronológico das análises</h3>'+records.map(x=>'<div class="lab-diary-entry"><strong>'+esc(x.analysis_type==="visual_homogeneity"?"Avaliação visual e homogeneização":"Avaliação olfativa")+'</strong><span class="lab-muted"> · '+br(x.evaluated_at?.slice(0,10))+' · '+esc(x.status)+'</span><p>'+esc(x.notes||"Sem observações")+'</p></div>').join("")+'</div>':'';
       if(experiment){Array.from(host.querySelectorAll(".lab-card")).forEach(card=>{const heading=card.querySelector("h3");if(heading&&["Cronograma do experimento","Calendário das avaliações olfativas"].includes(heading.textContent.trim()))card.remove();});const planBlock=Array.from(host.querySelectorAll(".lab-detail")).find(node=>node.textContent.includes("Planejamento das etapas:"));planBlock?.remove();}
       host.insertAdjacentHTML("beforeend",'<div data-development-workflow>'+batchCard(batch,formulation||experiment.formulation_snapshot||{},experiment?.id||"")+financeCard(batch)+
-        '<section class="lab-card"><h3>Acompanhamento e Análises da Formulação</h3><p class="lab-muted">Os formulários ficam disponíveis após os 15 dias contados do início real da maturação. Nenhum resultado é preenchido automaticamente.</p>'+
+        '<section class="lab-card"><h3>Acompanhamento e Análises da Formulação</h3><p class="lab-muted">Os formulários ficam disponíveis somente após 6 dias completos contados do início real da maturação. Nenhum resultado é preenchido automaticamente.</p>'+
         assessmentForm("visual_homogeneity",visual,available)+assessmentForm("olfactory",olfactory,available)+'</section>'+
         fillingForm(batch,fillingQuery.data||[],experiment?.id||"")+history+'</div>');
       const root=host.querySelector("[data-development-workflow]");
@@ -126,7 +126,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       });
       root.querySelector("[data-dev-open-experiment]")?.addEventListener("click",ev=>document.dispatchEvent(new CustomEvent("lab:open-related-experiment",{detail:{id:ev.currentTarget.dataset.devOpenExperiment}})));
       root.querySelector("[data-dev-batch-form]").addEventListener("submit",async ev=>{
-        ev.preventDefault();const f=ev.currentTarget,d=getForm(f),start=d.maturation_started_at||null,days=Number(d.maturation_days||15);
+        ev.preventDefault();const f=ev.currentTarget,d=getForm(f),start=d.maturation_started_at||null,days=Number(d.maturation_days||6);
         const expected=start?plusDays(start,days):null;
         const payload={batch_code:d.batch_code||null,manufacture_date:d.manufacture_date||null,maturation_started_at:start,maturation_days:days,first_evaluation_due:expected,expiry_date:d.expiry_date||null,manufacture_responsible:d.manufacture_responsible||null,storage_conditions:d.storage_conditions||null,notes:d.notes||null,status:!start?"planned":isoDate(new Date())>=expected?"evaluation_due":"maturing"};
         const {error}=await supabase.from("lab_formulation_batches").update(payload).eq("id",batch.id);
