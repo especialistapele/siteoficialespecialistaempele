@@ -37,8 +37,8 @@ const paginaNano = paginaHtml({
   updated_at: "2026-12-10T12:00:00.000Z",
   faq: [],
 }, { relacionados: [] });
-assert.ok(paginaNano.includes("<title>Limpeza de Pele Nanotecnológica | Especialista em Pele</title>"));
-assert.ok(paginaNano.includes('name="description" content="Conheça a limpeza de pele profunda com técnica profissional, extração criteriosa e finalização nanotecnológica. Saiba mais sobre esse protocolo."'));
+assert.ok(paginaNano.includes("<title>Limpeza de Pele Profunda e Nanotecnológica | Especialista em Pele</title>"));
+assert.ok(paginaNano.includes('name="description" content="Entenda a limpeza de pele profunda e o protocolo nanotecnológico da Especialista em Pele, com atendimentos em Araruama e Copacabana."'));
 assert.ok(paginaNano.includes('og:type" content="article"'));
 assert.ok(paginaNano.includes('name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"'));
 assert.ok(paginaNano.includes('<h2 id="diferenca">Diferença entre os procedimentos</h2>'));
