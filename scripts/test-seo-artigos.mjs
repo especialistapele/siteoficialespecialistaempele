@@ -18,6 +18,30 @@ const rico = sanitizarHtmlRico(
 assert.match(rico, /<a href="https:\/\/example\.org\/artigo">fonte científica<\/a>/);
 assert.doesNotMatch(rico, /onclick|target=|javascript:|<script/i);
 
+// IDs de âncoras são preservados somente em H2/H3 com formato seguro.
+const ancoraSegura = sanitizarHtmlRico('<h2 id="secao-segura" onclick="alert(1)">Seção</h2>');
+assert.match(ancoraSegura, /<h2 id="secao-segura">Seção<\\/h2>/);
+assert.doesNotMatch(ancoraSegura, /onclick/);
+
+// Teste do artigo de Limpeza de Pele Nanotecnológica: título SEO específico,
+// canonical e sumário navegável com IDs preservados após sanitização.
+const paginaNano = paginaHtml({
+  id: 71,
+  public_id: "BLOG-000071",
+  slug: "limpeza-de-pele-nanotecnologica-diferenca",
+  title: "Limpeza de Pele Nanotecnológica: entenda a diferença para a limpeza convencional",
+  excerpt: "Compare a limpeza de pele convencional e a nanotecnológica, conheça as etapas profissionais e os cuidados após a extração.",
+  content: '<div><p><strong>Neste artigo</strong></p><ul><li><a href="#diferenca">Diferença entre os procedimentos</a></li></ul><h2 id="diferenca">Diferença entre os procedimentos</h2></div>',
+  cover_image_url: "https://clwaotfbqwvxpykruwed.supabase.co/storage/v1/object/public/site-media/tratamentos/limpeza%20de%20pele-1789596370003.webp",
+  published_at: "2026-12-10T12:00:00.000Z",
+  updated_at: "2026-12-10T12:00:00.000Z",
+  faq: [],
+}, { relacionados: [] });
+assert.match(paginaNano, /<title>Limpeza de Pele Nanotecnológica \\| Especialista em Pele<\\/title>/);
+assert.match(paginaNano, /<h2 id="diferenca">Diferença entre os procedimentos<\\/h2>/);
+assert.match(paginaNano, /href="#diferenca"/);
+assert.match(paginaNano, /rel="canonical" href="https:\\/\\/www\\.especialistaempele\\.com\\.br\\/blog\\/limpeza-de-pele-nanotecnologica-diferenca\\.html"/);
+
 // Teste de regressão do HTML gerado: metadados, canonical, schema e link interno.
 const pagina = paginaHtml({
   id: 17,
@@ -58,4 +82,4 @@ assert.match(paginaLimpeza, /href="\/tratamentos\/limpeza-de-pele\.html">Conheç
 assert.match(paginaLimpeza, /href="https:\/\/www\.especialistaempele\.com\.br\/tratamentos\/limpeza-de-pele\.html">Conheça a limpeza de pele profissional<\/a>/);
 assert.match(paginaLimpeza, /href="\/blog\/controle-da-oleosidade\.html">Controle da Oleosidade<\/a>/);
 
-console.log("SEO artigos: sanitização de links, segurança, metadados, tratamento e HTML gerado passaram.");
+console.log("SEO artigos: sanitização de links e âncoras, segurança, metadados, tratamento e HTML gerado passaram.");
