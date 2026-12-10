@@ -37,10 +37,10 @@ const paginaNano = paginaHtml({
   updated_at: "2026-12-10T12:00:00.000Z",
   faq: [],
 }, { relacionados: [] });
-assert.match(paginaNano, /<title>Limpeza de Pele Nanotecnológica \\| Especialista em Pele<\\/title>/);
+assert.ok(paginaNano.includes("<title>Limpeza de Pele Nanotecnológica | Especialista em Pele</title>"));
 assert.ok(paginaNano.includes('<h2 id="diferenca">Diferença entre os procedimentos</h2>'));
 assert.match(paginaNano, /href="#diferenca"/);
-assert.match(paginaNano, /rel="canonical" href="https:\\/\\/www\\.especialistaempele\\.com\\.br\\/blog\\/limpeza-de-pele-nanotecnologica-diferenca\\.html"/);
+assert.ok(paginaNano.includes('<link rel="canonical" href="https://www.especialistaempele.com.br/blog/limpeza-de-pele-nanotecnologica-diferenca.html">'));
 
 // Teste de regressão do HTML gerado: metadados, canonical, schema e link interno.
 const pagina = paginaHtml({
