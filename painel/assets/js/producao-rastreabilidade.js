@@ -57,7 +57,7 @@ $$("[data-release]").forEach(btn=>btn.addEventListener("click",async()=>{const [
 
 $$("[data-technical-pdf]").forEach(btn=>btn.addEventListener("click",async()=>{
  try{
- const [e,evs,diary,events,materials,lots,steps,quality]=await Promise.all([
+ const [e,evs,diary,events,materials,lots,steps,quality]=b.experiment_id?await Promise.all([
  supabase.from("lab_experiments").select("*").eq("id",b.experiment_id).single(),
  supabase.from("lab_evaluations").select("*").eq("experiment_id",b.experiment_id).order("day_after_filtration"),
  supabase.from("lab_diary_entries").select("*").eq("experiment_id",b.experiment_id).order("entry_at"),
@@ -65,7 +65,10 @@ $$("[data-technical-pdf]").forEach(btn=>btn.addEventListener("click",async()=>{
  supabase.from("lab_experiment_materials").select("*").eq("experiment_id",b.experiment_id),
  supabase.from("lab_experiment_lots").select("*,lot:lab_material_lots(lot_code,expires_at,expiry_indefinite,supplier,received_at,harvested_at)").eq("experiment_id",b.experiment_id),
  supabase.from("lab_production_steps").select("*").eq("batch_id",id).order("step_order"),
- supabase.from("lab_production_quality").select("*").eq("batch_id",id)]);
+ supabase.from("lab_production_quality").select("*").eq("batch_id",id)]):[
+ {data:b.formulation_snapshot||{},error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null},
+ await supabase.from("lab_production_steps").select("*").eq("batch_id",id).order("step_order"),
+ await supabase.from("lab_production_quality").select("*").eq("batch_id",id)];
  for(const r of [e,evs,diary,events,materials,lots,steps,quality])if(r.error)throw r.error;
  const snap={generated_at:new Date().toISOString(),product:b.product,batch:b,experiment:e.data,materials:materials.data,lots:lots.data,evaluations:evs.data,diary:diary.data,events:events.data,steps:steps.data,quality:quality.data};
  const saved=await supabase.from("lab_production_batches").update({technical_sheet_snapshot:snap,technical_sheet_generated_at:snap.generated_at}).eq("id",id);if(saved.error)throw saved.error;
@@ -73,7 +76,7 @@ $$("[data-technical-pdf]").forEach(btn=>btn.addEventListener("click",async()=>{
  const line=t=>{const a=doc.splitTextToSize(String(t??"—"),175);if(y+a.length*5>280){doc.addPage();y=18;}doc.setFontSize(9);doc.text(a,18,y);y+=a.length*5+2;};
  const head=t=>{if(y>265){doc.addPage();y=18;}doc.setFontSize(12);doc.text(t,18,y);y+=8;};
  doc.setFontSize(16);doc.text("ESPECIALISTA EM PELE",18,y);y+=9;doc.setFontSize(14);doc.text("FICHA TÉCNICA CONSOLIDADA",18,y);y+=10;
- head("PRODUTO E LOTE");line("Produto: "+b.product?.name);line("Código: "+b.product?.code);line("Lote: "+b.batch_code);line("Experimento: "+e.data.code+" — "+e.data.title);line("Fabricação: "+fmt(b.manufacture_date));line("Validade final: "+fmt(b.expires_at));line("Fundamento: "+b.expiry_basis);
+ head("PRODUTO E LOTE");line("Produto: "+b.product?.name);line("Código: "+b.product?.code);line("Lote: "+b.batch_code);line("Experimento: "+(e.data.code||"—")+" — "+(e.data.title||e.data.name||"Sem experimento vinculado; usando snapshot da fórmula"));line("Fabricação: "+fmt(b.manufacture_date));line("Validade final: "+fmt(b.expires_at));line("Fundamento: "+b.expiry_basis);
  head("FRACIONAMENTO");line("Volume a granel: "+b.bulk_quantity+" "+b.bulk_unit);line("Frações: "+b.fraction_count);line("Volume por fração: "+b.fraction_volume+" "+b.fraction_unit);line("Unidades produzidas: "+b.produced_quantity);line("Perdas: "+b.rejected_quantity);line("Unidades liberadas: "+b.released_quantity);line("Embalagem: "+b.packaging);
  head("PROCESSO EXPERIMENTAL");for(const k of ["objective","hypothesis","extraction_method","solvent","solvent_concentration","solvent_volume","solvent_volume_unit","plant_mass","plant_mass_unit","plant_solvent_ratio","maceration_conditions","maceration_start_at","planned_maceration_days","filtration_at","rest_started_at","filtration_comments","conclusion"])line(k+": "+e.data[k]);
  head("MATÉRIAS-PRIMAS E LOTES");for(const m of materials.data)line(m.material_name_snapshot+": "+m.quantity+" "+m.unit+" · "+(m.is_primary?"Principal":"Complementar"));for(const l of lots.data)line((l.material_name_snapshot||"Matéria-prima")+" · lote "+(l.lot_code_snapshot||l.lot?.lot_code||"—"),"Quantidade: "+l.quantity_used+" "+l.unit+" · validade: "+(l.lot?.expiry_indefinite?"Prazo indeterminado":l.lot?.expires_at||"Não registrada")+" · fornecedor: "+(l.lot?.supplier||"—")+" · recebido: "+(l.lot?.received_at||"—")+" · colheita: "+(l.lot?.harvested_at||"—"));
