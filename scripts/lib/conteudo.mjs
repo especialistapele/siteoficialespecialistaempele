@@ -93,6 +93,12 @@ export function sanitizarHtmlRico(html) {
       if (!TAGS_OK.has(tag)) return "";
       if (m.startsWith("</")) return `</${tag}>`;
       let estilo = "";
+      let id = "";
+      if (tag === "h2" || tag === "h3") {
+        const achadoId = /\bid\s*=\s*"([^"]*)"/i.exec(attrs);
+        const valorId = achadoId?.[1] ?? "";
+        if (/^[a-z][a-z0-9-]{0,63}$/i.test(valorId)) id = ' id="' + valorId + '"';
+      }
       const achado = /style\s*=\s*("([^"]*)"|'([^']*)')/i.exec(attrs);
       if (achado) {
         const decls = (achado[2] ?? achado[3] ?? "").split(";")
@@ -107,7 +113,7 @@ export function sanitizarHtmlRico(html) {
         const hrefSeguro = hrefSeguroHtml(achadoHref?.[2] ?? achadoHref?.[3] ?? achadoHref?.[4] ?? "");
         if (hrefSeguro) href = ` href="${escapeHtml(hrefSeguro)}"`;
       }
-      return `<${tag}${href}${estilo}${tag === "br" ? " /" : ""}>`;
+      return `<${tag}${id}${href}${estilo}${tag === "br" ? " /" : ""}>`;
     });
 }
 export function pareceHtml(valor) {
