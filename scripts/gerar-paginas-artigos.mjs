@@ -126,6 +126,13 @@ const SEO_ARTIGOS = {
     treatment: { name: "Cicatrizes de acne", slug: "cicatriz" },
     relatedSlugs: ["por-que-a-acne-persiste", "acne-hormonal-feminina", "como-escolher-um-tratamento-para-melasma"],
   },
+  "limpeza-de-pele-nanotecnologica-diferenca": {
+    title: "Limpeza de Pele Nanotecnológica | Especialista em Pele",
+    description: "Conheça a limpeza de pele profunda com técnica profissional, extração criteriosa e finalização nanotecnológica. Saiba mais sobre esse protocolo.",
+    imageAlt: "Limpeza de pele nanotecnológica com protocolo profissional de limpeza facial profunda.",
+    treatment: { name: "Limpeza de pele", slug: "limpeza-de-pele" },
+    relatedSlugs: ["barreira-cutanea-danificada", "pele-seca-ou-desidratada", "por-que-a-acne-persiste"],
+  },
   "limpeza-de-pele-profunda-quando-fazer": {
     description: "Saiba quando a limpeza de pele profunda pode ser indicada, quais são seus limites e como cuidar da pele após o procedimento.",
     imageAlt: "Imagem de capa sobre limpeza de pele profunda e cuidados após o procedimento.",
@@ -173,9 +180,9 @@ function cardArtigo(a) {
 }
 
 export function paginaHtml(a, { relacionados = [], dimCapa = null } = {}) {
-  const tituloCompleto = tituloSeo(a.title);
-  const corpo = renderizarConteudo(a.content || "");
   const seoArtigo = SEO_ARTIGOS[a.slug] || {};
+  const tituloCompleto = seoArtigo.title || tituloSeo(a.title);
+  const corpo = renderizarConteudo(a.content || "");
   const descricaoMeta = seoArtigo.description || resumir((a.excerpt || "").trim() || textoPuro(corpo) || "Conteúdo educativo sobre saúde da pele — Especialista em Pele.");
   const urlCanonica = urlDoArtigo(a);
   const capa = urlSegura(a.cover_image_url);
