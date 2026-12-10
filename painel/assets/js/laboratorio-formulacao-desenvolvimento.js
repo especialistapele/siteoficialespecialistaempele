@@ -87,6 +87,42 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       textarea("Observações do envase","observations",last?.observations||"")+
       '<div class="lab-field full lab-actions"><button type="submit" class="btn-p btn-p-dourado" '+(canFill?"":"disabled")+'>Salvar registro de envase</button></div></form></section>';
   }
+  function planningCard(formulation){
+    return '<section class="lab-card" data-dev-planner><h3>Planejar lote de produção</h3><p class="lab-muted">Escala a fórmula original sem alterá-la. O planejamento não consome estoque nem confirma fabricação.</p><form class="lab-form-grid" data-dev-plan-form>'+
+      field("Quantidade de bisnagas de 50 g","unit_count",10,"number",'min="1" max="500" step="1" required')+
+      '<div class="lab-field full"><p class="lab-detail" data-dev-plan-summary>Informe a quantidade para calcular ingredientes, embalagem e custos estimados.</p></div><div class="lab-field full"><button type="submit" class="btn-p btn-p-dourado">Criar planejamento do lote</button></div></form></section>';
+  }
+  async function createPlan(host,formulation){
+    const form=host.querySelector("[data-dev-plan-form]");if(!form)return;
+    form.addEventListener("submit",async ev=>{
+      ev.preventDefault();const units=Math.floor(Number(getForm(form).unit_count));
+      if(!Number.isInteger(units)||units<1||units>500)return notify("Informe entre 1 e 500 unidades.","erro");
+      const {data:ingredients,error}=await supabase.from("lab_formulation_ingredients").select("id,raw_material_id,ingredient_name_snapshot,quantity,unit,sort_order").eq("formulation_id",formulation.id).order("sort_order");
+      if(error)return notify("Não foi possível carregar a composição: "+error.message,"erro");
+      if(!ingredients?.length)return notify("A fórmula não possui ingredientes cadastrados.","erro");
+      const ids=ingredients.map(x=>x.raw_material_id).filter(Boolean);
+      const stockQuery=await supabase.from("lab_raw_materials").select("id,name,stock_quantity,stock_unit,purchase_price,purchase_pack_quantity").in("id",ids);
+      if(stockQuery.error)return notify("Não foi possível consultar o estoque: "+stockQuery.error.message,"erro");
+      const stock=new Map((stockQuery.data||[]).map(x=>[x.id,x]));
+      const scaled=ingredients.map(x=>{const qty=Number(x.quantity)*units,mat=stock.get(x.raw_material_id);const sameUnit=mat&&String(mat.stock_unit||"").toLowerCase()===String(x.unit||"").toLowerCase();const cost=sameUnit&&Number(mat.purchase_pack_quantity)>0?qty*Number(mat.purchase_price||0)/Number(mat.purchase_pack_quantity):null;return {name:x.ingredient_name_snapshot,raw_material_id:x.raw_material_id,per_unit:Number(x.quantity),unit:x.unit,quantity:qty,stock_quantity:mat?Number(mat.stock_quantity):null,stock_unit:mat?.stock_unit||null,stock_sufficient:sameUnit?Number(mat.stock_quantity)>=qty:null,cost_brl:cost,unit_compatible:sameUnit};});
+      const unresolved=scaled.filter(x=>x.cost_brl===null);
+      const ingredientCost=scaled.reduce((sum,x)=>sum+(x.cost_brl||0),0);
+      const {data:packaging,error:packError}=await supabase.from("commercial_stock_products").select("id,name,unit,cost_price,stock_quantity").eq("sku","EMB-BISNAGA-DESOD-50G").maybeSingle();
+      if(packError)return notify("Não foi possível consultar as embalagens: "+packError.message,"erro");
+      const packagingCost=packaging?Number(packaging.cost_price||0)*units:0;
+      const shortages=scaled.filter(x=>x.stock_sufficient===false);
+      const stockWarnings=scaled.filter(x=>x.stock_sufficient===null);
+      const unitCost=(ingredientCost+packagingCost)/units;
+      const code=(formulation.code||"FORMULA")+"-LOTE-"+Date.now().toString().slice(-8);
+      const plan={unit_count:units,unit_net_content:50,unit_net_unit:"g",total_quantity:units*50,total_unit:"g",scale_factor:units,ingredients:scaled,ingredient_cost_brl:ingredientCost,packaging:{product_id:packaging?.id||null,name:packaging?.name||"Bisnaga transparente para desodorante 50 g",quantity:units,unit_cost_brl:Number(packaging?.cost_price||0),total_cost_brl:packagingCost,stock_quantity:packaging?Number(packaging.stock_quantity):null},estimated_unit_cost_brl:unitCost,estimated_total_cost_brl:ingredientCost+packagingCost,unresolved_cost_items:unresolved.map(x=>x.name),stock_shortages:shortages.map(x=>x.name),stock_unit_review:stockWarnings.map(x=>x.name),inventory_decrement:"Somente após confirmação de produção e envase."};
+      const payload={formulation_id:formulation.id,batch_code:code,planned_quantity:units*50,planned_unit:"g",maturation_days:6,status:"planned",acquisition_costs:{items:scaled.map(x=>({name:x.name,quantity:x.quantity+" "+x.unit,cost_brl:x.cost_brl})),total_brl:ingredientCost+packagingCost},direct_costs:{items:scaled.map(x=>({name:x.name,cost_brl:x.cost_brl})).concat([{name:"Bisnaga 50 g",cost_brl:packagingCost}]),per_unit_brl:unitCost,lot_10_units_brl:unitCost*10},commercial_plan:{unit_count:units,packaging:plan.packaging,production_plan:plan},notes:"Planejamento criado sem baixa de estoque. Custos incompletos quando a unidade de compra e a unidade de fórmula não coincidem; validar densidade/conversão antes da produção."};
+      const inserted=await supabase.from("lab_formulation_batches").insert(payload).select("*").single();
+      if(inserted.error)return notify("Não foi possível criar o planejamento: "+inserted.error.message,"erro");
+      const warning=[shortages.length?"Estoque insuficiente: "+shortages.map(x=>x.name).join(", "):"",unresolved.length?"Custo pendente por unidade/conversão não validada: "+unresolved.map(x=>x.name).join(", "):"",stockWarnings.length?"Unidade de estoque requer conferência: "+stockWarnings.map(x=>x.name).join(", "):""].filter(Boolean).join(" ");
+      notify("Planejamento criado para "+units+" bisnaga(s), sem baixa de estoque. "+warning,warning?"aviso":"sucesso");
+      await renderHost(host,{formulation});
+    });
+  }
   async function renderHost(host,{formulation,experiment}){
     try{
       host.querySelector("[data-development-workflow]")?.remove();
@@ -94,7 +130,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
       const batch=experiment?.formulation_batch_id
         ? (await supabase.from("lab_formulation_batches").select("*").eq("id",experiment.formulation_batch_id).single()).data
         : await loadBatch(formulationId);
-      if(!batch){host.insertAdjacentHTML("beforeend",'<div class="lab-empty">Nenhum lote de desenvolvimento vinculado.</div>');return;}
+      if(!batch){if(formulation){host.insertAdjacentHTML("beforeend",'<div data-development-workflow>'+planningCard(formulation)+'</div>');await createPlan(host,formulation);}else host.insertAdjacentHTML("beforeend",'<div class="lab-empty">Nenhum lote de desenvolvimento vinculado.</div>');return;}
       const linkedExperimentId=experiment?.id||batch.experiment_id||null;
       const records=await loadAssessments({formulationId,experimentId:linkedExperimentId,batchId:batch.id});
       if(batch.experiment_id){const convertButton=host.querySelector("[data-formula-create-experiment]");if(convertButton){convertButton.disabled=true;convertButton.textContent="Experimento já criado para este lote";}}
