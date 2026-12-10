@@ -29,7 +29,7 @@ export function initCommercialPlanning({supabase,userId,show,root=document.query
   const p=l.commercial,m=l.manufactured;if(!p||!m)return "";
   const cfg=st.costs.find(x=>x.manufactured_product_id===m.id)||{},f=formula(m.formula_id),ings=f?.ingredients||m.formula_snapshot?.ingredients||[];
   let ingredientTotal=0,ingredientValid=ings.length>0;
-  for(const i of ings){const material=resolveMaterial(i),unitCost=material?ingredientCostPerUnit(material,i.unit):null;if(unitCost===null){ingredientValid=false;break;}ingredientTotal+=Number(i.quantity||0)*unitCost;}
+  for(const i of ings){const material=resolveMaterial(i),unitCost=material?ingredientCostPerUnit(material,i.unit):null;if(unitCost===null){ingredientValid=false;break;}ingredientTotal+=Number(i.quantity||0)*unitCost;}for(const comp of st.components.filter(x=>x.formulation_id===m.formula_id)){const cp=st.commercial.find(x=>x.id===comp.commercial_product_id),factor=cp?conv(1,comp.unit,cp.unit):null;if(!cp||factor===null){ingredientValid=false;break;}ingredientTotal+=Number(comp.quantity_per_unit||1)*Number(cp.cost_price||0)*factor;}
   const packaging=Number(cfg.packaging_per_unit||0),label=Number(cfg.label_per_unit||0),cap=Number(cfg.cap_per_unit||0),aux=Number(cfg.auxiliary_per_unit||0),otherDirect=Number(cfg.other_direct_per_unit||0);
   const baseDirect=ingredientValid?ingredientTotal:Number(p.cost_price||0),direct=baseDirect+packaging+label+cap+aux+otherDirect;
   const extra=Number(cfg.labor_per_unit||0)+Number(cfg.energy_per_unit||0)+Number(cfg.operating_per_unit||0)+Number(cfg.other_variable_per_unit||0);
