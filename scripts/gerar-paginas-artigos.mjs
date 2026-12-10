@@ -127,11 +127,11 @@ const SEO_ARTIGOS = {
     relatedSlugs: ["por-que-a-acne-persiste", "acne-hormonal-feminina", "como-escolher-um-tratamento-para-melasma"],
   },
   "limpeza-de-pele-nanotecnologica-diferenca": {
-    title: "Limpeza de Pele Nanotecnológica | Especialista em Pele",
-    description: "Conheça a limpeza de pele profunda com técnica profissional, extração criteriosa e finalização nanotecnológica. Saiba mais sobre esse protocolo.",
+    title: "Limpeza de Pele Profunda e Nanotecnológica | Especialista em Pele",
+    description: "Entenda a limpeza de pele profunda e o protocolo nanotecnológico da Especialista em Pele, com atendimentos em Araruama e Copacabana.",
     imageAlt: "Limpeza de pele nanotecnológica com protocolo profissional de limpeza facial profunda.",
     treatment: { name: "Limpeza de pele", slug: "limpeza-de-pele" },
-    relatedSlugs: ["barreira-cutanea-danificada", "pele-seca-ou-desidratada", "por-que-a-acne-persiste"],
+    relatedSlugs: ["limpeza-de-pele-profunda-quando-fazer", "barreira-cutanea-danificada", "pele-seca-ou-desidratada"],
   },
   "limpeza-de-pele-profunda-quando-fazer": {
     description: "Saiba quando a limpeza de pele profunda pode ser indicada, quais são seus limites e como cuidar da pele após o procedimento.",
