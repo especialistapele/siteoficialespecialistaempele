@@ -161,7 +161,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
         if(!(price>=0&&commission>=0&&commission<=100&&acquisitionTotal>=0&&unitCost>=0&&lotCost>=0))return notify("Revise os valores de preço, comissão e custos.","erro");
         const fee=price*commission/100,net=price-fee,profit=net-unitCost;
         const previous=batch.commercial_plan||{},oldDirect=batch.direct_costs||{};
-        const commercial={...previous,sale_price_brl:price,partner_commission_percent:commission,partner_commission_brl:fee,manufacturer_net_brl:net,estimated_profit_per_unit_brl:profit,estimated_return_percent:unitCost?profit/unitCost*100:0,projection_10:{revenue_brl:price*10,commission_brl:fee*10,net_brl:net*10,direct_cost_brl:lotCost,profit_brl:net*10-lotCost}};
+        const commercial={...previous,sale_price_brl:price,partner_commission_percent:commission,partner_commission_brl:fee,manufacturer_net_brl:net,estimated_profit_per_unit_brl:profit,estimated_return_percent:unitCost?profit/unitCost*100:0,projection_10:{revenue_brl:price*10,commission_brl:fee*10,net_brl:net*10,direct_cost_brl:lotCost,profit_brl:net*10-lotCost},finance_history:[...(previous.finance_history||[]),{saved_at:new Date().toISOString(),previous:{sale_price_brl:previous.sale_price_brl??null,partner_commission_percent:previous.partner_commission_percent??null,acquisition_total_brl:batch.acquisition_costs?.total_brl??null,direct_cost_per_unit_brl:oldDirect.per_unit_brl??null,direct_cost_lot_brl:oldDirect.lot_10_units_brl??null},current:{sale_price_brl:price,partner_commission_percent:commission,acquisition_total_brl:acquisitionTotal,direct_cost_per_unit_brl:unitCost,direct_cost_lot_brl:lotCost}}]};
         const direct={...oldDirect,per_unit_brl:unitCost,lot_10_units_brl:lotCost};
         const acquisitionUpdated={...(batch.acquisition_costs||{}),total_brl:acquisitionTotal};
         const {error}=await supabase.from("lab_formulation_batches").update({commercial_plan:commercial,direct_costs:direct,acquisition_costs:acquisitionUpdated}).eq("id",batch.id);
@@ -173,7 +173,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
         ev.preventDefault();const d=getForm(ev.currentTarget);
         if(!canDecide)return notify("A decisão só pode ser registrada após os 6 dias e as duas avaliações concluídas.","erro");
         const previous=batch.commercial_plan||{};
-        const next={...previous,technical_decision:d.technical_decision||null,technical_decision_notes:d.technical_decision_notes||null,technical_decision_at:new Date().toISOString()};
+        const next={...previous,technical_decision:d.technical_decision||null,technical_decision_notes:d.technical_decision_notes||null,technical_decision_at:new Date().toISOString(),technical_decision_history:[...(previous.technical_decision_history||[]),{decision:previous.technical_decision||null,notes:previous.technical_decision_notes||null,recorded_at:previous.technical_decision_at||null},{decision:d.technical_decision||null,notes:d.technical_decision_notes||null,recorded_at:new Date().toISOString()}]};
         const saved=await supabase.from("lab_formulation_batches").update({commercial_plan:next}).eq("id",batch.id);
         if(saved.error)return notify("Não foi possível salvar a decisão: "+saved.error.message,"erro");
         notify("Decisão técnica registrada no histórico do lote.");
