@@ -8,7 +8,7 @@
     "removed": 404,
     "manual": 200
   },
-  "total": 127,
+  "total": 128,
   "items": [
     {
       "path": "blog/acantose-nigricans-dobras-pele.html",
@@ -18,7 +18,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/acantose-nigricans-dobras-pele.html",
       "redirect_to": null,
-      "sha256": "91a36f6242a78b2ad96128c55bb78ad556360e31abd6b0fa86fa8634e0f61bb8"
+      "sha256": "eb477e5674f0b582d94dcbf31c431d4be7c9b67716fc2fa93a207b1a242e867e"
     },
     {
       "path": "blog/acne-e-alimentacao.html",
@@ -28,7 +28,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/acne-e-alimentacao.html",
       "redirect_to": null,
-      "sha256": "89376bb50cb0492e0425a0bd04b32aa99d3f9cc56fb56e842e087abbbd038160"
+      "sha256": "f563a5763b0b9b982e50d8e5b12a044d0283ebefda99d7d94f157e9e08e32cc2"
     },
     {
       "path": "blog/acne-e-estresse.html",
@@ -58,7 +58,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/alimentos-para-pele-saudavel.html",
       "redirect_to": null,
-      "sha256": "3d193d8c3d032ee635f8a2b0035cd61e5e92884bf9722630b86bb473d36ed1a7"
+      "sha256": "8cd2a65ef7f133357a158805f1400592669c2b79f5cb8e2940670454f6a4dd3c"
     },
     {
       "path": "blog/alopecia-androgenetica-feminina.html",
@@ -118,7 +118,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/avaliacao-tratamento-corporal.html",
       "redirect_to": null,
-      "sha256": "4c07f6e26596acc386ca4f82bb67fc6110169b5beef648e6c26bdc35184f218e"
+      "sha256": "f0b990269ec4fa6ae7ddc19f375cd63d151fb30e47bd6d675e5c18a532416a6c"
     },
     {
       "path": "blog/barreira-cutanea-danificada.html",
@@ -128,7 +128,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/barreira-cutanea-danificada.html",
       "redirect_to": null,
-      "sha256": "303040459f98f6829b42693262c641f2c5c466a44facd722c66bca6b9b159ba7"
+      "sha256": "4ed125ae7be03077cf167197a83f38edbf87017d60965c7dad97e5ce04a98160"
     },
     {
       "path": "blog/celulite-coxas-gluteos-cuidados.html",
@@ -138,7 +138,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/celulite-coxas-gluteos-cuidados.html",
       "redirect_to": null,
-      "sha256": "0cdb2d9cf6d13f1ba84a2c7038c7e990d99baea87fec369858c4bfec3bc8073e"
+      "sha256": "23b29ae1a05bea41d64c73b9f320e28bbdcfb1aec77a92ae12fdd6f04520a597"
     },
     {
       "path": "blog/celulite-ou-flacidez-como-diferenciar.html",
@@ -148,7 +148,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/celulite-ou-flacidez-como-diferenciar.html",
       "redirect_to": null,
-      "sha256": "9bfa6196a0181a81999abf6453e6020f65b32e09bbacaa25523f179af87fd329"
+      "sha256": "5fadd5ee7a0ebc84c5049e45b11effff6df0d801ccd53665ecad08c8edf1bb58"
     },
     {
       "path": "blog/cicatrizes-apos-esporotricose.html",
@@ -158,7 +158,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/cicatrizes-apos-esporotricose.html",
       "redirect_to": null,
-      "sha256": "4428406676e3e7fcecf0d216b657cd7b2152612aa49867eace383317a3d84c51"
+      "sha256": "e03f745e53ca957f934ef951bae80a094ab72acfcd5f6ad78bfc3dc3a9183210"
     },
     {
       "path": "blog/clareamento-corporal-seguranca.html",
@@ -168,7 +168,17 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/clareamento-corporal-seguranca.html",
       "redirect_to": null,
-      "sha256": "38127ffd87e8f1ba37307250f4c263113a96995519bdc444b630d18532e93fbf"
+      "sha256": "04119a6379b2fcf959b06be950e498930520a9f706b2f25a2b362fe30b7e0b76"
+    },
+    {
+      "path": "blog/como-escolher-protetor-solar-para-melasma.html",
+      "url": "https://www.especialistaempele.com.br/blog/como-escolher-protetor-solar-para-melasma.html",
+      "id": "BLOG-000018",
+      "status": "published",
+      "http_status": 200,
+      "canonical": "https://www.especialistaempele.com.br/blog/como-escolher-protetor-solar-para-melasma.html",
+      "redirect_to": null,
+      "sha256": "f283643d7e82a1202a075aa0d617a821e3337a2c9577d1b64dbdeb5a200cd706"
     },
     {
       "path": "blog/como-escolher-um-tratamento-para-melasma.html",
@@ -188,7 +198,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/como-preparar-pele-tratamento-corporal.html",
       "redirect_to": null,
-      "sha256": "c661364cc011dc608d70475b82506f69f914b7dd638bda1e86500d6671910107"
+      "sha256": "b81c30c9c0d34c81764fcaac32d5d630d98fe0b144e4c3e21176dcdfbf00fe6d"
     },
     {
       "path": "blog/controle-da-oleosidade.html",
@@ -198,7 +208,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/controle-da-oleosidade.html",
       "redirect_to": null,
-      "sha256": "7f517c7d8daed9e107697686412688bf6e4d16d54392798bd161e692a8e95d5e"
+      "sha256": "b6b05e46cce41b8c09c023f3a134174b00d4e0e5ddfe4831e564924e4ea45f2c"
     },
     {
       "path": "blog/cuidados-pos-operatorio-estetico.html",
@@ -208,7 +218,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/cuidados-pos-operatorio-estetico.html",
       "redirect_to": null,
-      "sha256": "c07d0b65578bd59840dc22e8dd8c0ff16519da8df83c7dd2c7f351c727cd87d8"
+      "sha256": "7a925faa2e56f424834a9a9529c781f8ba46fb100d8416f0e93774e4f7cd138f"
     },
     {
       "path": "blog/definicao-corporal-resultados-realistas.html",
@@ -218,7 +228,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/definicao-corporal-resultados-realistas.html",
       "redirect_to": null,
-      "sha256": "e29b0a6deb4d1c156fe2ff3663fcfd326623608710f21ad2f75dea8e9631a931"
+      "sha256": "53ecbd1a3322b655b7581ef89978f0bf89983064a27f931e0cab68e8ec1d740c"
     },
     {
       "path": "blog/despigmentacao-sobrancelhas.html",
@@ -228,7 +238,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/despigmentacao-sobrancelhas.html",
       "redirect_to": null,
-      "sha256": "698001484c5302d187420b04f513d1cf05071eecaf7e08c8b75cd1ecf39c92aa"
+      "sha256": "3fe9f5d5fb85fe320fe3f187c89ccc0b95cd72d704ceb14127d54a39eb3e60e8"
     },
     {
       "path": "blog/efluvio-telogeno-homens.html",
@@ -248,7 +258,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/estrias-como-escolher-tratamento.html",
       "redirect_to": null,
-      "sha256": "c21c7e8d82c87920f76899bd121380e2a43e10b38f8d3b45cb3479602d60c2dc"
+      "sha256": "299f2d07fc28e048e8e3ad2975110ddb8386b66eb73f74d481087ff332fe9864"
     },
     {
       "path": "blog/estrias-vermelhas-ou-brancas.html",
@@ -258,7 +268,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/estrias-vermelhas-ou-brancas.html",
       "redirect_to": null,
-      "sha256": "af2fee40b98cf9eaeb9a3a9fa8c6db6a3c9b2b5a05593332f784fed6cb1f48b0"
+      "sha256": "cb1a5d67d4a8e1375ebac28db224f3811e79b6eaebe41bf63cc5142a785fc665"
     },
     {
       "path": "blog/flacidez-abdominal-ou-gordura-localizada.html",
@@ -268,7 +278,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/flacidez-abdominal-ou-gordura-localizada.html",
       "redirect_to": null,
-      "sha256": "b7d7cd0eeb140caabc6380038a8b7a7ef2073afcaa7b63487186084dfb6fc122"
+      "sha256": "35685739caf27e0f8ac8c988973e04203a0ca6d0c81bfa04723cc8d49111c12b"
     },
     {
       "path": "blog/flacidez-corporal-apos-emagrecimento.html",
@@ -278,7 +288,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/flacidez-corporal-apos-emagrecimento.html",
       "redirect_to": null,
-      "sha256": "94e167a31cab642cff3d39ecb4ceca6dd630495203bd47dc732a02b2fbbc1f54"
+      "sha256": "b81d2b58f9d702a2281887c59fb0291806eed43fdeb4771ce7513a2a7f9fc928"
     },
     {
       "path": "blog/flacidez-facial.html",
@@ -298,7 +308,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/gua-sha-facial-como-usar-cuidados.html",
       "redirect_to": null,
-      "sha256": "75a734322b28c5a7f1e9954e58d9fc5fc90c7f4ce27387256e545eb8ad49fb52"
+      "sha256": "2e6a9ab6c417c88ecfa5773a167f296e51377f3d3cc569716c7eb852f31ab096"
     },
     {
       "path": "blog/hiperpigmentacao.html",
@@ -308,7 +318,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/hiperpigmentacao.html",
       "redirect_to": null,
-      "sha256": "c14f3812ebcb2a1807ce6471d26690ac2791fae18a3becac4fe29f72355f16fd"
+      "sha256": "03c370b85efd104cf22373e8b19207eeeda4febedf1beb5094ed9b7e3995f296"
     },
     {
       "path": "blog/leucodermia-solar-manchas-brancas.html",
@@ -318,7 +328,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/leucodermia-solar-manchas-brancas.html",
       "redirect_to": null,
-      "sha256": "6bc4a6089b7af67372b7ead732e937f493f740d4b942122858debbcd33fd2464"
+      "sha256": "60ef7a992016b63ee022909c99a22888502e9427e42ef1cf900df819e132cc88"
     },
     {
       "path": "blog/limpeza-de-pele-nanotecnologica-diferenca.html",
@@ -348,7 +358,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/manchas-apos-picadas-corpo.html",
       "redirect_to": null,
-      "sha256": "53452e69024511126548942da724a19d01a6884fad8e50cb575fc6b3b1ffc0c0"
+      "sha256": "f3652dbb2999e966102a612927b96263ef5e8816eb4ad8c7e23446f4bd202b43"
     },
     {
       "path": "blog/manchas-faciais.html",
@@ -358,7 +368,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/manchas-faciais.html",
       "redirect_to": null,
-      "sha256": "594beabcdd13c9acc777e64bc01de962647c3e69a96962da2b5d54806db42aca"
+      "sha256": "6c9b7d2b3591bb6eef8b395d9a75b757c976f5d17529400f9c4d0c9b5b44c185"
     },
     {
       "path": "blog/manchas-solares-nas-maos.html",
@@ -368,7 +378,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/manchas-solares-nas-maos.html",
       "redirect_to": null,
-      "sha256": "d480c09288a58930b220f5390728011298d3003a952a490f339ca7d4e17b7d95"
+      "sha256": "89a1596677c9c5cd1fc287318126824aba096e2be58e57a3d8ae1e331a0d664e"
     },
     {
       "path": "blog/manchas-solares.html",
@@ -378,7 +388,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/manchas-solares.html",
       "redirect_to": null,
-      "sha256": "2ba7acb7d23df8e507150baa68c90841f03edfa7c4a3899daec12196442e5c1d"
+      "sha256": "e17eb7695eb7118c5a200f2396d6248cb75993d55b03c2f8a08f2bf5edd62597"
     },
     {
       "path": "blog/massagem-tuina-o-que-e-tecnicas-cuidados.html",
@@ -388,7 +398,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/massagem-tuina-o-que-e-tecnicas-cuidados.html",
       "redirect_to": null,
-      "sha256": "ceb051006b2d51099b8dc90e441eb46460edad93ed1069b70d5e057b4311fb89"
+      "sha256": "288e52dfeaf4ae61ec5a9b7195d2f34e38c1ba2ac539dc074518b747645caca1"
     },
     {
       "path": "blog/melasma-hormonal.html",
@@ -438,7 +448,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/moxabustao-o-que-e-como-funciona-cuidados.html",
       "redirect_to": null,
-      "sha256": "f79876ab7a916b8d28bb28b1aac147f4b3a5d52ce2d71893e7f4a233747cac70"
+      "sha256": "78dd62f886225b739c13be1199feebe873c1b2a57d328f8c7c560db298847098"
     },
     {
       "path": "blog/nutricao-deficiencias-queda-capilar.html",
@@ -458,7 +468,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/o-que-e-regeneracao-cutanea.html",
       "redirect_to": null,
-      "sha256": "33b1841d84025cb7fbe5570b2a59feb4e2eb9cd41676ec689f078c4e036a7b4f"
+      "sha256": "262d3514082a1c5988a94d7743ae956e8bfb6c672b83573c9164226a1db282ac"
     },
     {
       "path": "blog/pele-seca-ou-desidratada.html",
@@ -468,7 +478,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/pele-seca-ou-desidratada.html",
       "redirect_to": null,
-      "sha256": "875a8b75f08cc4269f6cad2deeae5c59a1e216a3368c17e3215c62bd9274c28b"
+      "sha256": "bca64d9eec90a9a9cd44adbb9bec00dde8798cef5b80d7d2b0819be51e6eb69b"
     },
     {
       "path": "blog/por-que-a-acne-persiste.html",
@@ -478,7 +488,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/por-que-a-acne-persiste.html",
       "redirect_to": null,
-      "sha256": "22567b86286364d4abab17a5e2d54d95443c6f6a3b1d4d1d2c537e1c104ba537"
+      "sha256": "fe33c6693a3db3a4fe4aa409d7fa10b87b32ecd9126018b6b3314554e67903aa"
     },
     {
       "path": "blog/queda-cabelo-menopausa.html",
@@ -528,7 +538,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/rejuvenescimento-maos-manchas-solares.html",
       "redirect_to": null,
-      "sha256": "6dd4fd7b04b5b63e7aaa2b75e0dcb7b2500bc745b71a42889c531f4976c2fc38"
+      "sha256": "1e8042660861cd671b0dee98b3e525dbbd52e04010f38796bee5b4b8fdf6d742"
     },
     {
       "path": "blog/tratamento-estrias-regiao-corporal.html",
@@ -538,7 +548,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/tratamento-estrias-regiao-corporal.html",
       "redirect_to": null,
-      "sha256": "80c14b1e0f86780d09a7927d239c8567807f2dc8e35849e27bafc3260488b420"
+      "sha256": "ab75a88e27c67f958e072fa2fd375edc245cc0ac903920d051b02bb017b34720"
     },
     {
       "path": "blog/tratamento-gordura-localizada.html",
@@ -548,7 +558,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/tratamento-gordura-localizada.html",
       "redirect_to": null,
-      "sha256": "f2f14ca4e3eb0807febeff292042b4e1d03d3bf8d08ec8cb578a8001f94d7809"
+      "sha256": "a067ce9769c660355fdd774070eaf9cb54369685b4e510fa75bfa286397cde31"
     },
     {
       "path": "blog/ventosaterapia-como-funciona-beneficios-cuidados.html",
@@ -558,7 +568,7 @@
       "http_status": 200,
       "canonical": "https://www.especialistaempele.com.br/blog/ventosaterapia-como-funciona-beneficios-cuidados.html",
       "redirect_to": null,
-      "sha256": "d89eb64cb3cab0ba43021e6723fe44d559684eed46798502aee2be33c2a071cc"
+      "sha256": "2a055a6ca2861cf038eb926f6ecdcc7660c1fae5b24fc2a5d4dba17f939c1a92"
     },
     {
       "path": "resultados/clareamento-de-axila-02.html",
@@ -1281,5 +1291,5 @@
       "sha256": "4be6a3d1232515e093641358858d2dfab3acb06f7921e4585a707c2ad3d7921a"
     }
   ],
-  "generated_at": "2026-12-10T12:41:37.752Z"
+  "generated_at": "2026-12-11T17:09:25.129Z"
 }
