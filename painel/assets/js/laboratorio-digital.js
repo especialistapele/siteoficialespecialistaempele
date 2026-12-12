@@ -1129,12 +1129,17 @@ let collectionRecord=null;
 let collectionFormulas=[];
 let collectionIngredients=[];
 let collectionMaterials=[];
-const labelOptions=[
- {id:"",name:"Não selecionada",cost:0},
- {id:"gold",name:"Dourada 5 × 3 cm",cost:59.99/230},
- {id:"white",name:"Branca 5 × 8 cm",cost:48/95},
- {id:"clear",name:"Transparente circular 5 × 5 cm",cost:53.60/140}
-];
+let labelOptions=[{id:"",name:"Não selecionada",cost:0}];
+function refreshCollectionLabelOptions(payload){
+ const items=payload.shared?.labels?.items||[];
+ const legacyIds={"dourada 5 3 cm":"gold","branca 5 8 cm":"white","transparente circular 5 5 cm":"clear"};
+ labelOptions=[{id:"",name:"Não selecionada",cost:0},...items.map((item,index)=>{
+  const id=item.id||legacyIds[normalizeName(item.name)]||("label-"+index);
+  item.id=id;
+  const quantity=Math.max(1,Number(item.quantity)||1),total=Number(item.total)||0;
+  return {id,name:item.name,cost:total/quantity};
+ })];
+}
 const normalizeName=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 function findCollectionMaterial(ingredient){
  const name=normalizeName(ingredient.ingredient_name_snapshot);
@@ -1200,8 +1205,10 @@ function secondaryPackagingBlock(settings,key,packCost=0,editable=false){
 function renderCollection(payload){
  const host=$("[data-collection-content]");if(!host)return;
  const products=payload.products||[],productTotal=products.reduce((s,p)=>s+Number(p.subtotal||0),0);
- const sharedTotal=Number(payload.shared?.equipment?.total||0)+Number(payload.shared?.labels?.total||0);
+ const sharedEquipment=payload.shared?.equipment||{},sharedLabels=payload.shared?.labels||{};
+ const sharedTotal=(sharedEquipment.items?.length?sharedEquipment.items.reduce((sum,item)=>sum+Number(item.total||0),0):Number(sharedEquipment.total||0))+(sharedLabels.items||[]).reduce((sum,item)=>sum+Number(item.total||0),0);
  $("[data-collection-products-total]").textContent=money(productTotal);$("[data-collection-shared-total]").textContent=money(sharedTotal);$("[data-collection-grand-total]").textContent=money(productTotal+sharedTotal);
+ refreshCollectionLabelOptions(payload);
  const settings=payload.costing_settings||{markup:400,labels:{},includeMassagePaper:false,vitaminEDensity:""};
  const markup=Number(settings.markup??400);
  const massage=getProduct(payload,"massagem"),butter=getProduct(payload,"manteiga"),deo=getProduct(payload,"desodorante");
@@ -1234,10 +1241,49 @@ function renderCollection(payload){
  const deoHtml='<section class="lab-detail" style="margin-top:12px"><h4>Fórmula unitária · Desodorante 50 g</h4>'+renderFormulaCostBlock(deo,deoFormula,settings,"deo")+'<div class="lab-form-grid"><div class="lab-field"><label>Tubo transparente</label><strong>'+money(deoPack)+'</strong></div><div class="lab-field"><label>Etiqueta</label><strong>'+money(deoLabel)+'</strong></div><div class="lab-field"><label>Frete rateado (10 tubos)</label><strong>'+money(deoFreight)+'</strong></div><div class="lab-field"><label>Custo dos ingredientes</label><strong>'+money(deoCalc.total)+(deoCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Custo direto calculado</label><strong>'+money(deoTotal)+(deoCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Preço sugerido ('+markup+'% sobre custo)</label><strong>'+money(deoTotal*(1+markup/100))+(deoCalc.complete?'':' · estimativa parcial')+'</strong></div></div><div class="lab-field" style="margin-top:10px"><label>Densidade da Vitamina E (g/mL), se confirmada na ficha técnica</label><input type="number" min="0.0001" step="0.0001" value="'+safe(settings.vitaminEDensity||"")+'" data-vitamin-e-density placeholder="Informe somente após confirmar"><small class="lab-muted">A fórmula usa 0,50 mL, mas o estoque está cadastrado em gramas. Sem densidade validada, esse ingrediente fica pendente e o preço não é apresentado como definitivo.</small></div></section>';
  const cards=products.map(p=>'<article class="lab-card" id="colecao-produto-'+safe(p.id)+'"><div class="lab-diary-heading"><div><h2><span aria-hidden="true" style="color:#987747;font-size:22px;margin-right:8px">'+safe(p.icon)+'</span>'+safe(p.name)+'</h2><p class="lab-muted">Compras e materiais vinculados a este produto.</p></div><span class="lab-chip">Subtotal de compras '+money(p.subtotal)+'</span></div>'+collectionTable(p.items||[])+'<form class="lab-form-grid" data-collection-note="'+safe(p.id)+'" style="margin-top:14px"><div class="lab-field full"><label>Anotações deste produto</label><textarea name="notes" maxlength="3000">'+safe(p.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form>'+(p.id==="massagem"?'<div class="lab-detail"><h3>Fórmula e custo por apresentação</h3>'+oilHtml+'<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" data-massage-paper '+(settings.includeMassagePaper?'checked':'')+'> Incluir embalagem de papel no custo de cada óleo ('+money(paperCost)+'/un.)</label>'+labelSelect(settings,"oil30")+labelSelect(settings,"oil60")+labelSelect(settings,"oil100")+labelSelect(settings,"oilPremium")+secondaryPackagingBlock(settings,"massagem",settings.includeMassagePaper?paperCost:0,false)+'</div>':p.id==="manteiga"?'<div class="lab-detail"><h3>Fórmula e custo por unidade</h3>'+butterHtml+labelSelect(settings,"butter")+secondaryPackagingBlock(settings,"butter",0,true)+'</div>':'<div class="lab-detail"><h3>Fórmula e custo por unidade</h3>'+deoHtml+labelSelect(settings,"deo")+secondaryPackagingBlock(settings,"deo",0,true)+'</div>')+'</article>').join("");
  const eq=payload.shared?.equipment||{},labels=payload.shared?.labels||{};
+ const equipmentItems=eq.items?.length?eq.items:[{id:"equipment-initial",name:eq.name||"Impressora",quantity:1,total:Number(eq.total)||0,purchase:"1 unidade"}];
+ const equipmentTotal=equipmentItems.reduce((sum,item)=>sum+Number(item.total||0),0);
+ const labelItems=labels.items||[],labelTotal=labelItems.reduce((sum,item)=>sum+Number(item.total||0),0);
+ const labelUnits=labelItems.reduce((sum,item)=>sum+Number(item.quantity||0),0);
  host.innerHTML='<div class="lab-card"><h2>Precificação da coleção</h2><p class="lab-muted">O acréscimo padrão é de 400% sobre o custo (custo × 5). Altere abaixo para simular outra margem de acréscimo. Taxas, mão de obra e impostos não entram automaticamente.</p><div class="lab-field" style="max-width:240px"><label>Acréscimo sobre o custo (%)</label><input type="number" min="0" step="1" value="'+markup+'" data-collection-markup></div></div>'+cards+
- '<article class="lab-card"><div class="lab-diary-heading"><div><h2>⌁ Equipamento compartilhado</h2><p class="lab-muted">Investimento separado dos custos diretos dos produtos.</p></div><span class="lab-chip">'+money(eq.total)+'</span></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Equipamento</th><th>Valor total</th><th>Contribuições</th></tr></thead><tbody><tr><td><strong>'+safe(eq.name||"Impressora")+'</strong></td><td>'+money(eq.total)+'</td><td>'+(eq.contributions||[]).map(c=>safe(c.name)+": "+money(c.amount)).join("<br>")+'</td></tr></tbody></table></div><form class="lab-form-grid" data-collection-note="equipment" style="margin-top:14px"><div class="lab-field full"><label>Anotações do equipamento</label><textarea name="notes" maxlength="3000">'+safe(eq.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>'+
- '<article class="lab-card"><div class="lab-diary-heading"><div><h2>▤ Etiquetas</h2><p class="lab-muted">Custo unitário calculado por modelo; selecione o modelo utilizado em cada produto acima.</p></div><span class="lab-chip">'+money(labels.total)+' · 465 unidades</span></div>'+collectionTable(labels.items||[])+'<form class="lab-form-grid" data-collection-note="labels" style="margin-top:14px"><div class="lab-field full"><label>Anotações das etiquetas</label><textarea name="notes" maxlength="3000">'+safe(labels.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>'+
+ '<article class="lab-card"><div class="lab-diary-heading"><div><h2>⌁ Equipamentos compartilhados</h2><p class="lab-muted">Investimentos separados dos custos diretos dos produtos.</p></div><span class="lab-chip">'+money(equipmentTotal)+'</span></div>'+collectionTable(equipmentItems.map(item=>({...item,purchase:item.purchase||((Number(item.quantity)||1)+" unidades")})))+'<form class="lab-form-grid" data-add-equipment style="margin-top:14px"><div class="lab-field"><label>Nome do equipamento</label><input name="name" required maxlength="120" placeholder="Ex.: Impressora térmica"></div><div class="lab-field"><label>Quantidade de unidades</label><input name="quantity" type="number" min="1" step="1" value="1" required></div><div class="lab-field"><label>Custo total da compra (R$)</label><input name="total" type="number" min="0.01" step="0.01" required></div><div class="lab-field"><label>Custo por unidade</label><output data-equipment-unit-cost>—</output></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">+ Adicionar equipamento</button></div></form><form class="lab-form-grid" data-collection-note="equipment" style="margin-top:14px"><div class="lab-field full"><label>Anotações dos equipamentos</label><textarea name="notes" maxlength="3000">'+safe(eq.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>'+
+ '<article class="lab-card"><div class="lab-diary-heading"><div><h2>▤ Etiquetas</h2><p class="lab-muted">Cadastre novos modelos; o custo unitário será calculado e a etiqueta aparecerá nos seletores de produtos e embalagens.</p></div><span class="lab-chip">'+money(labelTotal)+' · '+labelUnits+' unidades</span></div>'+collectionTable(labelItems)+'<form class="lab-form-grid" data-add-label style="margin-top:14px"><div class="lab-field"><label>Nome / identificação da etiqueta</label><input name="name" required maxlength="120" placeholder="Ex.: Dourada redonda 5 cm"></div><div class="lab-field"><label>Quantidade de unidades compradas</label><input name="quantity" type="number" min="1" step="1" value="1" required></div><div class="lab-field"><label>Custo total da compra (R$)</label><input name="total" type="number" min="0.01" step="0.01" required></div><div class="lab-field"><label>Custo por unidade</label><output data-label-unit-cost>—</output></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">+ Adicionar etiqueta</button></div></form><form class="lab-form-grid" data-collection-note="labels" style="margin-top:14px"><div class="lab-field full"><label>Anotações das etiquetas</label><textarea name="notes" maxlength="3000">'+safe(labels.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>'+
  '<article class="lab-card"><h2>Observações gerais da coleção</h2><form class="lab-form-grid" data-collection-note="general"><div class="lab-field full"><textarea name="notes" maxlength="3000">'+safe(payload.general_notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar observações gerais</button></div></form></article>';
+ const updateUnitPreview=(form,selector)=>{
+  const quantity=Number(form.elements.quantity.value),total=Number(form.elements.total.value);
+  const output=form.querySelector(selector);
+  if(output)output.textContent=quantity>0&&total>=0?money(total/quantity):"—";
+ };
+ const addLabelForm=host.querySelector("[data-add-label]");
+ if(addLabelForm){
+  ["input","change"].forEach(type=>addLabelForm.addEventListener(type,()=>updateUnitPreview(addLabelForm,"[data-label-unit-cost]")));
+  addLabelForm.addEventListener("submit",async event=>{
+   event.preventDefault();const name=addLabelForm.elements.name.value.trim(),quantity=Number(addLabelForm.elements.quantity.value),total=Number(addLabelForm.elements.total.value);
+   if(!name||!Number.isInteger(quantity)||quantity<1||!Number.isFinite(total)||total<=0)return show("Informe nome, quantidade válida e custo total maior que zero.","erro");
+   const next=JSON.parse(JSON.stringify(collectionRecord.payload||COLLECTION_DEFAULT));next.shared=next.shared||{};next.shared.labels=next.shared.labels||{items:[]};next.shared.labels.items=next.shared.labels.items||[];
+   next.shared.labels.items.push({id:"label-"+Date.now(),name,quantity,total,purchase:quantity+" unidades"});
+   next.shared.labels.total=next.shared.labels.items.reduce((sum,item)=>sum+Number(item.total||0),0);
+   const saved=await supabase.from("lab_collections").update({payload:next}).eq("id",collectionRecord.id).select("*").single();
+   if(saved.error)return show("Não foi possível cadastrar a etiqueta: "+saved.error.message,"erro");
+   collectionRecord=saved.data;renderCollection(saved.data.payload);show("Etiqueta cadastrada. Custo unitário: "+money(total/quantity)+".");
+  });
+ }
+ const addEquipmentForm=host.querySelector("[data-add-equipment]");
+ if(addEquipmentForm){
+  ["input","change"].forEach(type=>addEquipmentForm.addEventListener(type,()=>updateUnitPreview(addEquipmentForm,"[data-equipment-unit-cost]")));
+  addEquipmentForm.addEventListener("submit",async event=>{
+   event.preventDefault();const name=addEquipmentForm.elements.name.value.trim(),quantity=Number(addEquipmentForm.elements.quantity.value),total=Number(addEquipmentForm.elements.total.value);
+   if(!name||!Number.isInteger(quantity)||quantity<1||!Number.isFinite(total)||total<=0)return show("Informe nome, quantidade válida e custo total maior que zero.","erro");
+   const next=JSON.parse(JSON.stringify(collectionRecord.payload||COLLECTION_DEFAULT));next.shared=next.shared||{};next.shared.equipment=next.shared.equipment||{items:[]};
+   const shared=next.shared.equipment;
+   if(!Array.isArray(shared.items)||!shared.items.length)shared.items=[{id:"equipment-initial",name:shared.name||"Impressora",quantity:1,total:Number(shared.total)||0,purchase:"1 unidade"}];
+   shared.items.push({id:"equipment-"+Date.now(),name,quantity,total,purchase:quantity+" unidades"});
+   shared.total=shared.items.reduce((sum,item)=>sum+Number(item.total||0),0);
+   const saved=await supabase.from("lab_collections").update({payload:next}).eq("id",collectionRecord.id).select("*").single();
+   if(saved.error)return show("Não foi possível cadastrar o equipamento: "+saved.error.message,"erro");
+   collectionRecord=saved.data;renderCollection(saved.data.payload);show("Equipamento cadastrado. Custo por unidade: "+money(total/quantity)+".");
+  });
+ }
  host.querySelectorAll("[data-collection-note]").forEach(form=>form.addEventListener("submit",async event=>{
   event.preventDefault();const key=form.dataset.collectionNote,notes=form.elements.notes.value.trim();
   const next=JSON.parse(JSON.stringify(collectionRecord.payload||COLLECTION_DEFAULT));
