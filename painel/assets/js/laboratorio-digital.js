@@ -1082,6 +1082,77 @@ document.addEventListener("lab:experiments-refresh",async event=>{
   }catch(error){show("O experimento foi criado, mas a atualização da tela falhou: "+error.message,"erro");}
 });
 
+
+const COLLECTION_CODE="COLECAO-BOTANICA-2026-12";
+const COLLECTION_DEFAULT={
+ general_notes:"Coleção com três produtos: Óleo de Massagem Lavanda, Manteiga Ultra Nutrição — Cupuaçu e Desodorante — Cupuaçu, Lavanda e Baunilha. Valores registrados em 12/12/2026.",
+ products:[
+  {id:"massagem",name:"Óleo de Massagem Lavanda",icon:"✧",subtotal:324.55,notes:"Quatro apresentações de embalagem previstas. O frasco premium de 100 ml é separado do PET âmbar comum de 100 ml.",items:[
+   {name:"Óleo essencial de lavanda",purchase:"2 frascos",quantity:2,total:22},
+   {name:"Frasco de vidro âmbar 30 ml",purchase:"30 unidades",quantity:30,total:60.26},
+   {name:"Frasco PET âmbar 60 ml",purchase:"40 unidades",quantity:40,total:56},
+   {name:"Frasco PET âmbar 100 ml",purchase:"30 unidades",quantity:30,total:64.20},
+   {name:"Óleo-base",purchase:"1 litro",quantity:1,total:66},
+   {name:"Frasco premium 100 ml",purchase:"2 unidades",quantity:2,total:16.82},
+   {name:"Embalagem de papel",purchase:"20 unidades",quantity:20,total:39.27}
+  ]},
+  {id:"manteiga",name:"Manteiga Ultra Nutrição — Cupuaçu",icon:"❋",subtotal:157.36,notes:"Peso de referência informado para a fórmula: 48 g ou 48,5 g; manter como pendência de confirmação antes de fechar o custo por unidade. A embalagem comprada é tubo dourado de 50 g.",items:[
+   {name:"Bisnaga dourada 50 g",purchase:"10 unidades",quantity:10,total:39.38},
+   {name:"Manteiga de cupuaçu",purchase:"500 g",quantity:1,total:37.99},
+   {name:"Óleo de amêndoas doces",purchase:"500 ml",quantity:1,total:28.99},
+   {name:"Óleo essencial",purchase:"2 frascos de 10 ml",quantity:2,total:22},
+   {name:"Óleo de aloe vera",purchase:"100 ml",quantity:1,total:29}
+  ]},
+  {id:"desodorante",name:"Desodorante — Cupuaçu, Lavanda e Baunilha",icon:"✺",subtotal:170.79,notes:"Frete de R$ 16,79 incluído neste subtotal. Tubos transparentes: 10 unidades; este registro não efetua baixa de estoque ou envase.",items:[
+   {name:"Absoluto de baunilha",purchase:"1 frasco de 5 ml",quantity:1,total:39.99},
+   {name:"Tubo transparente 50 g",purchase:"10 unidades",quantity:10,total:23.63},
+   {name:"Cera de candelila",purchase:"100 g",quantity:1,total:16.37},
+   {name:"Hidróxido de magnésio",purchase:"100 g",quantity:1,total:32.57},
+   {name:"Tapioca puri",purchase:"100 g",quantity:1,total:21.46},
+   {name:"Vitamina E",purchase:"25 g",quantity:1,total:19.98},
+   {name:"Frete da compra",purchase:"1 cobrança",quantity:1,total:16.79}
+  ]}
+ ],
+ shared:{
+  equipment:{name:"Impressora",total:258.79,contributions:[{name:"Contribuição da mãe",amount:200},{name:"Contribuição da usuária",amount:58.79}],notes:"Equipamento compartilhado. Não ratear o valor integral automaticamente em um único produto."},
+  labels:{name:"Etiquetas",total:161.59,notes:"465 etiquetas no total, separadas por modelo.",items:[
+   {name:"Dourada 5 × 3 cm",purchase:"230 unidades",quantity:230,total:59.99},
+   {name:"Branca 5 × 8 cm",purchase:"95 unidades",quantity:95,total:48},
+   {name:"Transparente circular 5 × 5 cm",purchase:"140 unidades",quantity:140,total:53.60}
+  ]}
+ }
+};
+const money=value=>Number(value||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const collectionTable=items=>'<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Item / material</th><th>Apresentação comprada</th><th>Quantidade</th><th>Custo total</th><th>Custo por unidade comprada</th></tr></thead><tbody>'+items.map(item=>'<tr><td><strong>'+safe(item.name)+'</strong></td><td>'+safe(item.purchase)+'</td><td>'+safe(item.quantity)+'</td><td>'+money(item.total)+'</td><td>'+money(Number(item.total||0)/Math.max(1,Number(item.quantity||1)))+'</td></tr>').join("")+'</tbody></table></div>';
+let collectionRecord=null;
+function renderCollection(payload){
+ const host=$("[data-collection-content]");if(!host)return;
+ const products=payload.products||[],productTotal=products.reduce((s,p)=>s+Number(p.subtotal||0),0);
+ const sharedTotal=Number(payload.shared?.equipment?.total||0)+Number(payload.shared?.labels?.total||0);
+ $("[data-collection-products-total]").textContent=money(productTotal);$("[data-collection-shared-total]").textContent=money(sharedTotal);$("[data-collection-grand-total]").textContent=money(productTotal+sharedTotal);
+ const cards=products.map(p=>'<article class="lab-card" id="colecao-produto-'+safe(p.id)+'"><div class="lab-diary-heading"><div><h2><span aria-hidden="true" style="color:#987747;font-size:22px;margin-right:8px">'+safe(p.icon)+'</span>'+safe(p.name)+'</h2><p class="lab-muted">Compras e materiais vinculados a este produto.</p></div><span class="lab-chip">Subtotal '+money(p.subtotal)+'</span></div>'+collectionTable(p.items||[])+'<form class="lab-form-grid" data-collection-note="'+safe(p.id)+'" style="margin-top:14px"><div class="lab-field full"><label>Anotações deste produto</label><textarea name="notes" maxlength="3000">'+safe(p.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>').join("");
+ const eq=payload.shared?.equipment||{},labels=payload.shared?.labels||{};
+ host.innerHTML=cards+
+ '<article class="lab-card"><div class="lab-diary-heading"><div><h2>⌁ Equipamento compartilhado</h2><p class="lab-muted">Investimento separado dos custos diretos dos produtos.</p></div><span class="lab-chip">'+money(eq.total)+'</span></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Equipamento</th><th>Valor total</th><th>Contribuições</th></tr></thead><tbody><tr><td><strong>'+safe(eq.name||"Impressora")+'</strong></td><td>'+money(eq.total)+'</td><td>'+(eq.contributions||[]).map(c=>safe(c.name)+": "+money(c.amount)).join("<br>")+'</td></tr></tbody></table></div><form class="lab-form-grid" data-collection-note="equipment" style="margin-top:14px"><div class="lab-field full"><label>Anotações do equipamento</label><textarea name="notes" maxlength="3000">'+safe(eq.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>'+
+ '<article class="lab-card"><div class="lab-diary-heading"><div><h2>▤ Etiquetas</h2><p class="lab-muted">Controle separado por modelo, medida, quantidade e custo unitário.</p></div><span class="lab-chip">'+money(labels.total)+' · 465 unidades</span></div>'+collectionTable(labels.items||[])+'<form class="lab-form-grid" data-collection-note="labels" style="margin-top:14px"><div class="lab-field full"><label>Anotações das etiquetas</label><textarea name="notes" maxlength="3000">'+safe(labels.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>'+
+ '<article class="lab-card"><h2>Observações gerais da coleção</h2><form class="lab-form-grid" data-collection-note="general"><div class="lab-field full"><label>Registro geral</label><textarea name="notes" maxlength="5000">'+safe(payload.general_notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar observações gerais</button></div></form><p class="lab-muted" style="margin-top:12px">Compras dos produtos: '+money(productTotal)+' · Equipamento e etiquetas: '+money(sharedTotal)+' · Total geral: <strong>'+money(productTotal+sharedTotal)+'</strong>.</p></article>';
+ host.querySelectorAll("[data-collection-note]").forEach(form=>form.addEventListener("submit",async event=>{
+  event.preventDefault();const key=form.dataset.collectionNote,notes=form.elements.notes.value.trim();
+  const next=JSON.parse(JSON.stringify(collectionRecord.payload||COLLECTION_DEFAULT));
+  if(key==="general")next.general_notes=notes;else if(key==="equipment")next.shared.equipment.notes=notes;else if(key==="labels")next.shared.labels.notes=notes;else{const p=next.products.find(x=>x.id===key);if(p)p.notes=notes;}
+  const saved=await supabase.from("lab_collections").update({payload:next}).eq("id",collectionRecord.id).select("*").single();
+  if(saved.error){show("Não foi possível salvar as anotações: "+saved.error.message,"erro");return;}
+  collectionRecord=saved.data;renderCollection(saved.data.payload);show("Anotações salvas na Coleção.");
+ }));
+}
+async function loadCollection(){
+ const host=$("[data-collection-content]");if(!host)return;
+ const {data,error}=await supabase.from("lab_collections").select("*").eq("collection_code",COLLECTION_CODE).maybeSingle();if(error)throw error;
+ if(data){collectionRecord=data;renderCollection(data.payload||COLLECTION_DEFAULT);return;}
+ const inserted=await supabase.from("lab_collections").insert({collection_code:COLLECTION_CODE,name:"Coleção — Linha Botânica",description:"Registro de custos e compras dos três produtos, equipamento e etiquetas.",payload:COLLECTION_DEFAULT,created_by:contexto.session.user.id}).select("*").single();
+ if(inserted.error)throw inserted.error;collectionRecord=inserted.data;renderCollection(inserted.data.payload);
+}
+
 async function runStartupTask(label, task) {
   let timeoutId;
   try {
@@ -1112,6 +1183,7 @@ async function init() {
   const tasks = [
     ["matérias-primas e lotes", loadMaterials],
     ["equipamentos", loadEquipment],
+    ["coleção", loadCollection],
     ["movimentações de estoque", loadStockMovements],
     ["experimentos", loadExperiments],
     ["dashboard", loadDashboard],
