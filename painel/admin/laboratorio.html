@@ -40,6 +40,27 @@
 @media(max-width:520px){.lab-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px 0 24px}.lab-tab{min-height:82px;gap:7px}.lab-tab-icon{width:21px;height:21px;flex-basis:21px}}
 @media(prefers-reduced-motion:reduce){.lab-tab{transition:none}.lab-tab:hover{transform:none}}
 
+
+/* Coleção: painéis recolhíveis para reduzir a altura da página. */
+.lab-product-card,.lab-shared-card{padding:0;overflow:hidden}
+.lab-accordion,.lab-subaccordion{display:block}
+.lab-accordion>summary,.lab-subaccordion>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.lab-accordion>summary::-webkit-details-marker,.lab-subaccordion>summary::-webkit-details-marker{display:none}
+.lab-accordion>summary::before,.lab-subaccordion>summary::before{content:'+';display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#f4efe4;color:#8b6b35;font-size:22px;font-weight:500;line-height:1}
+.lab-accordion[open]>summary::before,.lab-subaccordion[open]>summary::before{content:'−'}
+.lab-accordion-summary{padding:17px 20px;min-height:66px}
+.lab-accordion-title{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;color:#29352f;min-width:0}
+.lab-product-icon{color:#987747;font-size:22px;flex:0 0 auto}
+.lab-accordion-meta{display:flex;align-items:center;gap:10px;margin-left:auto}
+.lab-accordion-hint{font-size:12px;color:#7b817b;font-weight:600;white-space:nowrap}
+.lab-accordion-content{padding:0 20px 20px;border-top:1px solid #eeeae1}
+.lab-subaccordion{border:1px solid #e6e2d8;border-radius:10px;margin:12px 0;background:#fff}
+.lab-subaccordion>summary{padding:12px 14px;font-size:14px;font-weight:700;color:#37423b}
+.lab-subaccordion>summary::before{flex-basis:26px;width:26px;height:26px;font-size:19px}
+.lab-subaccordion-content{padding:0 14px 14px;border-top:1px solid #f0eee8}
+.lab-subaccordion-content>.lab-form-grid{padding-top:12px}
+.lab-product-card+.lab-product-card,.lab-shared-card{margin-top:14px}
+@media(max-width:600px){.lab-accordion-summary{padding:14px}.lab-accordion-content{padding:0 14px 15px}.lab-accordion-meta{gap:6px}.lab-accordion-hint{font-size:11px}.lab-accordion-title{font-size:14px}.lab-accordion-meta .lab-chip{font-size:10px}}
 </style>
 
         <style>
@@ -465,6 +486,6 @@
     </div>
   </main>
 </div>
-<script type="module" src="/painel/assets/js/laboratorio-digital.js?v=20261212-embalagens-reutilizaveis-v1"></script>
+<script type="module" src="/painel/assets/js/laboratorio-digital.js?v=20261212-colecao-acordeoes-v1"></script>
 </body>
 </html>
