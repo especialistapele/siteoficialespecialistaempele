@@ -1122,20 +1122,110 @@ const COLLECTION_DEFAULT={
   ]}
  }
 };
+
 const money=value=>Number(value||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const collectionTable=items=>'<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Item / material</th><th>Apresentação comprada</th><th>Quantidade</th><th>Custo total</th><th>Custo por unidade comprada</th></tr></thead><tbody>'+items.map(item=>'<tr><td><strong>'+safe(item.name)+'</strong></td><td>'+safe(item.purchase)+'</td><td>'+safe(item.quantity)+'</td><td>'+money(item.total)+'</td><td>'+money(Number(item.total||0)/Math.max(1,Number(item.quantity||1)))+'</td></tr>').join("")+'</tbody></table></div>';
 let collectionRecord=null;
+let collectionFormulas=[];
+let collectionIngredients=[];
+let collectionMaterials=[];
+const labelOptions=[
+ {id:"",name:"Não selecionada",cost:0},
+ {id:"gold",name:"Dourada 5 × 3 cm",cost:59.99/230},
+ {id:"white",name:"Branca 5 × 8 cm",cost:48/95},
+ {id:"clear",name:"Transparente circular 5 × 5 cm",cost:53.60/140}
+];
+const normalizeName=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+function findCollectionMaterial(ingredient){
+ const name=normalizeName(ingredient.ingredient_name_snapshot);
+ if(ingredient.raw_material_id)return collectionMaterials.find(m=>m.id===ingredient.raw_material_id)||null;
+ if(name.includes("base vegetal")||name.includes("oleo neutro"))return collectionMaterials.find(m=>normalizeName(m.name).includes("oleo neutro"))||null;
+ if(name.includes("lavanda verdadeira")||name.includes("oleo essencial de lavanda"))return collectionMaterials.find(m=>normalizeName(m.name).includes("oleo essencial de lavanda"))||null;
+ if(name.includes("oleo de babosa")||name.includes("aloe vera"))return collectionMaterials.find(m=>normalizeName(m.name).includes("aloe vera"))||null;
+ if(name.includes("amendoas"))return collectionMaterials.find(m=>normalizeName(m.name).includes("amendoas doces"))||null;
+ if(name.includes("cup uacu")||name.includes("cupuaçu")||name.includes("cupua"))return collectionMaterials.find(m=>normalizeName(m.name).includes("cupua"))||null;
+ return collectionMaterials.find(m=>normalizeName(m.name)===name)||null;
+}
+function getFormula(code){
+ const rows=collectionFormulas.filter(f=>f.code===code).sort((a,b)=>b.version-a.version);
+ return rows[0]||null;
+}
+function formulaRows(formula){
+ return formula?collectionIngredients.filter(i=>i.formulation_id===formula.id).sort((a,b)=>a.sort_order-b.sort_order):[];
+}
+function ingredientUnitCost(ingredient,settings={}){
+ const material=findCollectionMaterial(ingredient);
+ if(!material||material.purchase_price==null||!(Number(material.purchase_pack_quantity)>0))return {cost:null,reason:"Preço de compra ou vínculo com estoque não disponível."};
+ const qty=Number(ingredient.quantity||0),unit=String(ingredient.unit||"").toLowerCase(),stockUnit=String(material.stock_unit||"").toLowerCase();
+ if(unit===stockUnit||(["ml","ml"].includes(unit)&&["ml","ml"].includes(stockUnit))||(["g"].includes(unit)&&["g"].includes(stockUnit))){
+  return {cost:qty*Number(material.purchase_price)/Number(material.purchase_pack_quantity),material};
+ }
+ if(normalizeName(ingredient.ingredient_name_snapshot).includes("vitamina e")&&unit==="ml"&&stockUnit==="g"&&Number(settings.vitaminEDensity)>0){
+  const grams=qty*Number(settings.vitaminEDensity);
+  return {cost:grams*Number(material.purchase_price)/Number(material.purchase_pack_quantity),material,converted:true};
+ }
+ return {cost:null,reason:"Unidade da fórmula ("+ingredient.unit+") diferente da unidade de compra ("+material.stock_unit+"); falta densidade/conversão validada.",material};
+}
+function calculateFormula(formula,settings={}){
+ const rows=formulaRows(formula);
+ let total=0,complete=rows.length>0;
+ const details=rows.map(ingredient=>{
+  const result=ingredientUnitCost(ingredient,settings);
+  if(result.cost==null)complete=false;else total+=result.cost;
+  return {...ingredient,cost:result.cost,material:result.material,reason:result.reason,converted:result.converted};
+ });
+ return {total,complete,details};
+}
+function getProduct(payload,id){return (payload.products||[]).find(p=>p.id===id)||{};}
+function unitPurchaseCost(product,match){const item=(product.items||[]).find(x=>normalizeName(x.name).includes(normalizeName(match)));return item?Number(item.total||0)/Math.max(1,Number(item.quantity||1)):0;}
+function selectedLabelCost(settings,key){const selected=labelOptions.find(x=>x.id===(settings.labels||{})[key]);return selected?.cost||0;}
+function renderFormulaCostBlock(product,formula,settings,variant){
+ const calc=calculateFormula(formula,settings);
+ const rows=calc.details.map((item,index)=>'<tr><td>'+safe(item.ingredient_name_snapshot)+'</td><td>'+safe(item.quantity)+' '+safe(item.unit)+'</td><td>'+(item.cost==null?'<span class="lab-chip">Pendente</span>':money(item.cost))+'</td><td>'+(item.reason?'<small class="lab-muted">'+safe(item.reason)+'</small>':item.converted?'<small class="lab-muted">Conversão por densidade informada</small>':'—')+'</td></tr>').join("");
+ return '<div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Ingrediente da fórmula unitária</th><th>Quantidade</th><th>Custo consumido</th><th>Conferência</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="lab-muted">Fórmula: '+safe(formula?.code||"Não localizada")+(formula?" · v"+formula.version+" · lote de referência "+safe(formula.target_batch_quantity)+" "+safe(formula.target_batch_unit):"")+'. A ficha é lida diretamente do Laboratório Digital; nenhuma baixa de estoque é realizada.</p>';
+}
+function labelSelect(settings,key){
+ const value=(settings.labels||{})[key]||"";
+ return '<label class="lab-field"><span>Modelo de etiqueta</span><select data-cost-label="'+safe(key)+'">'+labelOptions.map(x=>'<option value="'+safe(x.id)+'" '+(x.id===value?'selected':'')+'>'+safe(x.name)+(x.cost?' · '+money(x.cost)+'/un.':'')+'</option>').join("")+'</select></label>';
+}
 function renderCollection(payload){
  const host=$("[data-collection-content]");if(!host)return;
  const products=payload.products||[],productTotal=products.reduce((s,p)=>s+Number(p.subtotal||0),0);
  const sharedTotal=Number(payload.shared?.equipment?.total||0)+Number(payload.shared?.labels?.total||0);
  $("[data-collection-products-total]").textContent=money(productTotal);$("[data-collection-shared-total]").textContent=money(sharedTotal);$("[data-collection-grand-total]").textContent=money(productTotal+sharedTotal);
- const cards=products.map(p=>'<article class="lab-card" id="colecao-produto-'+safe(p.id)+'"><div class="lab-diary-heading"><div><h2><span aria-hidden="true" style="color:#987747;font-size:22px;margin-right:8px">'+safe(p.icon)+'</span>'+safe(p.name)+'</h2><p class="lab-muted">Compras e materiais vinculados a este produto.</p></div><span class="lab-chip">Subtotal '+money(p.subtotal)+'</span></div>'+collectionTable(p.items||[])+'<form class="lab-form-grid" data-collection-note="'+safe(p.id)+'" style="margin-top:14px"><div class="lab-field full"><label>Anotações deste produto</label><textarea name="notes" maxlength="3000">'+safe(p.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>').join("");
+ const settings=payload.costing_settings||{markup:400,labels:{},includeMassagePaper:false,vitaminEDensity:""};
+ const markup=Number(settings.markup??400);
+ const massage=getProduct(payload,"massagem"),butter=getProduct(payload,"manteiga"),deo=getProduct(payload,"desodorante");
+ const oilVariants=[
+  {key:"oil30",label:"Óleo de massagem · 30 ml",code:"FORM-LAV-030",pack:unitPurchaseCost(massage,"vidro âmbar 30 ml")},
+  {key:"oil60",label:"Óleo de massagem · 60 ml",code:"FORM-LAV-060",pack:unitPurchaseCost(massage,"pet âmbar 60 ml")},
+  {key:"oil100",label:"Óleo de massagem · 100 ml",code:"FORM-LAV-100",pack:unitPurchaseCost(massage,"pet âmbar 100 ml")},
+  {key:"oilPremium",label:"Óleo de massagem · 100 ml Premium",code:"FORM-LAV-100",pack:unitPurchaseCost(massage,"frasco premium 100 ml")}
+ ];
+ const paperCost=unitPurchaseCost(massage,"embalagem de papel");
+ const oilHtml=oilVariants.map(v=>{
+  const formula=getFormula(v.code),calc=calculateFormula(formula,settings),labelCost=selectedLabelCost(settings,v.key);
+  const packaging=v.pack+(settings.includeMassagePaper?paperCost:0);
+  const total=calc.total+packaging+labelCost;
+  const price=total*(1+markup/100);
+  const incomplete=!calc.complete;
+  return '<section class="lab-detail" style="margin-top:12px"><h4>'+safe(v.label)+'</h4>'+renderFormulaCostBlock(massage,formula,settings,v.key)+'<div class="lab-form-grid"><div class="lab-field"><label>Embalagem primária</label><strong>'+money(v.pack)+'</strong></div><div class="lab-field"><label>Etiqueta</label><strong>'+money(labelCost)+'</strong></div>'+(settings.includeMassagePaper?'<div class="lab-field"><label>Caixa de papel</label><strong>'+money(paperCost)+'</strong></div>':'')+'<div class="lab-field"><label>Custo de fórmula</label><strong>'+money(calc.total)+(incomplete?' · parcial':'')+'</strong></div><div class="lab-field"><label>Custo direto calculado</label><strong>'+money(total)+'</strong></div><div class="lab-field"><label>Preço sugerido ('+markup+'% sobre custo)</label><strong>'+(incomplete?'Aguardando custo completo':money(price))+'</strong></div></div>'+(incomplete?'<p class="lab-muted">O custo/preço é parcial porque há ingrediente sem preço/unidade compatível.</p>':'')+'</section>';
+ }).join("");
+ const butterFormula=getFormula("FORM-MUNCL-20261207"),butterCalc=calculateFormula(butterFormula,settings);
+ const butterPack=unitPurchaseCost(butter,"bisnaga dourada 50 g"),butterLabel=selectedLabelCost(settings,"butter");
+ const butterTotal=butterCalc.total+butterPack+butterLabel;
+ const butterHtml='<section class="lab-detail" style="margin-top:12px"><h4>Fórmula unitária · Manteiga Ultra Nutrição</h4>'+renderFormulaCostBlock(butter,butterFormula,settings,"butter")+'<div class="lab-form-grid"><div class="lab-field"><label>Bisnaga dourada 50 g</label><strong>'+money(butterPack)+'</strong></div><div class="lab-field"><label>Etiqueta</label><strong>'+money(butterLabel)+'</strong></div><div class="lab-field"><label>Custo dos ingredientes</label><strong>'+money(butterCalc.total)+'</strong></div><div class="lab-field"><label>Custo direto calculado</label><strong>'+money(butterTotal)+(butterCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Preço sugerido ('+markup+'% sobre custo)</label><strong>'+(butterCalc.complete?money(butterTotal*(1+markup/100)):'Aguardando custo completo')+'</strong></div></div><p class="lab-muted">Usando a versão mais recente cadastrada (v'+safe(butterFormula?.version||"—")+'). A composição combina g e mL; o custo é somado por unidade de compra, sem presumir conversão entre massa e volume. Confirme também o rendimento final real.</p></section>';
+ const deoFormula=getFormula("FORM-DES-LAV-BAUN-20261210"),deoCalc=calculateFormula(deoFormula,settings);
+ const deoPack=unitPurchaseCost(deo,"tubo transparente 50 g"),deoLabel=selectedLabelCost(settings,"deo");
+ const deoFreight=16.79/10;
+ const deoTotal=deoCalc.total+deoPack+deoLabel+deoFreight;
+ const deoHtml='<section class="lab-detail" style="margin-top:12px"><h4>Fórmula unitária · Desodorante 50 g</h4>'+renderFormulaCostBlock(deo,deoFormula,settings,"deo")+'<div class="lab-form-grid"><div class="lab-field"><label>Tubo transparente</label><strong>'+money(deoPack)+'</strong></div><div class="lab-field"><label>Etiqueta</label><strong>'+money(deoLabel)+'</strong></div><div class="lab-field"><label>Frete rateado (10 tubos)</label><strong>'+money(deoFreight)+'</strong></div><div class="lab-field"><label>Custo dos ingredientes</label><strong>'+money(deoCalc.total)+(deoCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Custo direto calculado</label><strong>'+money(deoTotal)+(deoCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Preço sugerido ('+markup+'% sobre custo)</label><strong>'+(deoCalc.complete?money(deoTotal*(1+markup/100)):'Aguardando custo completo')+'</strong></div></div><div class="lab-field" style="margin-top:10px"><label>Densidade da Vitamina E (g/mL), se confirmada na ficha técnica</label><input type="number" min="0.0001" step="0.0001" value="'+safe(settings.vitaminEDensity||"")+'" data-vitamin-e-density placeholder="Informe somente após confirmar"><small class="lab-muted">A fórmula usa 0,50 mL, mas o estoque está cadastrado em gramas. Sem densidade validada, esse ingrediente fica pendente e o preço não é apresentado como definitivo.</small></div></section>';
+ const cards=products.map(p=>'<article class="lab-card" id="colecao-produto-'+safe(p.id)+'"><div class="lab-diary-heading"><div><h2><span aria-hidden="true" style="color:#987747;font-size:22px;margin-right:8px">'+safe(p.icon)+'</span>'+safe(p.name)+'</h2><p class="lab-muted">Compras e materiais vinculados a este produto.</p></div><span class="lab-chip">Subtotal de compras '+money(p.subtotal)+'</span></div>'+collectionTable(p.items||[])+'<form class="lab-form-grid" data-collection-note="'+safe(p.id)+'" style="margin-top:14px"><div class="lab-field full"><label>Anotações deste produto</label><textarea name="notes" maxlength="3000">'+safe(p.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form>'+(p.id==="massagem"?'<div class="lab-detail"><h3>Fórmula e custo por apresentação</h3>'+oilHtml+'<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" data-massage-paper '+(settings.includeMassagePaper?'checked':'')+'> Incluir embalagem de papel no custo de cada óleo ('+money(paperCost)+'/un.)</label>'+labelSelect(settings,"oil30")+labelSelect(settings,"oil60")+labelSelect(settings,"oil100")+labelSelect(settings,"oilPremium")+'</div>':p.id==="manteiga"?'<div class="lab-detail"><h3>Fórmula e custo por unidade</h3>'+butterHtml+labelSelect(settings,"butter")+'</div>':'<div class="lab-detail"><h3>Fórmula e custo por unidade</h3>'+deoHtml+labelSelect(settings,"deo")+'</div>')+'</article>').join("");
  const eq=payload.shared?.equipment||{},labels=payload.shared?.labels||{};
- host.innerHTML=cards+
+ host.innerHTML='<div class="lab-card"><h2>Precificação da coleção</h2><p class="lab-muted">O acréscimo padrão é de 400% sobre o custo (custo × 5). Altere abaixo para simular outra margem de acréscimo. Taxas, mão de obra e impostos não entram automaticamente.</p><div class="lab-field" style="max-width:240px"><label>Acréscimo sobre o custo (%)</label><input type="number" min="0" step="1" value="'+markup+'" data-collection-markup></div></div>'+cards+
  '<article class="lab-card"><div class="lab-diary-heading"><div><h2>⌁ Equipamento compartilhado</h2><p class="lab-muted">Investimento separado dos custos diretos dos produtos.</p></div><span class="lab-chip">'+money(eq.total)+'</span></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Equipamento</th><th>Valor total</th><th>Contribuições</th></tr></thead><tbody><tr><td><strong>'+safe(eq.name||"Impressora")+'</strong></td><td>'+money(eq.total)+'</td><td>'+(eq.contributions||[]).map(c=>safe(c.name)+": "+money(c.amount)).join("<br>")+'</td></tr></tbody></table></div><form class="lab-form-grid" data-collection-note="equipment" style="margin-top:14px"><div class="lab-field full"><label>Anotações do equipamento</label><textarea name="notes" maxlength="3000">'+safe(eq.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>'+
- '<article class="lab-card"><div class="lab-diary-heading"><div><h2>▤ Etiquetas</h2><p class="lab-muted">Controle separado por modelo, medida, quantidade e custo unitário.</p></div><span class="lab-chip">'+money(labels.total)+' · 465 unidades</span></div>'+collectionTable(labels.items||[])+'<form class="lab-form-grid" data-collection-note="labels" style="margin-top:14px"><div class="lab-field full"><label>Anotações das etiquetas</label><textarea name="notes" maxlength="3000">'+safe(labels.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>'+
- '<article class="lab-card"><h2>Observações gerais da coleção</h2><form class="lab-form-grid" data-collection-note="general"><div class="lab-field full"><label>Registro geral</label><textarea name="notes" maxlength="5000">'+safe(payload.general_notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar observações gerais</button></div></form><p class="lab-muted" style="margin-top:12px">Compras dos produtos: '+money(productTotal)+' · Equipamento e etiquetas: '+money(sharedTotal)+' · Total geral: <strong>'+money(productTotal+sharedTotal)+'</strong>.</p></article>';
+ '<article class="lab-card"><div class="lab-diary-heading"><div><h2>▤ Etiquetas</h2><p class="lab-muted">Custo unitário calculado por modelo; selecione o modelo utilizado em cada produto acima.</p></div><span class="lab-chip">'+money(labels.total)+' · 465 unidades</span></div>'+collectionTable(labels.items||[])+'<form class="lab-form-grid" data-collection-note="labels" style="margin-top:14px"><div class="lab-field full"><label>Anotações das etiquetas</label><textarea name="notes" maxlength="3000">'+safe(labels.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>'+
+ '<article class="lab-card"><h2>Observações gerais da coleção</h2><form class="lab-form-grid" data-collection-note="general"><div class="lab-field full"><textarea name="notes" maxlength="3000">'+safe(payload.general_notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar observações gerais</button></div></form></article>';
  host.querySelectorAll("[data-collection-note]").forEach(form=>form.addEventListener("submit",async event=>{
   event.preventDefault();const key=form.dataset.collectionNote,notes=form.elements.notes.value.trim();
   const next=JSON.parse(JSON.stringify(collectionRecord.payload||COLLECTION_DEFAULT));
@@ -1144,13 +1234,40 @@ function renderCollection(payload){
   if(saved.error){show("Não foi possível salvar as anotações: "+saved.error.message,"erro");return;}
   collectionRecord=saved.data;renderCollection(saved.data.payload);show("Anotações salvas na Coleção.");
  }));
+ const persistSettings=async patch=>{
+  const next=JSON.parse(JSON.stringify(collectionRecord.payload||COLLECTION_DEFAULT));
+  next.costing_settings={...(next.costing_settings||{markup:400,labels:{},includeMassagePaper:false}),...patch};
+  const saved=await supabase.from("lab_collections").update({payload:next}).eq("id",collectionRecord.id).select("*").single();
+  if(saved.error){show("Não foi possível salvar a configuração de custos: "+saved.error.message,"erro");return;}
+  collectionRecord=saved.data;renderCollection(saved.data.payload);show("Configuração de custos salva.");
+ };
+ host.querySelector("[data-collection-markup]")?.addEventListener("change",e=>persistSettings({markup:Math.max(0,Number(e.target.value)||0)}));
+ host.querySelector("[data-vitamin-e-density]")?.addEventListener("change",e=>persistSettings({vitaminEDensity:e.target.value?Number(e.target.value):""}));
+ host.querySelector("[data-massage-paper]")?.addEventListener("change",e=>persistSettings({includeMassagePaper:e.target.checked}));
+ host.querySelectorAll("[data-cost-label]").forEach(el=>el.addEventListener("change",e=>{
+  const labels={...(collectionRecord.payload?.costing_settings?.labels||{}),[e.target.dataset.costLabel]:e.target.value};
+  persistSettings({labels});
+ }));
 }
 async function loadCollection(){
  const host=$("[data-collection-content]");if(!host)return;
  const {data,error}=await supabase.from("lab_collections").select("*").eq("collection_code",COLLECTION_CODE).maybeSingle();if(error)throw error;
- if(data){collectionRecord=data;renderCollection(data.payload||COLLECTION_DEFAULT);return;}
- const inserted=await supabase.from("lab_collections").insert({collection_code:COLLECTION_CODE,name:"Coleção — Linha Botânica",description:"Registro de custos e compras dos três produtos, equipamento e etiquetas.",payload:COLLECTION_DEFAULT,created_by:contexto.session.user.id}).select("*").single();
- if(inserted.error)throw inserted.error;collectionRecord=inserted.data;renderCollection(inserted.data.payload);
+ if(data){collectionRecord=data;}else{
+  const inserted=await supabase.from("lab_collections").insert({collection_code:COLLECTION_CODE,name:"Coleção — Linha Botânica",description:"Registro de custos e compras dos três produtos, equipamento e etiquetas.",payload:COLLECTION_DEFAULT,created_by:contexto.session.user.id}).select("*").single();
+  if(inserted.error)throw inserted.error;collectionRecord=inserted.data;
+ }
+ const [formulasRes,materialsRes]=await Promise.all([
+  supabase.from("lab_formulations").select("*").in("code",["FORM-DES-LAV-BAUN-20261210","FORM-MUNCL-20261207","FORM-LAV-030","FORM-LAV-060","FORM-LAV-100"]),
+  supabase.from("lab_raw_materials").select("id,name,stock_unit,purchase_price,purchase_pack_quantity").eq("active",true)
+ ]);
+ if(formulasRes.error)throw formulasRes.error;if(materialsRes.error)throw materialsRes.error;
+ collectionFormulas=formulasRes.data||[];collectionMaterials=materialsRes.data||[];
+ const ids=collectionFormulas.map(x=>x.id);
+ if(ids.length){
+  const ingredientsRes=await supabase.from("lab_formulation_ingredients").select("*").in("formulation_id",ids).order("sort_order");
+  if(ingredientsRes.error)throw ingredientsRes.error;collectionIngredients=ingredientsRes.data||[];
+ }
+ renderCollection(collectionRecord.payload||COLLECTION_DEFAULT);
 }
 
 async function runStartupTask(label, task) {
