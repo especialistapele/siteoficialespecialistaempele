@@ -1188,6 +1188,15 @@ function labelSelect(settings,key){
  const value=(settings.labels||{})[key]||"";
  return '<label class="lab-field"><span>Modelo de etiqueta</span><select data-cost-label="'+safe(key)+'">'+labelOptions.map(x=>'<option value="'+safe(x.id)+'" '+(x.id===value?'selected':'')+'>'+safe(x.name)+(x.cost?' · '+money(x.cost)+'/un.':'')+'</option>').join("")+'</select></label>';
 }
+function secondaryLabelCost(settings,key){
+ const selected=(settings.secondaryLabels||{})[key]||{};
+ return selectedLabelCost({labels:selected},"front")+selectedLabelCost({labels:selected},"back");
+}
+function secondaryPackagingBlock(settings,key,packCost=0,editable=false){
+ const selected=(settings.secondaryLabels||{})[key]||{};
+ const select=(side,label)=>'<label class="lab-field"><span>'+label+'</span><select data-secondary-label="'+safe(key)+'" data-side="'+side+'">'+labelOptions.map(x=>'<option value="'+safe(x.id)+'" '+(x.id===(selected[side]||"")?'selected':'')+'>'+safe(x.name)+(x.cost?' · '+money(x.cost)+'/un.':'')+'</option>').join("")+'</select></label>';
+ return '<div class="lab-detail" style="margin-top:12px"><h4>Embalagem secundária · papel</h4><p class="lab-muted">Escolha uma etiqueta para a frente e outra para o verso. A configuração é independente da etiqueta aplicada no frasco ou tubo.</p><div class="lab-form-grid">'+select("front","Etiqueta frontal")+select("back","Etiqueta traseira")+(editable?'<label class="lab-field"><span>Custo unitário da embalagem de papel (R$)</span><input type="number" min="0" step="0.01" value="'+safe((settings.secondaryPackagingCost||{})[key]??0)+'" data-secondary-pack-cost="'+safe(key)+'"></label>':'<div class="lab-field"><span>Custo da embalagem de papel</span><strong>'+money(packCost)+'</strong></div>')+'<div class="lab-field"><span>Custo das etiquetas externas</span><strong>'+money(secondaryLabelCost(settings,key))+'</strong></div><div class="lab-field"><span>Total da embalagem secundária</span><strong>'+money((editable?Number((settings.secondaryPackagingCost||{})[key]||0):packCost)+secondaryLabelCost(settings,key))+'</strong></div></div></div>';
+}
 function renderCollection(payload){
  const host=$("[data-collection-content]");if(!host)return;
  const products=payload.products||[],productTotal=products.reduce((s,p)=>s+Number(p.subtotal||0),0);
@@ -1205,7 +1214,8 @@ function renderCollection(payload){
  const paperCost=unitPurchaseCost(massage,"embalagem de papel");
  const oilHtml=oilVariants.map(v=>{
   const formula=getFormula(v.code),calc=calculateFormula(formula,settings),labelCost=selectedLabelCost(settings,v.key);
-  const packaging=v.pack+(settings.includeMassagePaper?paperCost:0);
+  const secondaryCost=(settings.includeMassagePaper?paperCost:0)+secondaryLabelCost(settings,"massagem");
+  const packaging=v.pack+secondaryCost;
   const total=calc.total+packaging+labelCost;
   const price=total*(1+markup/100);
   const incomplete=!calc.complete;
@@ -1213,14 +1223,16 @@ function renderCollection(payload){
  }).join("");
  const butterFormula=getFormula("FORM-MUNCL-20261207"),butterCalc=calculateFormula(butterFormula,settings);
  const butterPack=unitPurchaseCost(butter,"bisnaga dourada 50 g"),butterLabel=selectedLabelCost(settings,"butter");
- const butterTotal=butterCalc.total+butterPack+butterLabel;
+ const butterSecondaryCost=Number((settings.secondaryPackagingCost||{}).butter||0)+secondaryLabelCost(settings,"butter");
+ const butterTotal=butterCalc.total+butterPack+butterLabel+butterSecondaryCost;
  const butterHtml='<section class="lab-detail" style="margin-top:12px"><h4>Fórmula unitária · Manteiga Ultra Nutrição</h4>'+renderFormulaCostBlock(butter,butterFormula,settings,"butter")+'<div class="lab-form-grid"><div class="lab-field"><label>Bisnaga dourada 50 g</label><strong>'+money(butterPack)+'</strong></div><div class="lab-field"><label>Etiqueta</label><strong>'+money(butterLabel)+'</strong></div><div class="lab-field"><label>Custo dos ingredientes</label><strong>'+money(butterCalc.total)+'</strong></div><div class="lab-field"><label>Custo direto calculado</label><strong>'+money(butterTotal)+(butterCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Preço sugerido ('+markup+'% sobre custo)</label><strong>'+money(butterTotal*(1+markup/100))+(butterCalc.complete?'':' · estimativa parcial')+'</strong></div></div><p class="lab-muted">Usando a versão mais recente cadastrada (v'+safe(butterFormula?.version||"—")+'). A composição combina g e mL; o custo é somado por unidade de compra, sem presumir conversão entre massa e volume. Confirme também o rendimento final real.</p></section>';
  const deoFormula=getFormula("FORM-DES-LAV-BAUN-20261210"),deoCalc=calculateFormula(deoFormula,settings);
  const deoPack=unitPurchaseCost(deo,"tubo transparente 50 g"),deoLabel=selectedLabelCost(settings,"deo");
  const deoFreight=16.79/10;
- const deoTotal=deoCalc.total+deoPack+deoLabel+deoFreight;
+ const deoSecondaryCost=Number((settings.secondaryPackagingCost||{}).deo||0)+secondaryLabelCost(settings,"deo");
+ const deoTotal=deoCalc.total+deoPack+deoLabel+deoFreight+deoSecondaryCost;
  const deoHtml='<section class="lab-detail" style="margin-top:12px"><h4>Fórmula unitária · Desodorante 50 g</h4>'+renderFormulaCostBlock(deo,deoFormula,settings,"deo")+'<div class="lab-form-grid"><div class="lab-field"><label>Tubo transparente</label><strong>'+money(deoPack)+'</strong></div><div class="lab-field"><label>Etiqueta</label><strong>'+money(deoLabel)+'</strong></div><div class="lab-field"><label>Frete rateado (10 tubos)</label><strong>'+money(deoFreight)+'</strong></div><div class="lab-field"><label>Custo dos ingredientes</label><strong>'+money(deoCalc.total)+(deoCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Custo direto calculado</label><strong>'+money(deoTotal)+(deoCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Preço sugerido ('+markup+'% sobre custo)</label><strong>'+money(deoTotal*(1+markup/100))+(deoCalc.complete?'':' · estimativa parcial')+'</strong></div></div><div class="lab-field" style="margin-top:10px"><label>Densidade da Vitamina E (g/mL), se confirmada na ficha técnica</label><input type="number" min="0.0001" step="0.0001" value="'+safe(settings.vitaminEDensity||"")+'" data-vitamin-e-density placeholder="Informe somente após confirmar"><small class="lab-muted">A fórmula usa 0,50 mL, mas o estoque está cadastrado em gramas. Sem densidade validada, esse ingrediente fica pendente e o preço não é apresentado como definitivo.</small></div></section>';
- const cards=products.map(p=>'<article class="lab-card" id="colecao-produto-'+safe(p.id)+'"><div class="lab-diary-heading"><div><h2><span aria-hidden="true" style="color:#987747;font-size:22px;margin-right:8px">'+safe(p.icon)+'</span>'+safe(p.name)+'</h2><p class="lab-muted">Compras e materiais vinculados a este produto.</p></div><span class="lab-chip">Subtotal de compras '+money(p.subtotal)+'</span></div>'+collectionTable(p.items||[])+'<form class="lab-form-grid" data-collection-note="'+safe(p.id)+'" style="margin-top:14px"><div class="lab-field full"><label>Anotações deste produto</label><textarea name="notes" maxlength="3000">'+safe(p.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form>'+(p.id==="massagem"?'<div class="lab-detail"><h3>Fórmula e custo por apresentação</h3>'+oilHtml+'<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" data-massage-paper '+(settings.includeMassagePaper?'checked':'')+'> Incluir embalagem de papel no custo de cada óleo ('+money(paperCost)+'/un.)</label>'+labelSelect(settings,"oil30")+labelSelect(settings,"oil60")+labelSelect(settings,"oil100")+labelSelect(settings,"oilPremium")+'</div>':p.id==="manteiga"?'<div class="lab-detail"><h3>Fórmula e custo por unidade</h3>'+butterHtml+labelSelect(settings,"butter")+'</div>':'<div class="lab-detail"><h3>Fórmula e custo por unidade</h3>'+deoHtml+labelSelect(settings,"deo")+'</div>')+'</article>').join("");
+ const cards=products.map(p=>'<article class="lab-card" id="colecao-produto-'+safe(p.id)+'"><div class="lab-diary-heading"><div><h2><span aria-hidden="true" style="color:#987747;font-size:22px;margin-right:8px">'+safe(p.icon)+'</span>'+safe(p.name)+'</h2><p class="lab-muted">Compras e materiais vinculados a este produto.</p></div><span class="lab-chip">Subtotal de compras '+money(p.subtotal)+'</span></div>'+collectionTable(p.items||[])+'<form class="lab-form-grid" data-collection-note="'+safe(p.id)+'" style="margin-top:14px"><div class="lab-field full"><label>Anotações deste produto</label><textarea name="notes" maxlength="3000">'+safe(p.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form>'+(p.id==="massagem"?'<div class="lab-detail"><h3>Fórmula e custo por apresentação</h3>'+oilHtml+'<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" data-massage-paper '+(settings.includeMassagePaper?'checked':'')+'> Incluir embalagem de papel no custo de cada óleo ('+money(paperCost)+'/un.)</label>'+labelSelect(settings,"oil30")+labelSelect(settings,"oil60")+labelSelect(settings,"oil100")+labelSelect(settings,"oilPremium")+secondaryPackagingBlock(settings,"massagem",paperCost,false)+'</div>':p.id==="manteiga"?'<div class="lab-detail"><h3>Fórmula e custo por unidade</h3>'+butterHtml+labelSelect(settings,"butter")+secondaryPackagingBlock(settings,"butter",0,true)+'</div>':'<div class="lab-detail"><h3>Fórmula e custo por unidade</h3>'+deoHtml+labelSelect(settings,"deo")+secondaryPackagingBlock(settings,"deo",0,true)+'</div>')+'</article>').join("");
  const eq=payload.shared?.equipment||{},labels=payload.shared?.labels||{};
  host.innerHTML='<div class="lab-card"><h2>Precificação da coleção</h2><p class="lab-muted">O acréscimo padrão é de 400% sobre o custo (custo × 5). Altere abaixo para simular outra margem de acréscimo. Taxas, mão de obra e impostos não entram automaticamente.</p><div class="lab-field" style="max-width:240px"><label>Acréscimo sobre o custo (%)</label><input type="number" min="0" step="1" value="'+markup+'" data-collection-markup></div></div>'+cards+
  '<article class="lab-card"><div class="lab-diary-heading"><div><h2>⌁ Equipamento compartilhado</h2><p class="lab-muted">Investimento separado dos custos diretos dos produtos.</p></div><span class="lab-chip">'+money(eq.total)+'</span></div><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Equipamento</th><th>Valor total</th><th>Contribuições</th></tr></thead><tbody><tr><td><strong>'+safe(eq.name||"Impressora")+'</strong></td><td>'+money(eq.total)+'</td><td>'+(eq.contributions||[]).map(c=>safe(c.name)+": "+money(c.amount)).join("<br>")+'</td></tr></tbody></table></div><form class="lab-form-grid" data-collection-note="equipment" style="margin-top:14px"><div class="lab-field full"><label>Anotações do equipamento</label><textarea name="notes" maxlength="3000">'+safe(eq.notes||"")+'</textarea></div><div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Salvar anotações</button></div></form></article>'+
@@ -1247,6 +1259,16 @@ function renderCollection(payload){
  host.querySelectorAll("[data-cost-label]").forEach(el=>el.addEventListener("change",e=>{
   const labels={...(collectionRecord.payload?.costing_settings?.labels||{}),[e.target.dataset.costLabel]:e.target.value};
   persistSettings({labels});
+ }));
+ host.querySelectorAll("[data-secondary-label]").forEach(el=>el.addEventListener("change",e=>{
+  const key=e.target.dataset.secondaryLabel,side=e.target.dataset.side;
+  const secondaryLabels={...(collectionRecord.payload?.costing_settings?.secondaryLabels||{})};
+  secondaryLabels[key]={...(secondaryLabels[key]||{}),[side]:e.target.value};
+  persistSettings({secondaryLabels});
+ }));
+ host.querySelectorAll("[data-secondary-pack-cost]").forEach(el=>el.addEventListener("change",e=>{
+  const secondaryPackagingCost={...(collectionRecord.payload?.costing_settings?.secondaryPackagingCost||{}),[e.target.dataset.secondaryPackCost]:Math.max(0,Number(e.target.value)||0)};
+  persistSettings({secondaryPackagingCost});
  }));
 }
 async function loadCollection(){
