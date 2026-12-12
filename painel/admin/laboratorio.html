@@ -84,6 +84,7 @@
         <button class="lab-tab" data-tab="materias-primas"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M6 7V4h12v3M5 7l1 13h12l1-13M9 11v5m6-5v5"/></svg><span>Matérias-primas</span></button>
         <button class="lab-tab" data-tab="estoque"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM8 9h8M8 13h5M8 17h3"/></svg><span>Estoque de utensílios e movimentações</span></button>
         <button class="lab-tab" data-tab="compras"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16l-1 13H5L4 7Zm4 0V4h8v3M9 11h6"/></svg><span>Compras</span></button>
+        <button class="lab-tab" data-tab="colecao"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.2l8 4.6"/></svg><span>Coleção</span></button>
         <button class="lab-tab" data-tab="experimentos"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v5m0 0 4-2m-4 2L8 6M5 12h14v8H5zM8 15h8"/></svg><span>Experimentos</span></button>
         <button class="lab-tab" data-tab="pesquisa"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg><span>Pesquisa e comparação</span></button>
         <button class="lab-tab" data-tab="historico"><svg class="lab-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Histórico</span></button>
@@ -171,6 +172,12 @@
           <div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Item</th><th>Tipo</th><th>Saldo atual</th><th>Estoque mínimo</th><th>Comprar</th><th>Embalagens</th><th>Preço / embalagem</th><th>Subtotal</th></tr></thead><tbody data-purchase-rows><tr><td colspan="8">Calculando…</td></tr></tbody></table></div>
         </div>
       </section>
+      <section class="lab-panel" id="painel-colecao">
+        <div class="lab-card"><div class="lab-diary-heading"><div><h2>Coleção — Registro de compras e custos</h2><p class="lab-muted">Controle financeiro dos três produtos, matérias-primas, embalagens, equipamento compartilhado e etiquetas. Os valores são de compras realizadas, não representam consumo de estoque ou fabricação.</p></div><span class="lab-chip">3 produtos</span></div>
+          <div class="lab-grid" style="margin-top:16px"><div class="lab-stat"><small>Compras dos três produtos</small><strong data-collection-products-total>R$ 652,70</strong></div><div class="lab-stat"><small>Equipamento + etiquetas</small><strong data-collection-shared-total>R$ 420,38</strong></div><div class="lab-stat"><small>Total geral da coleção</small><strong data-collection-grand-total>R$ 1.073,08</strong></div></div>
+        </div><div data-collection-content><div class="lab-empty">Carregando os registros da coleção…</div></div>
+      </section>
+
       <section class="lab-panel" id="painel-experimentos">
         <div class="lab-card">
           <h2>Novo experimento</h2>
@@ -458,6 +465,6 @@
     </div>
   </main>
 </div>
-<script type="module" src="/painel/assets/js/laboratorio-digital.js?v=20261207-muncl-v5"></script>
+<script type="module" src="/painel/assets/js/laboratorio-digital.js?v=20261212-colecao-v1"></script>
 </body>
 </html>
