@@ -143,11 +143,15 @@ $("gerar-pdf").addEventListener("click",async()=>{
  pdf.text(linhas,val("texto-x"),val("texto-y"),{lineHeightFactor:1.35});
  if(stamp){const blob=await (await fetch(await urlImagem(stamp.file_path))).blob(),img=await dataUrl(blob),type=blob.type==="image/png"?"PNG":"JPEG";const props=pdf.getImageProperties(img),w=Math.min(100,Math.max(5,val("carimbo-w"))),h=w*props.height/props.width;pdf.addImage(img,type,val("carimbo-x"),val("carimbo-y"),w,h,undefined,"FAST")}
  const safe=nome.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,60)||"paciente";
- pdf.save("receituario-"+safe+"-"+data+".pdf");
+ const pdfBlob=pdf.output("blob"),pdfName="receituario-"+safe+"-"+data+".pdf";
  const{data:{user}}=await supabase.auth.getUser();
- const{error}=await supabase.from("receituario_issued").insert({patient_id:$("paciente").value||null,patient_name:nome,issue_date:data,content:conteudo,background_id:bg.id,stamp_id:stamp?.id||null,created_by:user?.id||null});
- if(error)console.warn("PDF gerado, mas o histórico não foi salvo:",error.message);
- aviso(error?"PDF gerado e baixado. Não foi possível registrar no histórico: "+error.message:"PDF gerado e registrado no histórico.");
+ const pdfPath="receituarios/emitidos/"+crypto.randomUUID()+".pdf";
+ const{error:uploadError}=await supabase.storage.from(bucket).upload(pdfPath,pdfBlob,{contentType:"application/pdf",upsert:false});
+ if(uploadError)throw new Error("PDF foi gerado, mas não foi possível arquivar o original: "+uploadError.message);
+ const{error}=await supabase.from("receituario_issued").insert({patient_id:$("paciente").value||null,patient_name:nome,issue_date:data,content:conteudo,background_id:bg.id,stamp_id:stamp?.id||null,created_by:user?.id||null,pdf_path:pdfPath});
+ if(error){await supabase.storage.from(bucket).remove([pdfPath]);throw new Error("Não foi possível registrar o receituário no histórico: "+error.message)}
+ pdf.save(pdfName);
+ aviso("PDF gerado, arquivado e registrado no histórico.");
  await carregarHistorico();
  }catch(err){aviso("Não foi possível gerar o PDF: "+err.message,"erro")}finally{btn.disabled=false;btn.textContent="Gerar PDF"}
 });
@@ -174,12 +178,18 @@ function montarPdfHistorico(registro){
 async function abrirHistorico(id,baixar=false){
  const modal=$("modal-historico"),frame=$("preview-historico"),btn=$("baixar-historico");
  try{
-  const{data:r,error}=await supabase.from("receituario_issued").select("id,patient_name,issue_date,content,background_id,stamp_id").eq("id",id).single();
+  const{data:r,error}=await supabase.from("receituario_issued").select("id,patient_name,issue_date,content,background_id,stamp_id,pdf_path").eq("id",id).single();
   if(error)throw error;if(!r)throw new Error("Receituário não encontrado.");
   $("titulo-modal-historico").textContent="Receituário — "+r.patient_name;
   $("subtitulo-modal-historico").textContent="Emitido em "+new Date(r.issue_date+"T12:00:00").toLocaleDateString("pt-BR");
   frame.src="about:blank";modal.hidden=false;modal.style.display="flex";btn.disabled=true;btn.textContent="Preparando PDF…";
-  const gerado=await montarPdfHistorico(r);blobPdfHistorico=gerado.blob;nomePdfHistorico=gerado.name;
+  if(r.pdf_path){
+   const{data:arquivo,error:arquivoError}=await supabase.storage.from(bucket).download(r.pdf_path);
+   if(arquivoError)throw new Error("Não foi possível recuperar o PDF original arquivado: "+arquivoError.message);
+   blobPdfHistorico=arquivo;const safe=(r.patient_name||"paciente").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,60)||"paciente";nomePdfHistorico="receituario-"+safe+"-"+r.issue_date+".pdf";
+  }else{
+   const gerado=await montarPdfHistorico(r);blobPdfHistorico=gerado.blob;nomePdfHistorico=gerado.name;
+  }
   if(urlPdfHistorico)URL.revokeObjectURL(urlPdfHistorico);urlPdfHistorico=URL.createObjectURL(blobPdfHistorico);frame.src=urlPdfHistorico;
   btn.disabled=false;btn.textContent="Baixar PDF";
   if(baixar){const a=document.createElement("a");a.href=urlPdfHistorico;a.download=nomePdfHistorico;a.click()}
@@ -188,6 +198,6 @@ async function abrirHistorico(id,baixar=false){
 $("fechar-historico").addEventListener("click",()=>{$("modal-historico").hidden=true;$("modal-historico").style.display="none"});
 $("modal-historico").addEventListener("click",e=>{if(e.target===$("modal-historico")){$("modal-historico").hidden=true;$("modal-historico").style.display="none"}});
 $("baixar-historico").addEventListener("click",()=>{if(!urlPdfHistorico)return;const a=document.createElement("a");a.href=urlPdfHistorico;a.download=nomePdfHistorico;a.click()});
-async function carregarHistorico(){const{data,error}=await supabase.from("receituario_issued").select("id,patient_name,issue_date,background_id,stamp_id,created_at").order("created_at",{ascending:false}).limit(100);const tb=$("lista-historico");if(error){tb.innerHTML='<tr><td colspan="5" class="painel-vazio">'+esc(error.message)+'</td></tr>';return}tb.innerHTML=data?.length?data.map(r=>{const f=fundos.find(x=>x.id===r.background_id),c=carimbos.find(x=>x.id===r.stamp_id);return '<tr class="rt-historico-row" data-historico-id="'+esc(r.id)+'" style="cursor:pointer"><td>'+new Date(r.issue_date+"T12:00:00").toLocaleDateString("pt-BR")+'</td><td>'+esc(r.patient_name)+'</td><td>'+esc(f?.name||"Modelo removido")+'</td><td>'+esc(c?.name||"Sem carimbo")+'</td><td><button type="button" class="btn-p btn-p-mini btn-p-fora" data-abrir-historico="'+esc(r.id)+'">Visualizar / baixar</button></td></tr>'}).join(""):'<tr><td colspan="5" class="painel-vazio">Nenhum receituário emitido ainda.</td></tr>';tb.querySelectorAll("[data-abrir-historico]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();abrirHistorico(b.dataset.abrirHistorico)}));tb.querySelectorAll("[data-historico-id]").forEach(row=>row.addEventListener("click",()=>abrirHistorico(row.dataset.historicoId)))}
+async function carregarHistorico(){const{data,error}=await supabase.from("receituario_issued").select("id,patient_name,issue_date,background_id,stamp_id,pdf_path,created_at").order("created_at",{ascending:false}).limit(100);const tb=$("lista-historico");if(error){tb.innerHTML='<tr><td colspan="5" class="painel-vazio">'+esc(error.message)+'</td></tr>';return}tb.innerHTML=data?.length?data.map(r=>{const f=fundos.find(x=>x.id===r.background_id),c=carimbos.find(x=>x.id===r.stamp_id);return '<tr class="rt-historico-row" data-historico-id="'+esc(r.id)+'" style="cursor:pointer"><td>'+new Date(r.issue_date+"T12:00:00").toLocaleDateString("pt-BR")+'</td><td>'+esc(r.patient_name)+'</td><td>'+esc(f?.name||"Modelo removido")+'</td><td>'+esc(c?.name||"Sem carimbo")+'</td><td><button type="button" class="btn-p btn-p-mini btn-p-fora" data-abrir-historico="'+esc(r.id)+'">Visualizar / baixar</button></td></tr>'}).join(""):'<tr><td colspan="5" class="painel-vazio">Nenhum receituário emitido ainda.</td></tr>';tb.querySelectorAll("[data-abrir-historico]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();abrirHistorico(b.dataset.abrirHistorico)}));tb.querySelectorAll("[data-historico-id]").forEach(row=>row.addEventListener("click",()=>abrirHistorico(row.dataset.historicoId)))}
 try{await Promise.all([carregarBibliotecas(),carregarPacientes()]);await carregarHistorico()}catch(err){aviso("Falha ao carregar dados do receituário: "+err.message,"erro");console.error(err)}
 </script></body></html>
