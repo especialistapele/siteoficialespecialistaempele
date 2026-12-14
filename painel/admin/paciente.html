@@ -219,6 +219,19 @@
             <div class="form-acoes"><button type="submit" class="btn-p btn-p-dourado">Adicionar documento</button></div>
           </form>
           <div data-lista-documentos style="margin-top:16px"></div>
+          <section style="margin-top:28px;padding-top:20px;border-top:1px solid var(--linha)">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+              <div><h3 style="margin:0 0 4px">Histórico de receituários</h3><p class="texto-suave" style="margin:0">Documentos emitidos para este paciente. São registros internos do prontuário e não são enviados automaticamente.</p></div>
+              <span class="selo-p" data-total-receituarios>0 documentos</span>
+            </div>
+            <div data-lista-receituarios style="margin-top:14px"><p class="texto-suave">Carregando receituários…</p></div>
+          </section>
+          <div id="modal-receituario-paciente" style="display:none;position:fixed;inset:0;background:rgba(20,16,14,.78);z-index:120;align-items:center;justify-content:center;padding:14px">
+            <div class="painel-card" style="width:min(100%,900px);height:min(92vh,900px);display:flex;flex-direction:column;gap:12px;padding:16px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><strong id="titulo-receituario-paciente">Receituário</strong><div style="display:flex;gap:8px"><button type="button" class="btn-p btn-p-mini btn-p-dourado" id="baixar-receituario-paciente">Baixar PDF</button><button type="button" class="btn-p btn-p-mini btn-p-fora" id="fechar-receituario-paciente">Fechar</button></div></div>
+              <iframe id="frame-receituario-paciente" title="Receituário do paciente" style="width:100%;flex:1;min-height:0;border:1px solid var(--linha);border-radius:8px"></iframe>
+            </div>
+          </div>
         </div>
 
         <!-- FINANCEIRO -->
@@ -1164,6 +1177,38 @@
   });
 
   carregarAtendimentos();
+  // Histórico de receituários emitidos: consulta vinculada ao paciente, sem duplicar documentos.
+  let receituarioPacienteUrl=null,receituarioPacienteNome="receituario.pdf";
+  async function abrirReceituarioPaciente(id){
+    try{
+      const{data:r,error}=await supabase.from("receituario_issued").select("id,patient_id,patient_name,issue_date,pdf_path").eq("id",id).eq("patient_id",patientId).single();
+      if(error)throw error;
+      if(!r.pdf_path)throw new Error("Esta emissão antiga ainda não possui PDF original arquivado. Consulte o histórico geral para a reconstrução disponível.");
+      const{data:blob,error:downloadError}=await supabase.storage.from("documentos-pacientes").download(r.pdf_path);
+      if(downloadError)throw downloadError;
+      const nomeSeguro=(paciente?.full_name||"paciente").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,60)||"paciente";
+      receituarioPacienteNome="receituario-"+nomeSeguro+"-"+r.issue_date+".pdf";
+      if(receituarioPacienteUrl)URL.revokeObjectURL(receituarioPacienteUrl);
+      receituarioPacienteUrl=URL.createObjectURL(blob);
+      document.getElementById("titulo-receituario-paciente").textContent="Receituário — "+(r.issue_date?new Date(r.issue_date+"T12:00:00").toLocaleDateString("pt-BR"):"Sem data");
+      document.getElementById("frame-receituario-paciente").src=receituarioPacienteUrl;
+      document.getElementById("modal-receituario-paciente").style.display="flex";
+    }catch(err){mostrarFlash(flash,"Não foi possível abrir o receituário: "+(err.message||"erro desconhecido"),"erro")}
+  }
+  document.getElementById("fechar-receituario-paciente").addEventListener("click",()=>{document.getElementById("modal-receituario-paciente").style.display="none";document.getElementById("frame-receituario-paciente").src="about:blank"});
+  document.getElementById("modal-receituario-paciente").addEventListener("click",e=>{if(e.target.id==="modal-receituario-paciente")document.getElementById("fechar-receituario-paciente").click()});
+  document.getElementById("baixar-receituario-paciente").addEventListener("click",()=>{if(!receituarioPacienteUrl)return;const a=document.createElement("a");a.href=receituarioPacienteUrl;a.download=receituarioPacienteNome;a.click()});
+  async function carregarReceituariosPaciente(){
+    const box=document.querySelector("[data-lista-receituarios]"),total=document.querySelector("[data-total-receituarios]");
+    const{data,error}=await supabase.from("receituario_issued").select("id,patient_name,issue_date,pdf_path,created_at").eq("patient_id",patientId).order("created_at",{ascending:false});
+    if(error){box.innerHTML='<p class="texto-suave">Não foi possível carregar os receituários: '+escapeHtml(error.message)+'</p>';return}
+    total.textContent=(data?.length||0)+" documento(s)";
+    if(!data?.length){box.innerHTML='<p class="texto-suave">Nenhum receituário emitido para este paciente ainda.</p>';return}
+    box.innerHTML=data.map(r=>'<div class="lista-simples__item" style="gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:180px"><strong>Receituário</strong><div class="texto-suave" style="font-size:12px">Emitido em '+(r.issue_date?new Date(r.issue_date+"T12:00:00").toLocaleDateString("pt-BR"):"—")+'</div></div><span class="texto-suave" style="font-size:12px">'+(r.pdf_path?"PDF original arquivado":"Emissão antiga")+'</span><button type="button" class="btn-p btn-p-mini btn-p-fora" data-abrir-receituario="'+escapeHtml(r.id)+'" '+(!r.pdf_path?'disabled title="PDF original não arquivado"':'')+'>Visualizar / baixar</button></div>').join("");
+    box.querySelectorAll("[data-abrir-receituario]").forEach(btn=>btn.addEventListener("click",()=>abrirReceituarioPaciente(btn.dataset.abrirReceituario)));
+  }
+  carregarReceituariosPaciente();
+
   // Documentos
   async function carregarDocumentos() {
     const { data } = await supabase.from("support_documents").select("*").eq("patient_id", patientId).order("created_at", { ascending: false });
