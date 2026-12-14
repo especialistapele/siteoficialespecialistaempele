@@ -167,7 +167,7 @@ function montarPdfHistorico(registro){
   const linhas=pdf.splitTextToSize(registro.content||"",Math.min(190,Math.max(30,get("largura-texto",160))));
   pdf.text(linhas,get("texto-x",25),get("texto-y",75),{lineHeightFactor:1.35});
   if(registro.stamp_id){if(!stamp)throw new Error("O carimbo utilizado não está mais disponível na biblioteca.");const blob=await(await fetch(await urlImagem(stamp.file_path))).blob(),img=await dataUrl(blob),type=blob.type==="image/png"?"PNG":"JPEG",props=pdf.getImageProperties(img),w=Math.min(100,Math.max(5,get("carimbo-w",38))),h=w*props.height/props.width;pdf.addImage(img,type,get("carimbo-x",145),get("carimbo-y",245),w,h,undefined,"FAST")}
-  const safe=(registro.patient_name||"paciente").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,60)||"paciente";
+  const safe=(registro.patient_name||"paciente").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,60)||"paciente";
   return {blob:pdf.output("blob"),name:"receituario-"+safe+"-"+registro.issue_date+".pdf"};
  })();
 }
