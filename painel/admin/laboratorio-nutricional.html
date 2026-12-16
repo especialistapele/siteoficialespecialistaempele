@@ -190,6 +190,7 @@
 <script type="module">
 import { supabase, exigirAdmin, configurarBotaoSair } from '/painel/assets/js/painel-auth.js';
 import { renderSidebarAdmin, configurarMenuAdmin } from '/painel/assets/js/admin-sidebar.js';
+import { calculateRecipeScale } from '/painel/assets/js/laboratorio-nutricional-calculations.js';
 import { jsPDF } from 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm';
 
 const $ = (s,root=document)=>root.querySelector(s);
@@ -344,12 +345,10 @@ function calculateTargetAnalysis(r,ctx){
  const perServing=r.per_serving[nutrient];
  if(perServing===null||perServing===undefined||perServing<=0)result.blockers.push('A receita não possui valor calculável e positivo de '+def[1].toLowerCase()+' por porção.');
  if(result.blockers.length){$('#target-guidance').textContent=reference?'Referência disponível: '+fmt(reference.amount,1)+' '+unit+'/dia · '+reference.label+'. '+reference.limitation:'A referência diária não pôde ser estimada com os dados atuais.';return result;}
- const servingsNeeded=target/perServing;
- const multiplier=servingsNeeded/Math.max(.001,r.servings);
- result.servings_needed=servingsNeeded;result.recipe_multiplier=multiplier;
- result.scaled_mass_g=r.total_mass_g===null?null:r.total_mass_g*multiplier;
- result.scaled_volume_ml=r.total_volume_ml===null?null:r.total_volume_ml*multiplier;
- result.ingredient_quantities=itemRows.map(row=>({name:row.ingredient_name_snapshot||row.name||'Ingrediente',quantity:row.quantity===null?null:row.quantity*multiplier,unit:row.unit||'',raw_quantity:row.raw_quantity||''}));
+ const scaled=calculateRecipeScale({nutrientPerServing:perServing,servings:r.servings,targetAmount:target,ingredients:itemRows,totalMassG:r.total_mass_g,totalVolumeMl:r.total_volume_ml});
+ result.servings_needed=scaled.servingsNeeded;result.recipe_multiplier=scaled.multiplier;
+ result.scaled_mass_g=scaled.scaledMassG;result.scaled_volume_ml=scaled.scaledVolumeMl;
+ result.ingredient_quantities=scaled.ingredientQuantities;
  nutrientDefs.forEach(n=>{const v=r.per_serving[n[0]];result.other_nutrients[n[0]]=v===null?null:v*servingsNeeded;});
  if(result.scaled_mass_g===null&&result.scaled_volume_ml===null)result.alerts.push('Não foi possível converter o resultado em massa ou volume total da preparação; confira o rendimento.');
  if(result.ingredient_quantities.some(x=>x.quantity===null||!x.unit))result.alerts.push('Uma ou mais quantidades de ingrediente estão sem valor numérico/unidade; a quantidade nutricional foi calculada, mas o fracionamento dos ingredientes está incompleto.');
