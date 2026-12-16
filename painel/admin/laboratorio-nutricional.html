@@ -278,7 +278,8 @@ function renderResults(r){
  $('#macro-metrics').innerHTML=macros.map(x=>'<div class="nut-metric"><small>'+x[0]+'</small><strong>'+fmt(r.per_serving[x[1]])+'</strong><small>'+x[2]+' / porção</small></div>').join('');
  $('#calc-status').innerHTML=r.complete?'<span class="nut-status good">Cálculo completo com dados cadastrados</span>':'<span class="nut-status warn">Cálculo parcial / dados incompletos</span>';
  $('#nutrient-results').innerHTML=nutrientDefs.map(x=>'<tr><td>'+x[1]+'</td><td>'+fmt(r.totals[x[0]])+' '+x[2]+'</td><td>'+fmt(r.per_serving[x[0]])+' '+x[2]+'</td><td>'+fmt(r.per_100g[x[0]])+' '+x[2]+'</td><td>'+fmt(r.per_100ml[x[0]])+' '+x[2]+'</td></tr>').join('');
- $('#calc-incomplete').innerHTML=(r.missing.length?'<strong>Itens pendentes</strong>'+r.missing.map(x=>'<div class="nut-alert">'+esc(x.name)+': '+esc(x.reason)+'</div>').join(''):'')+(!r.total_mass_g?'<div class="nut-alert">Não foi possível determinar o peso total da preparação. O valor por 100 g não será estimado.</div>':'')+(!r.total_volume_ml?'<div class="nut-alert">Não foi possível determinar o volume total da preparação. O valor por 100 ml não será estimado.</div>':'');
+ const nutrientIssues=nutrientDefs.filter(n=>(r.incomplete_by_nutrient[n[0]]||[]).length).map(n=>'<div class="nut-alert">'+n[1]+' sem dados para: '+esc(r.incomplete_by_nutrient[n[0]].join(', '))+'</div>').join('');
+ $('#calc-incomplete').innerHTML=(r.missing.length?'<strong>Itens pendentes</strong>'+r.missing.map(x=>'<div class="nut-alert">'+esc(x.name)+': '+esc(x.reason)+'</div>').join(''):'')+nutrientIssues+(!r.total_mass_g?'<div class="nut-alert">Não foi possível determinar o peso total da preparação. O valor por 100 g não será estimado.</div>':'')+(!r.total_volume_ml?'<div class="nut-alert">Não foi possível determinar o volume total da preparação. O valor por 100 ml não será estimado.</div>':'');
  $('#ingredient-shares').innerHTML=r.ingredient_shares.length?r.ingredient_shares.map(x=>'<div><div style="display:flex;justify-content:space-between"><strong>'+esc(x.name)+'</strong><span>'+fmt(x.percent,1)+'%</span></div><div class="nut-bar"><span style="width:'+Math.min(100,x.percent)+'%"></span></div></div>').join(''):'A participação percentual exige massa equivalente conhecida para todos os ingredientes.';
  $('#simulation-alerts').innerHTML=r.alerts.length?r.alerts.map(a=>'<div class="nut-alert '+(a.severity==='professional_review'?'danger':'')+'">'+esc(a.message)+'</div>').join(''):'Nenhum alerta automático gerado. Isso não representa confirmação de segurança clínica.';
 }
@@ -485,23 +486,16 @@ async function changeStatus(status){
 async function publishToLibrary(){
  if(!currentId||currentSimulation?.status!=='approved')throw new Error('A publicação exige uma simulação salva e aprovada por nutricionista habilitado.');
  if(!currentSimulation.validated_by_registration)throw new Error('A aprovação profissional com registro CRN não foi registrada.');
- const result=calculate();if(!Object.values(result.totals).some(v=>v!==null))throw new Error('Não há dados suficientes para registrar qualquer resultado nutricional. Vincule ingredientes e informe dados de composição antes de publicar.');
- const snapshot={title:$('#sim-title').value.trim(),content_type:'recipe',category_id:$('#sim-category').value||null,description:$('#sim-description').value.trim(),preparation_method:$('#sim-method').value.trim(),educational_purpose:'Composição nutricional calculada no Laboratório Nutricional. Consulte fontes e versão dos dados.',suggested_consumption:'',precautions:result.alerts.map(a=>a.message).join('\n'),notes:$('#sim-notes').value.trim(),ingredients:itemRows.map((r,i)=>({name:r.ingredient_name_snapshot||r.name,quantity:String(r.quantity??'')+' '+(r.unit||''),sort_order:i,ingredient_id:r.ingredient_id,source_snapshot:r.source_snapshot})),calculation_result:result,sources:result.sources,simulation_id:currentId,version_no:currentSimulation.version_no,validated_by_name:currentSimulation.validated_by_name,validated_by_registration:currentSimulation.validated_by_registration};
- let recommendationId=currentSimulation.source_recommendation_id,versionNo=1;
- if(recommendationId){
-  const {data:old,error:readError}=await supabase.from('nutritional_recommendations').select('id,current_version_no,status').eq('id',recommendationId).single();if(readError)throw readError;
-  versionNo=(old.current_version_no||1)+1;
-  const {error:versionError}=await supabase.from('nutritional_recommendation_versions').insert({recommendation_id:recommendationId,version_no:versionNo,snapshot,status:'published',source_simulation_id:currentId,validated_by_name:currentSimulation.validated_by_name,validated_by_registration:currentSimulation.validated_by_registration,approved_at:currentSimulation.approved_at,created_by:context.session.user.id});if(versionError)throw versionError;
-  const {error:updateError}=await supabase.from('nutritional_recommendations').update({title:snapshot.title,category_id:snapshot.category_id,description:snapshot.description,preparation_method:snapshot.preparation_method,educational_purpose:snapshot.educational_purpose,precautions:snapshot.precautions,notes:snapshot.notes,status:'published',current_version_no:versionNo,updated_at:new Date().toISOString()}).eq('id',recommendationId);if(updateError)throw updateError;
-  const {error:deleteError}=await supabase.from('nutritional_recommendation_ingredients').delete().eq('recommendation_id',recommendationId);if(deleteError)throw deleteError;
- }else{
-  const {data:newRec,error:insertError}=await supabase.from('nutritional_recommendations').insert({content_type:'recipe',category_id:snapshot.category_id,title:snapshot.title,description:snapshot.description,educational_purpose:snapshot.educational_purpose,preparation_method:snapshot.preparation_method,precautions:snapshot.precautions,notes:snapshot.notes,status:'published',created_by:context.session.user.id,current_version_no:1}).select('id').single();if(insertError)throw insertError;recommendationId=newRec.id;
-  const {error:versionError}=await supabase.from('nutritional_recommendation_versions').insert({recommendation_id:recommendationId,version_no:1,snapshot,status:'published',source_simulation_id:currentId,validated_by_name:currentSimulation.validated_by_name,validated_by_registration:currentSimulation.validated_by_registration,approved_at:currentSimulation.approved_at,created_by:context.session.user.id});if(versionError)throw versionError;
- }
- const ingredientRows=snapshot.ingredients.map((i,n)=>({recommendation_id:recommendationId,name:i.name,quantity:i.quantity,sort_order:n}));
- const {error:itemsError}=await supabase.from('nutritional_recommendation_ingredients').insert(ingredientRows);if(itemsError)throw itemsError;
- const {error:simError}=await supabase.from('nutritional_simulations').update({status:'published',published_version_id:recommendationId,updated_at:new Date().toISOString()}).eq('id',currentId);if(simError)throw simError;
- currentSimulation={...currentSimulation,status:'published',published_version_id:recommendationId};updateActionState();await loadHistory();notify('Preparação publicada na biblioteca como versão '+versionNo+'.');
+ const result=calculate();
+ if(!Object.values(result.totals).some(v=>v!==null))throw new Error('Não há dados suficientes para registrar qualquer resultado nutricional. Vincule ingredientes e informe dados de composição antes de publicar.');
+ const {data:recommendationId,error}=await supabase.rpc('publish_nutritional_simulation',{p_simulation_id:currentId});
+ if(error)throw error;
+ const {data:published,error:readError}=await supabase.from('nutritional_simulations').select('*').eq('id',currentId).single();
+ if(readError)throw readError;
+ currentSimulation=published;
+ updateActionState();
+ await Promise.all([loadHistory(),loadRecipes()]);
+ notify('Preparação publicada na biblioteca. ID da receita: '+recommendationId+'. A versão anterior permanece no histórico.');
 }
 async function loadHistoryAndRefs(){await Promise.all([loadHistory(),loadReferences()]);}
 async function loadLogoData(){return new Promise(resolve=>{const img=new Image();img.onload=()=>{try{const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;canvas.getContext('2d').drawImage(img,0,0);resolve(canvas.toDataURL('image/png'));}catch(e){resolve(null);}};img.onerror=()=>resolve(null);img.src='/painel/assets/img/logo-especialista.webp';});}
