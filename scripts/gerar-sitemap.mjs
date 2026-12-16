@@ -42,6 +42,7 @@ const PAGINAS_FIXAS = [
   { loc: "/tratamentos/", changefreq: "weekly", priority: "0.9" },
   { loc: "/blog/", changefreq: "weekly", priority: "0.8" },
   { loc: "/resultados/", changefreq: "monthly", priority: "0.7" },
+  { loc: "/produtos.html", changefreq: "monthly", priority: "0.8" },
   { loc: "/depoimentos.html", changefreq: "monthly", priority: "0.6" },
   { loc: "/contato.html", changefreq: "monthly", priority: "0.8" },
   { loc: "/estetica-regenerativa-araruama.html", changefreq: "monthly", priority: "0.8" },
@@ -153,7 +154,7 @@ async function main() {
 
   // Se QUALQUER leitura falhar, aborta: gerar um sitemap incompleto tiraria
   // páginas ativas do sitemap. O sitemap.xml anterior é mantido.
-  const [artigos, tratamentos, resultados, fotosExtras] = await Promise.all([
+  const [artigos, tratamentos, resultados, fotosExtras, informacoesTecnicas] = await Promise.all([
     buscarPublicados("articles"),
     buscarPublicados("treatments"),
     fetch(`${SUPABASE_URL}/rest/v1/results?select=*&published=eq.true&consent_confirmed=eq.true`, {
@@ -162,6 +163,9 @@ async function main() {
     fetch(`${SUPABASE_URL}/rest/v1/result_images?select=*&order=position.asc`, {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
     }).then(async (r) => { if (!r.ok) throw new Error(`Erro ao buscar "result_images": ${r.status}`); return r.json(); }),
+    fetch(`${SUPABASE_URL}/rest/v1/catalog_product_technical_info?select=slug,updated_at,published_at,catalog_products!inner(published)&is_published=eq.true&catalog_products.published=eq.true`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+    }).then(async (r) => { if (!r.ok) throw new Error(`Erro ao buscar "catalog_product_technical_info": ${r.status} ${await r.text()}`); return r.json(); }),
   ]);
 
   for (const a of artigos) {
@@ -204,6 +208,16 @@ async function main() {
     }));
   }
 
+  for (const info of informacoesTecnicas) {
+    if (!info.slug) continue;
+    entradas.push(urlXml({
+      loc: `${SITE}/informacoes-produto.html?slug=${encodeURIComponent(info.slug)}`,
+      lastmod: ultimaData(info),
+      changefreq: "monthly",
+      priority: "0.6",
+    }));
+  }
+
   const urlsTratamentos = new Set();
   for (const t of tratamentos) {
     if (!t.slug) continue;
@@ -237,7 +251,7 @@ async function main() {
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${entradas.join("\n")}\n</urlset>\n`;
   writeFileSync("sitemap.xml", xml, "utf-8");
-  console.log(`sitemap.xml gerado com ${PAGINAS_FIXAS.length} páginas fixas + ${artigos.length} artigos + ${resultados.length} resultados + ${tratamentos.length} tratamentos.`);
+  console.log(`sitemap.xml gerado com ${PAGINAS_FIXAS.length} páginas fixas + ${artigos.length} artigos + ${resultados.length} resultados + ${tratamentos.length} tratamentos + ${informacoesTecnicas.length} páginas técnicas.`);
 }
 
 main().catch((e) => {
