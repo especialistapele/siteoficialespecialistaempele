@@ -71,7 +71,7 @@ export function renderSidebarAdmin(ativo, nome = "Admin") {
   const iniciaisNome = (nome || "A").split(" ").filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
   const links = ITENS.map((item) => item.groupHeader
     ? `<div class="painel-sidebar__grupo" style="padding:14px 12px 5px;color:rgba(244,238,227,.48);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase">${item.label}</div>`
-    : `<a href="${item.href}" class="${item.id === ativo ? "ativo" : ""}" ${item.group ? 'style="padding-left:28px;font-size:12.5px"' : ""}>${ICONES[item.id] || ""}<span>${item.label}</span></a>`).join("");
+    : `<a href="${item.href}" class="${item.id === ativo ? "ativo" : ""}" ${item.group ? (item.group === "recomendacoes-nutricionais" ? 'style="padding-left:44px;font-size:12px"' : 'style="padding-left:28px;font-size:12.5px"') : ""}>${ICONES[item.id] || ""}<span>${item.label}</span></a>`).join("");
 
   queueMicrotask(() => configurarMenuAdmin());
 
