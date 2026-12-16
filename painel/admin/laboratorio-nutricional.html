@@ -261,11 +261,14 @@ function calculate(){
  const volumeFor100ml=yieldQty&&yieldUnit==='ml'?yieldQty:totalMl;
  const perServing={},per100g={},per100ml={};
  keys.forEach(k=>{perServing[k]=totals[k]===null?null:totals[k]/servings;per100g[k]=totals[k]===null||!massFor100g?null:totals[k]*100/massFor100g;per100ml[k]=totals[k]===null||!volumeFor100ml?null:totals[k]*100/volumeFor100ml;});
+ if(perServing.sodium_mg!==null&&perServing.sodium_mg>=2300)alerts.push({severity:'attention',message:'Uma porção atinge ou supera 2.300 mg de sódio, valor de referência de limite superior diário para adultos saudáveis; requer revisão do contexto e da porção.'});
  const shares=usable.map(x=>({name:x.ingredient.name,grams:x.grams}));const sharesValid=usable.length===itemRows.length&&shares.every(x=>x.grams!==null)&&shares.reduce((a,x)=>a+x.grams,0)>0;
  const totalWeight=sharesValid?shares.reduce((a,x)=>a+x.grams,0):null;
  const allergens=new Set();usable.forEach(x=>(x.ingredient.allergen_tags||[]).forEach(a=>allergens.add(norm(a))));
  const ctx=getClinicalContext();const restrictionText=norm([ctx.restrictions,ctx.allergies,ctx.intolerances].join(' '));
- allergens.forEach(a=>{const ingredientConflict=usable.some(x=>norm(x.ingredient.name).includes(a));if(a&&(restrictionText.includes(a)||ingredientConflict&&restrictionText.length))alerts.push({severity:'professional_review',message:'Possível conflito entre o alergênico/restrição "'+a+'" e o contexto informado. Exige conferência profissional.'});});
+ const stopTerms=new Set(['alergia','alergias','alergico','alergica','intolerancia','intolerancias','restricao','restricoes','sem','com','nao','para','por','uma','uns','das','dos']);
+ const restrictionTerms=restrictionText.split(/[^a-z0-9]+/).filter(t=>t.length>3&&!stopTerms.has(t));
+ usable.forEach(x=>{const ingredientText=norm([x.ingredient.name,x.ingredient.brand,(x.ingredient.allergen_tags||[]).join(' ')].join(' '));const matches=Array.from(allergens).filter(a=>a&&ingredientText.includes(a)).concat(restrictionTerms.filter(t=>ingredientText.includes(t)));if(matches.length)alerts.push({severity:'professional_review',message:'Possível conflito entre o ingrediente '+x.ingredient.name+' e o contexto de alergia/intolerância/restrição ('+Array.from(new Set(matches)).join(', ')+'). Exige conferência profissional.'});});
  if(ctx.meds)alerts.push({severity:'professional_review',message:'Há medicamentos informados. O sistema não verifica interações alimento-medicamento; encaminhe para avaliação profissional.'});
  if(ctx.conditions)alerts.push({severity:'professional_review',message:'Há condições clínicas informadas. Os resultados não determinam adequação clínica e precisam de revisão por nutricionista habilitado.'});
  if(usable.some(x=>norm(x.ingredient.name).includes('psyllium')))alerts.push({severity:'attention',message:'Psyllium: revisar hidratação, forma de consumo, deglutição e possível intervalo em relação a medicamentos.'});
