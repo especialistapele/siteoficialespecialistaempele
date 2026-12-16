@@ -58,6 +58,7 @@ const ITENS = [
   { id: "estoque-comercial", label: "Estoque Comercial", href: "/painel/admin/estoque-comercial.html" },
   { id: "catalogo-produtos", label: "Catálogo de Produtos", href: "/painel/admin/catalogo-produtos.html", group: "estoque-comercial" },
   { id: "catalogo-produtos", label: "Catálogo de Produtos", href: "/painel/admin/catalogo-produtos.html" },
+  { id: "informacoes-tecnicas", label: "Informações Técnicas", href: "/painel/admin/informacoes-tecnicas.html", group: "catalogo-produtos" },
   { id: "configuracoes", label: "Configurações", href: "/painel/admin/configuracoes.html" },
 ];
 
