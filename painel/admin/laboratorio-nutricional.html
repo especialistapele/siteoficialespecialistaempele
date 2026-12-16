@@ -57,7 +57,7 @@
    </div>
    <div class="nut-card">
     <h2>Contexto de análise individual (opcional)</h2>
-    <p class="nut-muted">Dados para contextualização e revisão profissional. O preenchimento não gera prescrição nem confirma segurança clínica.</p>
+    <p class="nut-muted">O sistema importa idade, dados clínicos atuais e respostas da anamnese alimentar do paciente. Peso, altura, sexo biológico, nível de atividade padronizado e consumo quantitativo de proteína/fibras precisam ser conferidos ou preenchidos quando não constarem estruturados no cadastro. O preenchimento não gera prescrição nem confirma segurança clínica.</p>
     <div class="nut-form">
      <div class="nut-field"><label for="ctx-patient">Paciente cadastrado (opcional)</label><select id="ctx-patient"><option value="">Sem associação</option></select><button class="nut-btn" type="button" id="load-patient-context" style="margin-top:7px">Carregar dados clínicos registrados</button></div>
      <div class="nut-field"><label for="ctx-age">Idade (anos)</label><input id="ctx-age" type="number" min="0" max="120"></div>
@@ -404,8 +404,8 @@ function renderClinicalOutput(ctx,r){
 function setField(id,value){const el=$('#'+id);if(el)el.value=value??'';}
 function clearWorkbench(){
  currentId=null;currentSimulation=null;itemRows=[];calcResult=null;
- ['sim-title','sim-description','sim-method','sim-notes','sim-yield','ctx-age','ctx-weight','ctx-height','ctx-goal','ctx-habitual','ctx-protein','ctx-fiber','ctx-restrictions','ctx-allergies','ctx-intolerances','ctx-conditions','ctx-meds','ctx-observations'].forEach(id=>setField(id,''));
- setField('sim-servings',1);setField('sim-yield-unit','g');setField('sim-category','');setField('ctx-patient','');setField('ctx-sex','');setField('ctx-activity','');
+ ['sim-title','sim-description','sim-method','sim-notes','sim-yield','ctx-age','ctx-weight','ctx-height','ctx-goal','ctx-habitual','ctx-protein','ctx-fiber','ctx-restrictions','ctx-allergies','ctx-intolerances','ctx-conditions','ctx-meds','ctx-observations','target-custom'].forEach(id=>setField(id,''));
+ setField('sim-servings',1);setField('sim-yield-unit','g');setField('sim-category','');setField('ctx-patient','');setField('ctx-sex','');setField('ctx-activity','');setField('target-nutrient','protein_g');setField('target-mode','reference_percent');setField('target-percent',20);$('#target-percent-field').hidden=false;$('#target-custom-field').hidden=true;
  $('#source-origin').textContent='Preparação nova. A receita original da biblioteca nunca é alterada durante a simulação.';
  renderItemRows();calculate();updateActionState();
 }
@@ -446,10 +446,38 @@ async function loadPatientContext(){
  const age=ageFromBirthDate(patient.birth_date);if(age!==null)setField('ctx-age',age);
  const {data,error}=await supabase.from('patient_clinical_data').select('value,clinical_concepts(code,name)').eq('patient_id',patient.id).eq('is_current',true);
  if(error)throw error;
- const textValue=v=>{if(v===null||v===undefined)return '';if(typeof v==='string')return v;if(typeof v==='boolean')return v?'Sim':'Não';if(Array.isArray(v))return v.map(x=>typeof x==='string'?x:JSON.stringify(x)).join('; ');return JSON.stringify(v);};
- const append=(id,label,value)=>{const s=textValue(value);if(!s)return;const el=$('#'+id);el.value=(el.value?el.value+'\n':'')+label+': '+s;};
- (data||[]).forEach(row=>{const code=row.clinical_concepts?.code;const name=row.clinical_concepts?.name||code||'Dado clínico';if(code==='ALERGIAS')append('ctx-allergies',name,row.value);else if(code==='MEDICAMENTOS_ATUAIS')append('ctx-meds',name,row.value);else if(['DIABETES','GESTACAO','PRESSAO_ALTA'].includes(code))append('ctx-conditions',name,row.value);else if(code==='ATIVIDADE_FISICA'||code==='CONSUMO_AGUA'||code==='SUPLEMENTOS_ATUAIS')append('ctx-observations',name,row.value);});
- calculate();notify((data||[]).length?'Dados clínicos disponíveis carregados para revisão. Confira e complemente os campos.':'Idade carregada quando disponível; não foram encontrados dados clínicos estruturados atuais.');
+ const textValue=v=>{if(v===null||v===undefined)return '';if(typeof v==='string'||typeof v==='number')return String(v);if(typeof v==='boolean')return v?'Sim':'Não';if(Array.isArray(v))return v.map(x=>textValue(x)).filter(Boolean).join('; ');if(typeof v==='object'){for(const k of ['value','text','answer','label','selected'])if(v[k]!==undefined)return textValue(v[k]);return Object.entries(v).map(([k,x])=>k+': '+textValue(x)).join('; ');}return '';};
+ const append=(id,label,value)=>{const s=textValue(value);if(!s)return;const el=$('#'+id);if(!el.value.includes(label+': '+s))el.value=(el.value?el.value+'\n':'')+label+': '+s;};
+ (data||[]).forEach(row=>{
+  const code=row.clinical_concepts?.code,name=row.clinical_concepts?.name||code||'Dado clínico';
+  if(['ALERGIAS','ALERGIA_ALIMENTAR'].includes(code))append('ctx-allergies',name,row.value);
+  else if(code==='MEDICAMENTOS_ATUAIS')append('ctx-meds',name,row.value);
+  else if(['DIABETES','GESTACAO','LACTACAO','PRESSAO_ALTA','PROBLEMA_RENAL','CANCER'].includes(code))append('ctx-conditions',name,row.value);
+  else if(code==='ATIVIDADE_FISICA')append('ctx-observations',name,row.value);
+  else if(['CONSUMO_AGUA','SUPLEMENTOS_ATUAIS'].includes(code))append('ctx-habitual',name,row.value);
+ });
+ // A anamnese alimentar guarda respostas detalhadas fora de patient_clinical_data.
+ const {data:type,error:typeError}=await supabase.from('anamnesis_types').select('id').eq('code','ALIMENTACAO').maybeSingle();
+ if(typeError)throw typeError;
+ if(type){
+  const {data:versions,error:versionError}=await supabase.from('anamnesis_versions').select('id,created_at').eq('patient_id',patient.id).eq('anamnesis_type_id',type.id).eq('status','locked').order('created_at',{ascending:false}).limit(1);
+  if(versionError)throw versionError;
+  if(versions?.length){
+   const {data:answers,error:answerError}=await supabase.from('anamnesis_responses').select('value,question_definitions(code,label)').eq('anamnesis_version_id',versions[0].id);
+   if(answerError)throw answerError;
+   const dietCodes=new Set(['DIETA','ALIM_CAFE','ALIM_ALMOCO','ALIM_JANTAR','ALIM_LANCHES','ALIM_BEBIDAS','ALIM_FIM_SEMANA','ALIM_DOCES','ALIM_INDUSTRIALIZADOS','ALIM_AGUA','ALIM_REGULARIDADE','ALIM_OBSERVACOES','ALIM_SUPLEMENTOS','ACUCAR','ALCOOL','JEJUM','INTESTINO','REFEICOES_DIA']);
+   (answers||[]).forEach(row=>{
+    const q=row.question_definitions||{},code=q.code,label=q.label||code||'Resposta alimentar';
+    if(code==='ALERGIA_ALIMENTAR')append('ctx-allergies',label,row.value);
+    else if(code==='ALIM_RESTRICOES')append('ctx-restrictions',label,row.value);
+    else if(dietCodes.has(code))append('ctx-habitual',label,row.value);
+    else if(['PROBLEMA_ESTOMACAL','DIARREIA_CONSTIPACAO'].includes(code))append('ctx-conditions',label,row.value);
+    else if(['CORPORAL_MEDICAMENTOS_DOSE'].includes(code))append('ctx-meds',label,row.value);
+   });
+  }
+ }
+ calculate();
+ notify('Dados disponíveis do cadastro e da anamnese alimentar carregados para revisão. Idade é obtida pela data de nascimento. Peso, altura, sexo biológico e consumo quantitativo de nutrientes só serão usados se estiverem preenchidos nos campos próprios.');
 }
 function renderIngredientList(){
  const term=norm($('#ingredient-search').value),source=$('#ingredient-source-filter').value;
