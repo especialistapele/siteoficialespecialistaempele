@@ -99,7 +99,7 @@
    <div class="nut-card">
     <h3>Documento da preparação</h3>
     <p class="nut-muted">Gere um PDF com a composição calculada, fontes dos dados, avisos de incompletude e status de validação.</p>
-    <div class="nut-actions"><button class="nut-btn" id="preview-pdf">Visualizar PDF</button><button class="nut-btn" id="download-pdf">Baixar PDF</button><button class="nut-btn" id="share-pdf">Compartilhar</button></div>
+    <div class="nut-actions"><button class="nut-btn" id="preview-pdf">Visualizar PDF</button><button class="nut-btn" id="download-pdf">Baixar PDF</button><button class="nut-btn" id="share-pdf">Compartilhar</button><button class="nut-btn primary" id="deliver-patient">Disponibilizar no prontuário</button></div>
    </div>
   </aside>
  </div>
@@ -206,7 +206,7 @@ function renderItemRows(){
  const box=$('#simulation-items');
  if(!itemRows.length){box.innerHTML='<div class="nut-empty">Nenhum ingrediente adicionado.</div>';return;}
  box.innerHTML=itemRows.map((r,i)=>{
-  const opts='<option value="">Vincular ao banco…</option>'+ingredients.filter(x=>x.active).map(x=>'<option value="'+esc(x.id)+'" '+(r.ingredient_id===x.id?'selected':'')+'>'+esc(x.name+(x.brand?' · '+x.brand:''))+'</option>').join('');
+  const opts='<option value="">Vincular: '+esc(r.name||r.ingredient_name_snapshot||'Ingrediente')+'</option>'+ingredients.filter(x=>x.active).map(x=>'<option value="'+esc(x.id)+'" '+(r.ingredient_id===x.id?'selected':'')+'>'+esc(x.name+(x.brand?' · '+x.brand:''))+'</option>').join('');
   return '<div class="nut-item" data-index="'+i+'"><select data-ingredient>'+opts+'</select><input data-quantity type="number" min="0" step="0.001" value="'+(r.quantity??'')+'" placeholder="Qtd."><select data-unit><option value="">—</option>'+['g','kg','mg','ml','l','un'].map(u=>'<option '+(r.unit===u?'selected':'')+' value="'+u+'">'+u+'</option>').join('')+'</select><input class="nut-item-raw" data-raw value="'+esc(r.raw_quantity||'')+'" placeholder="Texto original / observação"><button type="button" class="nut-remove" data-remove aria-label="Remover ingrediente">×</button></div>';
  }).join('');
 }
@@ -266,7 +266,7 @@ function calculate(){
  if(ctx.meds)alerts.push({severity:'professional_review',message:'Há medicamentos informados. O sistema não verifica interações alimento-medicamento; encaminhe para avaliação profissional.'});
  if(usable.some(x=>norm(x.ingredient.name).includes('psyllium')))alerts.push({severity:'attention',message:'Psyllium: revisar hidratação, forma de consumo, deglutição e possível intervalo em relação a medicamentos.'});
  if(missing.length)alerts.push({severity:'attention',message:'Existem ingredientes sem vínculo nutricional ou conversão suficiente; os resultados permanecem parciais.'});
- const result={totals,per_serving:perServing,per_100g:per100g,per_100ml:per100ml,servings,total_mass_g:totalG,total_volume_ml:totalMl,yield_quantity:yieldQty,yield_unit:yieldUnit,complete:missing.length===0&&keys.every(k=>totals[k]!==null),missing,incomplete_by_nutrient:incompleteByNutrient,ingredient_shares:sharesValid?shares.map(x=>({name:x.name,percent:x.grams/totalWeight*100})):[],sources,alerts,calculated_at:new Date().toISOString()};
+ const result={totals,per_serving:perServing,per_100g:per100g,per_100ml:per100ml,servings,total_mass_g:totalG,total_volume_ml:totalMl,yield_quantity:yieldQty,yield_unit:yieldUnit,complete:itemRows.length>0&&missing.length===0&&keys.every(k=>totals[k]!==null),missing,incomplete_by_nutrient:incompleteByNutrient,ingredient_shares:sharesValid?shares.map(x=>({name:x.name,percent:x.grams/totalWeight*100})):[],sources,alerts,calculated_at:new Date().toISOString()};
  calcResult=result;renderResults(result);renderClinicalOutput(ctx,result);return result;
 }
 function renderResults(r){
@@ -287,7 +287,7 @@ function renderClinicalOutput(ctx,r){
  if(ctx.age>=19&&ctx.age<=80&&ctx.weight_kg&&ctx.height_cm&&ctx.biological_sex){
   const bmr=ctx.biological_sex==='male'?10*ctx.weight_kg+6.25*ctx.height_cm-5*ctx.age+5:10*ctx.weight_kg+6.25*ctx.height_cm-5*ctx.age-161;
   out.push('Estimativa de metabolismo basal pela equação de Mifflin–St Jeor: '+fmt(bmr,0)+' kcal/dia. Estimativa populacional para adultos, não uma prescrição.');
-  if(ctx.activity_factor)out.push('Estimativa matemática com fator de atividade informado: '+fmt(bmr*ctx.activity_factor,0)+' kcal/dia; requer validação profissional.');
+  if(ctx.activity_factor)out.push('Nível de atividade registrado para análise profissional. O fator não foi aplicado automaticamente, pois exige escolha de referência adequada ao caso.');
  }else if(ctx.age!==null||ctx.weight_kg||ctx.height_cm)out.push('Estimativa de gasto energético não calculada: faltam dados ou a faixa etária/população não está contemplada pela equação cadastrada.');
  if(ctx.conditions||ctx.medications||ctx.allergies||ctx.intolerances)out.push('Há informações clínicas, medicamentos ou alergias: a análise exige revisão por nutricionista habilitado e, quando pertinente, pela equipe assistente.');
  if(r&&r.per_serving.protein_g!==null)out.push('A preparação fornece '+fmt(r.per_serving.protein_g)+' g de proteína por porção segundo os dados atualmente cadastrados.');
@@ -386,7 +386,7 @@ async function persistSimulation(asVersion=false){
  let saved;
  if(oldId&&!asVersion){const {data,error}=await supabase.from('nutritional_simulations').update(payload).eq('id',oldId).select().single();if(error)throw error;saved=data;}
  else {payload.created_by=context.session.user.id;const {data,error}=await supabase.from('nutritional_simulations').insert(payload).select().single();if(error)throw error;saved=data;}
- const rows=itemRows.map((r,i)=>({...(r.id&&!asVersion?{id:r.id}:{}),simulation_id:saved.id,ingredient_id:r.ingredient_id||null,ingredient_name_snapshot:r.ingredient_name_snapshot||r.name||'Ingrediente',quantity:r.quantity,unit:r.unit,raw_quantity:r.raw_quantity||'',grams_equivalent:null,conversion_method:null,ingredient_snapshot:r.ingredient_snapshot||{},source_snapshot:r.source_snapshot||{},sort_order:i}));
+ const rows=itemRows.map((r,i)=>({id:(!asVersion&&r.id)?r.id:crypto.randomUUID(),simulation_id:saved.id,ingredient_id:r.ingredient_id||null,ingredient_name_snapshot:r.ingredient_name_snapshot||r.name||'Ingrediente',quantity:r.quantity,unit:r.unit,raw_quantity:r.raw_quantity||'',grams_equivalent:null,conversion_method:null,ingredient_snapshot:r.ingredient_snapshot||{},source_snapshot:r.source_snapshot||{},sort_order:i}));
  const existingIds=rows.filter(x=>x.id).map(x=>x.id);
  if(rows.length){const {error}=await supabase.from('nutritional_simulation_items').upsert(rows);if(error)throw error;}
  if(!asVersion){let del=supabase.from('nutritional_simulation_items').delete().eq('simulation_id',saved.id);if(existingIds.length)del=del.not('id','in','('+existingIds.join(',')+')');const {error}=await del;if(error)throw error;}
@@ -429,7 +429,7 @@ async function changeStatus(status){
 async function publishToLibrary(){
  if(!currentId||currentSimulation?.status!=='approved')throw new Error('A publicação exige uma simulação salva e aprovada por nutricionista habilitado.');
  if(!currentSimulation.validated_by_registration)throw new Error('A aprovação profissional com registro CRN não foi registrada.');
- const result=calculate();if(!result.complete)throw new Error('Não é possível publicar como composição calculada: existem dados nutricionais ou conversões incompletos.');
+ const result=calculate();if(!Object.values(result.totals).some(v=>v!==null))throw new Error('Não há dados suficientes para registrar qualquer resultado nutricional. Vincule ingredientes e informe dados de composição antes de publicar.');
  const snapshot={title:$('#sim-title').value.trim(),content_type:'recipe',category_id:$('#sim-category').value||null,description:$('#sim-description').value.trim(),preparation_method:$('#sim-method').value.trim(),educational_purpose:'Composição nutricional calculada no Laboratório Nutricional. Consulte fontes e versão dos dados.',suggested_consumption:'',precautions:result.alerts.map(a=>a.message).join('\n'),notes:$('#sim-notes').value.trim(),ingredients:itemRows.map((r,i)=>({name:r.ingredient_name_snapshot||r.name,quantity:String(r.quantity??'')+' '+(r.unit||''),sort_order:i,ingredient_id:r.ingredient_id,source_snapshot:r.source_snapshot})),calculation_result:result,sources:result.sources,simulation_id:currentId,version_no:currentSimulation.version_no,validated_by_name:currentSimulation.validated_by_name,validated_by_registration:currentSimulation.validated_by_registration};
  let recommendationId=currentSimulation.source_recommendation_id,versionNo=1;
  if(recommendationId){
@@ -448,10 +448,11 @@ async function publishToLibrary(){
  currentSimulation={...currentSimulation,status:'published',published_version_id:recommendationId};updateActionState();await loadHistory();notify('Preparação publicada na biblioteca como versão '+versionNo+'.');
 }
 async function loadHistoryAndRefs(){await Promise.all([loadHistory(),loadReferences()]);}
+async function loadLogoData(){return new Promise(resolve=>{const img=new Image();img.onload=()=>{try{const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;canvas.getContext('2d').drawImage(img,0,0);resolve(canvas.toDataURL('image/png'));}catch(e){resolve(null);}};img.onerror=()=>resolve(null);img.src='/painel/assets/img/logo-especialista.webp';});}
 async function makePdf(){
  if(!currentSimulation&&!$('#sim-title').value.trim())throw new Error('Informe o nome da preparação.');
- const r=calculate(),pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});let y=18;
- pdf.setFont('helvetica','bold');pdf.setFontSize(18);pdf.setTextColor(60,50,44);pdf.text('ESPECIALISTA EM PELE',17,y);y+=9;
+ const r=calculate(),pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});let y=18;const logo=await loadLogoData();
+ if(logo){pdf.addImage(logo,'PNG',17,8,31,12);y=26;}else{pdf.setFont('helvetica','bold');pdf.setFontSize(18);pdf.setTextColor(60,50,44);pdf.text('ESPECIALISTA EM PELE',17,y);y+=9;}
  pdf.setFontSize(15);pdf.text($('#sim-title').value.trim()||'Preparação nutricional',17,y);y+=8;
  pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text('Laboratório Nutricional · '+new Date().toLocaleDateString('pt-BR'),17,y);y+=8;
  const lines=(txt,w=175)=>pdf.splitTextToSize(String(txt||'—'),w);
@@ -470,6 +471,20 @@ async function makePdf(){
  return pdf.output('blob');
 }
 async function preparePdf(){pdfBlob=await makePdf();if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(pdfBlob);$('#pdf-frame').src=pdfUrl;}
+async function deliverToPatient(){
+ if(!currentId||currentSimulation?.status!=='published'||!currentSimulation.published_version_id)throw new Error('Publique a versão aprovada na biblioteca antes de disponibilizar ao paciente.');
+ const patientId=$('#ctx-patient').value;if(!patientId)throw new Error('Selecione um paciente cadastrado no contexto da preparação.');
+ if(!currentSimulation.validated_by_registration)throw new Error('A preparação não possui validação profissional registrada.');
+ if(!pdfBlob)await preparePdf();
+ const patient=patients.find(p=>p.id===patientId);const safeName=($('#sim-title').value.trim()||'preparacao').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,70);
+ const path=patientId+'/recomendacoes-nutricionais/'+crypto.randomUUID()+'-'+safeName+'.pdf';
+ const {error:uploadError}=await supabase.storage.from('documentos-pacientes').upload(path,pdfBlob,{contentType:'application/pdf',upsert:false});if(uploadError)throw uploadError;
+ const {data:doc,error:docError}=await supabase.from('support_documents').insert({patient_id:patientId,title:'Recomendação nutricional — '+$('#sim-title').value.trim(),file_url:path}).select('id').single();
+ if(docError){await supabase.storage.from('documentos-pacientes').remove([path]);throw docError;}
+ const {error:deliveryError}=await supabase.from('nutritional_recommendation_deliveries').insert({recommendation_id:currentSimulation.published_version_id,patient_id:patientId,support_document_id:doc.id,pdf_path:path,file_name:safeName+'.pdf',channel:'panel',status:'available',created_by:context.session.user.id});
+ if(deliveryError){await supabase.from('support_documents').delete().eq('id',doc.id);await supabase.storage.from('documentos-pacientes').remove([path]);throw deliveryError;}
+ notify('PDF disponibilizado no histórico de documentos de '+(patient?.full_name||'paciente')+'.');
+}
 async function sharePdf(){
  if(!pdfBlob)await preparePdf();const file=new File([pdfBlob],($('#sim-title').value.trim()||'preparacao')+'.pdf',{type:'application/pdf'});
  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:$('#sim-title').value.trim()});return;}
@@ -504,7 +519,7 @@ $('#history-list').onclick=e=>{const b=e.target.closest('[data-open-sim]');if(b)
 $('#compare-selected').onclick=compareSelected;
 $('#preview-pdf').onclick=async()=>{try{await preparePdf();openModal('pdf-modal');}catch(e){notify(e.message);}};
 $('#download-pdf').onclick=async()=>{try{if(!pdfBlob)await preparePdf();const a=document.createElement('a');a.href=pdfUrl;a.download=($('#sim-title').value.trim()||'preparacao')+'.pdf';a.click();}catch(e){notify(e.message);}};
-$('#share-pdf').onclick=()=>sharePdf().catch(e=>notify(e.message));
+$('#share-pdf').onclick=()=>sharePdf().catch(e=>notify(e.message));$('#deliver-patient').onclick=()=>deliverToPatient().catch(e=>notify('Não foi possível disponibilizar: '+e.message));
 window.addEventListener('beforeunload',()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);});
 init().catch(e=>{console.error(e);notify('Falha ao iniciar Laboratório Nutricional: '+e.message);});
 </script>
