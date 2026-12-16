@@ -163,7 +163,7 @@ async function main() {
     fetch(`${SUPABASE_URL}/rest/v1/result_images?select=*&order=position.asc`, {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
     }).then(async (r) => { if (!r.ok) throw new Error(`Erro ao buscar "result_images": ${r.status}`); return r.json(); }),
-    fetch(`${SUPABASE_URL}/rest/v1/catalog_product_technical_info?select=slug,updated_at,published_at,catalog_products!inner(published)&is_published=eq.true&catalog_products.published=eq.true`, {
+    fetch(`${SUPABASE_URL}/rest/v1/catalog_product_technical_info?select=slug,updated_at,published_at,catalog_products!inner(published)&is_published=eq.true`, {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
     }).then(async (r) => { if (!r.ok) throw new Error(`Erro ao buscar "catalog_product_technical_info": ${r.status} ${await r.text()}`); return r.json(); }),
   ]);
