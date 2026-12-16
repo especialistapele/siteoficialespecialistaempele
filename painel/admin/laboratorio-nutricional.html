@@ -57,7 +57,7 @@
    </div>
    <div class="nut-card">
     <h2>Contexto de análise individual (opcional)</h2>
-    <p class="nut-muted">Dados para contextualização e revisão profissional. O preenchimento não gera prescrição nem confirma segurança clínica.</p>
+    <p class="nut-muted">O sistema importa idade, dados clínicos atuais e respostas da anamnese alimentar do paciente. Peso, altura, sexo biológico, nível de atividade padronizado e consumo quantitativo de proteína/fibras precisam ser conferidos ou preenchidos quando não constarem estruturados no cadastro. O preenchimento não gera prescrição nem confirma segurança clínica.</p>
     <div class="nut-form">
      <div class="nut-field"><label for="ctx-patient">Paciente cadastrado (opcional)</label><select id="ctx-patient"><option value="">Sem associação</option></select><button class="nut-btn" type="button" id="load-patient-context" style="margin-top:7px">Carregar dados clínicos registrados</button></div>
      <div class="nut-field"><label for="ctx-age">Idade (anos)</label><input id="ctx-age" type="number" min="0" max="120"></div>
@@ -94,6 +94,18 @@
     <div class="nut-metrics" id="macro-metrics" style="margin:12px 0"></div>
     <div class="nut-table-wrap"><table class="nut-result-table"><thead><tr><th>Nutriente</th><th>Total</th><th>Por porção</th><th>Por 100 g</th><th>Por 100 ml</th></tr></thead><tbody id="nutrient-results"><tr><td colspan="5">Adicione ingredientes com dados nutricionais para iniciar.</td></tr></tbody></table></div>
     <div id="calc-incomplete" style="margin-top:12px"></div>
+   </div>
+   <div class="nut-card" id="target-calculator">
+    <h2>Dimensionamento pela necessidade do paciente</h2>
+    <p class="nut-muted">Calcule quanto desta preparação corresponderia a uma contribuição nutricional definida. O cálculo só é liberado quando todos os ingredientes têm dados confiáveis para o nutriente escolhido.</p>
+    <div class="nut-form">
+     <div class="nut-field"><label for="target-nutrient">Nutriente de referência</label><select id="target-nutrient"><option value="energy_kcal">Energia</option><option value="protein_g">Proteína</option><option value="carbohydrate_g">Carboidratos</option><option value="sugars_g">Açúcares totais</option><option value="added_sugars_g">Açúcares adicionados</option><option value="fat_g">Gorduras totais</option><option value="saturated_fat_g">Gorduras saturadas</option><option value="fiber_g">Fibras</option><option value="sodium_mg">Sódio</option><option value="calcium_mg">Cálcio</option><option value="iron_mg">Ferro</option><option value="magnesium_mg">Magnésio</option><option value="potassium_mg">Potássio</option><option value="zinc_mg">Zinco</option><option value="vitamin_c_mg">Vitamina C</option><option value="vitamin_d_ug">Vitamina D</option></select></div>
+     <div class="nut-field"><label for="target-mode">Como definir a quantidade-alvo</label><select id="target-mode"><option value="reference_percent">Percentual da referência diária</option><option value="remaining_gap">Completar diferença até a referência (quando há consumo habitual informado)</option><option value="custom">Quantidade definida pelo profissional</option></select></div>
+     <div class="nut-field" id="target-percent-field"><label for="target-percent">Percentual da referência diária (%)</label><input id="target-percent" type="number" min="0.1" max="100" step="0.1" value="20"></div>
+     <div class="nut-field" id="target-custom-field" hidden><label for="target-custom">Quantidade-alvo (conforme unidade do nutriente)</label><input id="target-custom" type="number" min="0.001" step="0.001" placeholder="Informe a quantidade"></div>
+    </div>
+    <div id="target-guidance" class="nut-muted" style="margin-top:10px">Selecione o percentual desejado. A referência diária será calculada apenas quando os dados do paciente e a equação aplicável estiverem disponíveis.</div>
+    <div id="target-analysis" style="margin-top:12px"><div class="nut-empty">Adicione os ingredientes e os dados nutricionais para dimensionar a preparação.</div></div>
    </div>
    <div class="nut-card"><h3>Participação dos ingredientes</h3><div id="ingredient-shares" class="nut-muted">A participação será exibida quando houver conversões de massa válidas.</div></div>
    <div class="nut-card"><h3>Alertas e cuidados</h3><div id="simulation-alerts" class="nut-muted">Alertas serão atualizados conforme ingredientes e contexto.</div></div>
@@ -178,6 +190,7 @@
 <script type="module">
 import { supabase, exigirAdmin, configurarBotaoSair } from '/painel/assets/js/painel-auth.js';
 import { renderSidebarAdmin, configurarMenuAdmin } from '/painel/assets/js/admin-sidebar.js';
+import { calculateRecipeScale } from '/painel/assets/js/laboratorio-nutricional-calculations.js';
 import { jsPDF } from 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm';
 
 const $ = (s,root=document)=>root.querySelector(s);
@@ -187,7 +200,7 @@ const nutrientDefs = [
 ];
 const sourceLabels={official:'Tabela oficial',manufacturer:'Fabricante / rótulo',manual:'Inserção manual',estimated:'Estimado — não validado'};
 const statusLabels={draft:'Rascunho',in_review:'Em revisão',approved:'Aprovada',published:'Publicada',discarded:'Descartada'};
-let context=null,ingredients=[],categories=[],recipes=[],patients=[],simulations=[],references=[],currentId=null,currentSimulation=null,itemRows=[],calcResult=null,pdfBlob=null,pdfUrl=null,selectedCompare=new Set();
+let context=null,ingredients=[],categories=[],recipes=[],patients=[],simulations=[],references=[],currentId=null,currentSimulation=null,itemRows=[],calcResult=null,pdfBlob=null,pdfUrl=null,selectedCompare=new Set(),loadedContextPatientId=null;
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function notify(message){const t=$('#nut-toast');t.textContent=message;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3600);}
 function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');}
@@ -274,7 +287,7 @@ function calculate(){
  if(usable.some(x=>norm(x.ingredient.name).includes('psyllium')))alerts.push({severity:'attention',message:'Psyllium: revisar hidratação, forma de consumo, deglutição e possível intervalo em relação a medicamentos.'});
  if(missing.length)alerts.push({severity:'attention',message:'Existem ingredientes sem vínculo nutricional ou conversão suficiente; os resultados permanecem parciais.'});
  const result={totals,per_serving:perServing,per_100g:per100g,per_100ml:per100ml,servings,total_mass_g:totalG,total_volume_ml:totalMl,yield_quantity:yieldQty,yield_unit:yieldUnit,complete:itemRows.length>0&&missing.length===0&&!usable.some(x=>x.ingredient.source_type==='estimated')&&keys.every(k=>totals[k]!==null),missing,incomplete_by_nutrient:incompleteByNutrient,ingredient_shares:sharesValid?shares.map(x=>({name:x.name,percent:x.grams/totalWeight*100})):[],sources,alerts,calculated_at:new Date().toISOString()};
- calcResult=result;renderResults(result);renderClinicalOutput(ctx,result);return result;
+ result.target_analysis=calculateTargetAnalysis(result,ctx);calcResult=result;renderResults(result);renderTargetAnalysis(result.target_analysis);renderClinicalOutput(ctx,result);return result;
 }
 function renderResults(r){
  const macros=[['Energia','energy_kcal','kcal'],['Proteína','protein_g','g'],['Carboidratos','carbohydrate_g','g'],['Gorduras','fat_g','g'],['Fibras','fiber_g','g'],['Sódio','sodium_mg','mg']];
@@ -288,7 +301,71 @@ function renderResults(r){
  $('#simulation-alerts').innerHTML=r.alerts.length?r.alerts.map(a=>'<div class="nut-alert '+(a.severity==='professional_review'?'danger':'')+'">'+esc(a.message)+'</div>').join(''):'Nenhum alerta automático gerado. Isso não representa confirmação de segurança clínica.';
 }
 function getClinicalContext(){
- return {patient_id:$('#ctx-patient').value||null,habitual_diet:$('#ctx-habitual').value.trim(),age:num($('#ctx-age').value),weight_kg:num($('#ctx-weight').value),height_cm:num($('#ctx-height').value),biological_sex:$('#ctx-sex').value||null,activity_level:$('#ctx-activity').value||null,goal:$('#ctx-goal').value.trim(),usual_protein_g:num($('#ctx-protein').value),usual_fiber_g:num($('#ctx-fiber').value),restrictions:$('#ctx-restrictions').value.trim(),allergies:$('#ctx-allergies').value.trim(),intolerances:$('#ctx-intolerances').value.trim(),conditions:$('#ctx-conditions').value.trim(),medications:$('#ctx-meds').value.trim(),observations:$('#ctx-observations').value.trim()};
+ return {patient_id:$('#ctx-patient').value||null,habitual_diet:$('#ctx-habitual').value.trim(),age:num($('#ctx-age').value),weight_kg:num($('#ctx-weight').value),height_cm:num($('#ctx-height').value),biological_sex:$('#ctx-sex').value||null,activity_level:$('#ctx-activity').value||null,goal:$('#ctx-goal').value.trim(),usual_protein_g:num($('#ctx-protein').value),usual_fiber_g:num($('#ctx-fiber').value),restrictions:$('#ctx-restrictions').value.trim(),allergies:$('#ctx-allergies').value.trim(),intolerances:$('#ctx-intolerances').value.trim(),conditions:$('#ctx-conditions').value.trim(),medications:$('#ctx-meds').value.trim(),observations:$('#ctx-observations').value.trim(),target_nutrient:$('#target-nutrient').value,target_mode:$('#target-mode').value,target_percent:num($('#target-percent').value),target_custom_amount:num($('#target-custom').value)};
+}
+function getDailyReferences(ctx){
+ const refs={};
+ const pa={female:{sedentary:1,low_active:1.12,active:1.27,very_active:1.45},male:{sedentary:1,low_active:1.11,active:1.25,very_active:1.48}};
+ const specialContext=/gesta|lacta|doenca renal|insuficiencia renal|dialise|oncolog|desnutri/i.test(norm((ctx.conditions||'')+' '+(ctx.observations||'')));
+ const adult=ctx.age!==null&&ctx.age>=19&&ctx.weight_kg&&ctx.height_cm&&ctx.biological_sex;
+ if(adult&&!specialContext&&ctx.activity_level){
+  const h=ctx.height_cm/100,p=pa[ctx.biological_sex][ctx.activity_level];
+  refs.energy_kcal={amount:ctx.biological_sex==='male'?662-9.53*ctx.age+p*(15.91*ctx.weight_kg+539.6*h):354-6.91*ctx.age+p*(9.36*ctx.weight_kg+726*h),unit:'kcal',label:'EER IOM 2005',limitation:'Estimativa populacional para adulto saudável; não é meta terapêutica.'};
+ }
+ if(ctx.age!==null&&ctx.age>=19&&ctx.weight_kg&&!specialContext){
+  const bmi=ctx.height_cm?ctx.weight_kg/Math.pow(ctx.height_cm/100,2):null;
+  if(bmi===null||bmi<30)refs.protein_g={amount:ctx.weight_kg*.8,unit:'g',label:'RDA IOM 2005 · 0,8 g/kg/dia',limitation:'Referência populacional para adulto saudável; não é prescrição.'};
+  if(ctx.biological_sex)refs.fiber_g={amount:ctx.biological_sex==='male'?(ctx.age<=50?38:30):(ctx.age<=50?25:21),unit:'g',label:'AI IOM 2005',limitation:'Ingestão adequada populacional, não meta terapêutica individual.'};
+ }
+ return {refs,specialContext};
+}
+function calculateTargetAnalysis(r,ctx){
+ const nutrient=$('#target-nutrient').value,mode=$('#target-mode').value,def=nutrientDefs.find(x=>x[0]===nutrient),unit=def?.[2]||'';
+ const daily=getDailyReferences(ctx),reference=daily.refs[nutrient]||null;
+ const result={nutrient,nutrient_label:def?.[1]||nutrient,unit,mode,reference:reference?.amount??null,reference_label:reference?.label||null,target_amount:null,target_percent:null,servings_needed:null,recipe_multiplier:null,scaled_mass_g:null,scaled_volume_ml:null,ingredient_quantities:[],other_nutrients:{},blockers:[],alerts:[],calculated_at:new Date().toISOString()};
+ let target=null;
+ if(mode==='reference_percent'){
+  if(!reference)result.blockers.push('Não há referência diária aplicável cadastrada para este nutriente e contexto. Informe dados suficientes ou use uma quantidade-alvo definida pelo profissional.');
+  else {const pct=num($('#target-percent').value);if(pct===null||pct<=0||pct>100)result.blockers.push('Informe um percentual maior que zero e até 100%.');else{target=reference.amount*pct/100;result.target_percent=pct;}}
+ }else if(mode==='remaining_gap'){
+  const habitualKey=nutrient==='protein_g'?'usual_protein_g':nutrient==='fiber_g'?'usual_fiber_g':null;
+  const habitual=habitualKey?ctx[habitualKey]:null;
+  if(!reference)result.blockers.push('Não existe referência diária aplicável para calcular a diferença.');
+  else if(habitualKey===null)result.blockers.push('O consumo habitual deste nutriente não está registrado no sistema. Use percentual da referência ou informe uma quantidade-alvo profissional.');
+  else if(habitual===null)result.blockers.push('Informe o consumo habitual diário deste nutriente para calcular a diferença.');
+  else {target=Math.max(0,reference.amount-habitual);result.target_percent=reference.amount>0?target/reference.amount*100:0;if(target===0)result.blockers.push('O consumo habitual informado já alcança ou supera a referência usada; não há diferença positiva a completar.');}
+ }else{
+  target=num($('#target-custom').value);
+  if(target===null||target<=0)result.blockers.push('Informe uma quantidade-alvo positiva na unidade indicada.');
+ }
+ result.target_amount=target;if(target!==null&&reference&&reference.amount>0&&result.target_percent===null)result.target_percent=target/reference.amount*100;
+ if(r.missing.length)result.blockers.push('Há ingredientes sem vínculo ou conversão nutricional completa.');
+ if((r.incomplete_by_nutrient[nutrient]||[]).length)result.blockers.push('Faltam dados de '+def[1].toLowerCase()+' para: '+r.incomplete_by_nutrient[nutrient].join(', ')+'.');
+ if(r.sources.some(s=>s.source_type==='estimated'))result.blockers.push('Há ingrediente com dados estimados. O cálculo inverso exige dados confiáveis de todos os ingredientes.');
+ const perServing=r.per_serving[nutrient];
+ if(perServing===null||perServing===undefined||perServing<=0)result.blockers.push('A receita não possui valor calculável e positivo de '+def[1].toLowerCase()+' por porção.');
+ if(result.blockers.length){$('#target-guidance').textContent=reference?'Referência disponível: '+fmt(reference.amount,1)+' '+unit+'/dia · '+reference.label+'. '+reference.limitation:'A referência diária não pôde ser estimada com os dados atuais.';return result;}
+ const scaled=calculateRecipeScale({nutrientPerServing:perServing,servings:r.servings,targetAmount:target,ingredients:itemRows,totalMassG:r.total_mass_g,totalVolumeMl:r.total_volume_ml});
+ result.servings_needed=scaled.servingsNeeded;result.recipe_multiplier=scaled.multiplier;
+ result.scaled_mass_g=scaled.scaledMassG;result.scaled_volume_ml=scaled.scaledVolumeMl;
+ result.ingredient_quantities=scaled.ingredientQuantities;
+ nutrientDefs.forEach(n=>{const v=r.per_serving[n[0]];result.other_nutrients[n[0]]=v===null?null:v*servingsNeeded;});
+ if(result.scaled_mass_g===null&&result.scaled_volume_ml===null)result.alerts.push('Não foi possível converter o resultado em massa ou volume total da preparação; confira o rendimento.');
+ if(result.ingredient_quantities.some(x=>x.quantity===null||!x.unit))result.alerts.push('Uma ou mais quantidades de ingrediente estão sem valor numérico/unidade; a quantidade nutricional foi calculada, mas o fracionamento dos ingredientes está incompleto.');
+ if(multiplier>1)result.alerts.push('A quantidade calculada ultrapassa o rendimento da receita-base: corresponde a '+fmt(multiplier,2)+' preparações-base. Avalie viabilidade e tolerância antes de qualquer uso.');
+ if(result.scaled_mass_g!==null)result.alerts.push('A massa é uma estimativa proporcional à receita-base e não considera perdas de preparo, evaporação ou rendimento real medido.');
+ if(daily.specialContext)result.alerts.push('O contexto contém condição especial; referências genéricas não foram aplicadas.');
+ $('#target-guidance').textContent=(reference?'Referência: '+fmt(reference.amount,1)+' '+unit+'/dia · '+reference.label+'. ':'Sem referência populacional automática. ')+(mode==='remaining_gap'?'Diferença calculada a partir do consumo habitual informado.':mode==='custom'?'Quantidade-alvo inserida pelo profissional.':'Meta percentual da referência diária.')+' '+(reference?.limitation||'');
+ return result;
+}
+function renderTargetAnalysis(a){
+ const box=$('#target-analysis');
+ if(a.blockers.length){box.innerHTML='<div class="nut-alert danger"><strong>Dimensionamento indisponível</strong>'+a.blockers.map(x=>'<div>'+esc(x)+'</div>').join('')+'</div>';return;}
+ const nutrient=a.nutrient_label,unit=a.unit;
+ const metrics=[['Quantidade-alvo',fmt(a.target_amount,2)+' '+unit],['Referência diária',a.reference===null?'Não disponível':fmt(a.reference,2)+' '+unit],['Percentual da referência',a.target_percent===null?'Não calculado':fmt(a.target_percent,1)+'%'],['Porções equivalentes',fmt(a.servings_needed,2)],['Preparações-base',fmt(a.recipe_multiplier,2)],['Massa estimada',a.scaled_mass_g===null?'Não calculada':fmt(a.scaled_mass_g,1)+' g'],['Volume estimado',a.scaled_volume_ml===null?'Não calculado':fmt(a.scaled_volume_ml,1)+' ml']];
+ const ing=a.ingredient_quantities.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+ (x.quantity===null?'Não calculada':fmt(x.quantity,3)+' '+esc(x.unit))+'</td></tr>').join('');
+ const other=nutrientDefs.filter(n=>n[0]!==a.nutrient).map(n=>'<tr><td>'+esc(n[1])+'</td><td>'+(a.other_nutrients[n[0]]===null?'Dados incompletos':fmt(a.other_nutrients[n[0]],2)+' '+n[2])+'</td></tr>').join('');
+ box.innerHTML='<div class="nut-status good">Dimensionamento matemático calculado · '+esc(nutrient)+'</div><div class="nut-metrics" style="margin:12px 0">'+metrics.map(x=>'<div class="nut-metric"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('')+'</div><h4>Quantidade proporcional de cada ingrediente</h4><div class="nut-table-wrap"><table class="nut-table"><thead><tr><th>Ingrediente</th><th>Quantidade calculada</th></tr></thead><tbody>'+ing+'</tbody></table></div><h4 style="margin-top:14px">Contribuição dos demais nutrientes na quantidade calculada</h4><div class="nut-table-wrap"><table class="nut-table"><thead><tr><th>Nutriente</th><th>Quantidade estimada</th></tr></thead><tbody>'+other+'</tbody></table></div>'+(a.alerts.length?a.alerts.map(x=>'<div class="nut-alert">'+esc(x)+'</div>').join(''):'')+'<p class="nut-muted">Resultado proporcional teórico. Não considera perdas, biodisponibilidade, tolerância, interações, adequação clínica ou substituição de refeições. Requer revisão do nutricionista responsável.</p>';
 }
 function renderClinicalOutput(ctx,r){
  const out=[];
@@ -325,9 +402,9 @@ function renderClinicalOutput(ctx,r){
 }
 function setField(id,value){const el=$('#'+id);if(el)el.value=value??'';}
 function clearWorkbench(){
- currentId=null;currentSimulation=null;itemRows=[];calcResult=null;
- ['sim-title','sim-description','sim-method','sim-notes','sim-yield','ctx-age','ctx-weight','ctx-height','ctx-goal','ctx-habitual','ctx-protein','ctx-fiber','ctx-restrictions','ctx-allergies','ctx-intolerances','ctx-conditions','ctx-meds','ctx-observations'].forEach(id=>setField(id,''));
- setField('sim-servings',1);setField('sim-yield-unit','g');setField('sim-category','');setField('ctx-patient','');setField('ctx-sex','');setField('ctx-activity','');
+ currentId=null;currentSimulation=null;itemRows=[];calcResult=null;loadedContextPatientId=null;
+ ['sim-title','sim-description','sim-method','sim-notes','sim-yield','ctx-age','ctx-weight','ctx-height','ctx-goal','ctx-habitual','ctx-protein','ctx-fiber','ctx-restrictions','ctx-allergies','ctx-intolerances','ctx-conditions','ctx-meds','ctx-observations','target-custom'].forEach(id=>setField(id,''));
+ setField('sim-servings',1);setField('sim-yield-unit','g');setField('sim-category','');setField('ctx-patient','');setField('ctx-sex','');setField('ctx-activity','');setField('target-nutrient','protein_g');setField('target-mode','reference_percent');setField('target-percent',20);$('#target-percent-field').hidden=false;$('#target-custom-field').hidden=true;
  $('#source-origin').textContent='Preparação nova. A receita original da biblioteca nunca é alterada durante a simulação.';
  renderItemRows();calculate();updateActionState();
 }
@@ -340,9 +417,9 @@ function updateActionState(){
  $('#discard-simulation').disabled=!saved||status==='published'||status==='discarded';
 }
 function fillWorkbench(s,items){
- currentId=s.id;currentSimulation=s;
+ currentId=s.id;currentSimulation=s;loadedContextPatientId=s.patient_id||s.clinical_context?.patient_id||null;
  setField('sim-title',s.title);setField('sim-category',s.category_id);setField('sim-servings',s.servings||1);setField('sim-yield',s.yield_quantity);setField('sim-yield-unit',s.yield_unit||'g');setField('sim-description',s.description);setField('sim-method',s.preparation_method);setField('sim-notes',s.notes);
- const c=s.clinical_context||{};setField('ctx-patient',s.patient_id||c.patient_id);setField('ctx-age',c.age);setField('ctx-weight',c.weight_kg);setField('ctx-height',c.height_cm);setField('ctx-sex',c.biological_sex);setField('ctx-activity',c.activity_level);setField('ctx-goal',c.goal);setField('ctx-habitual',c.habitual_diet);setField('ctx-protein',c.usual_protein_g);setField('ctx-fiber',c.usual_fiber_g);setField('ctx-restrictions',c.restrictions);setField('ctx-allergies',c.allergies);setField('ctx-intolerances',c.intolerances);setField('ctx-conditions',c.conditions);setField('ctx-meds',c.medications);setField('ctx-observations',c.observations);
+ const c=s.clinical_context||{};setField('ctx-patient',s.patient_id||c.patient_id);setField('ctx-age',c.age);setField('ctx-weight',c.weight_kg);setField('ctx-height',c.height_cm);setField('ctx-sex',c.biological_sex);setField('ctx-activity',c.activity_level);setField('ctx-goal',c.goal);setField('ctx-habitual',c.habitual_diet);setField('ctx-protein',c.usual_protein_g);setField('ctx-fiber',c.usual_fiber_g);setField('ctx-restrictions',c.restrictions);setField('ctx-allergies',c.allergies);setField('ctx-intolerances',c.intolerances);setField('ctx-conditions',c.conditions);setField('ctx-meds',c.medications);setField('ctx-observations',c.observations);setField('target-nutrient',c.target_nutrient||'protein_g');setField('target-mode',c.target_mode||'reference_percent');setField('target-percent',c.target_percent??20);setField('target-custom',c.target_custom_amount);$('#target-percent-field').hidden=(c.target_mode||'reference_percent')!=='reference_percent';$('#target-custom-field').hidden=(c.target_mode||'reference_percent')!=='custom';
  itemRows=(items||[]).map(i=>({id:i.id,ingredient_id:i.ingredient_id,ingredient_name_snapshot:i.ingredient_name_snapshot,name:i.ingredient_name_snapshot,quantity:num(i.quantity),unit:i.unit,raw_quantity:i.raw_quantity,ingredient_snapshot:i.ingredient_snapshot||{},source_snapshot:i.source_snapshot||{},sort_order:i.sort_order}));
  $('#source-origin').textContent=(s.source_recommendation_id?'Importada da biblioteca · receita original vinculada · ':'Simulação independente · ')+statusLabels[s.status]+' · versão '+s.version_no;
  renderItemRows();calculate();updateActionState();switchTab('bench');
@@ -365,13 +442,42 @@ async function loadIngredients(){
 function ageFromBirthDate(value){if(!value)return null;const d=new Date(value+'T12:00:00');if(Number.isNaN(d.getTime()))return null;const now=new Date();let age=now.getFullYear()-d.getFullYear();if(now.getMonth()<d.getMonth()||(now.getMonth()===d.getMonth()&&now.getDate()<d.getDate()))age--;return age>=0?age:null;}
 async function loadPatientContext(){
  const patient=patients.find(p=>p.id===$('#ctx-patient').value);if(!patient)throw new Error('Selecione um paciente cadastrado.');
+ if(loadedContextPatientId!==patient.id){['ctx-age','ctx-weight','ctx-height','ctx-sex','ctx-activity','ctx-goal','ctx-habitual','ctx-protein','ctx-fiber','ctx-restrictions','ctx-allergies','ctx-intolerances','ctx-conditions','ctx-meds','ctx-observations'].forEach(id=>setField(id,''));loadedContextPatientId=null;}
  const age=ageFromBirthDate(patient.birth_date);if(age!==null)setField('ctx-age',age);
  const {data,error}=await supabase.from('patient_clinical_data').select('value,clinical_concepts(code,name)').eq('patient_id',patient.id).eq('is_current',true);
  if(error)throw error;
- const textValue=v=>{if(v===null||v===undefined)return '';if(typeof v==='string')return v;if(typeof v==='boolean')return v?'Sim':'Não';if(Array.isArray(v))return v.map(x=>typeof x==='string'?x:JSON.stringify(x)).join('; ');return JSON.stringify(v);};
- const append=(id,label,value)=>{const s=textValue(value);if(!s)return;const el=$('#'+id);el.value=(el.value?el.value+'\n':'')+label+': '+s;};
- (data||[]).forEach(row=>{const code=row.clinical_concepts?.code;const name=row.clinical_concepts?.name||code||'Dado clínico';if(code==='ALERGIAS')append('ctx-allergies',name,row.value);else if(code==='MEDICAMENTOS_ATUAIS')append('ctx-meds',name,row.value);else if(['DIABETES','GESTACAO','PRESSAO_ALTA'].includes(code))append('ctx-conditions',name,row.value);else if(code==='ATIVIDADE_FISICA'||code==='CONSUMO_AGUA'||code==='SUPLEMENTOS_ATUAIS')append('ctx-observations',name,row.value);});
- calculate();notify((data||[]).length?'Dados clínicos disponíveis carregados para revisão. Confira e complemente os campos.':'Idade carregada quando disponível; não foram encontrados dados clínicos estruturados atuais.');
+ const textValue=v=>{if(v===null||v===undefined)return '';if(typeof v==='string'||typeof v==='number')return String(v);if(typeof v==='boolean')return v?'Sim':'Não';if(Array.isArray(v))return v.map(x=>textValue(x)).filter(Boolean).join('; ');if(typeof v==='object'){for(const k of ['value','text','answer','label','selected'])if(v[k]!==undefined)return textValue(v[k]);return Object.entries(v).map(([k,x])=>k+': '+textValue(x)).join('; ');}return '';};
+ const append=(id,label,value)=>{const s=textValue(value);if(!s)return;const el=$('#'+id);if(!el.value.includes(label+': '+s))el.value=(el.value?el.value+'\n':'')+label+': '+s;};
+ (data||[]).forEach(row=>{
+  const code=row.clinical_concepts?.code,name=row.clinical_concepts?.name||code||'Dado clínico';
+  if(['ALERGIAS','ALERGIA_ALIMENTAR'].includes(code))append('ctx-allergies',name,row.value);
+  else if(code==='MEDICAMENTOS_ATUAIS')append('ctx-meds',name,row.value);
+  else if(['DIABETES','GESTACAO','LACTACAO','PRESSAO_ALTA','PROBLEMA_RENAL','CANCER'].includes(code))append('ctx-conditions',name,row.value);
+  else if(code==='ATIVIDADE_FISICA')append('ctx-observations',name,row.value);
+  else if(['CONSUMO_AGUA','SUPLEMENTOS_ATUAIS'].includes(code))append('ctx-habitual',name,row.value);
+ });
+ // A anamnese alimentar guarda respostas detalhadas fora de patient_clinical_data.
+ const {data:type,error:typeError}=await supabase.from('anamnesis_types').select('id').eq('code','ALIMENTACAO').maybeSingle();
+ if(typeError)throw typeError;
+ if(type){
+  const {data:versions,error:versionError}=await supabase.from('anamnesis_versions').select('id,created_at').eq('patient_id',patient.id).eq('anamnesis_type_id',type.id).eq('status','locked').order('created_at',{ascending:false}).limit(1);
+  if(versionError)throw versionError;
+  if(versions?.length){
+   const {data:answers,error:answerError}=await supabase.from('anamnesis_responses').select('value,question_definitions(code,label)').eq('anamnesis_version_id',versions[0].id);
+   if(answerError)throw answerError;
+   const dietCodes=new Set(['DIETA','ALIM_CAFE','ALIM_ALMOCO','ALIM_JANTAR','ALIM_LANCHES','ALIM_BEBIDAS','ALIM_FIM_SEMANA','ALIM_DOCES','ALIM_INDUSTRIALIZADOS','ALIM_AGUA','ALIM_REGULARIDADE','ALIM_OBSERVACOES','ALIM_SUPLEMENTOS','ACUCAR','ALCOOL','JEJUM','INTESTINO','REFEICOES_DIA']);
+   (answers||[]).forEach(row=>{
+    const q=row.question_definitions||{},code=q.code,label=q.label||code||'Resposta alimentar';
+    if(code==='ALERGIA_ALIMENTAR')append('ctx-allergies',label,row.value);
+    else if(code==='ALIM_RESTRICOES')append('ctx-restrictions',label,row.value);
+    else if(dietCodes.has(code))append('ctx-habitual',label,row.value);
+    else if(['PROBLEMA_ESTOMACAL','DIARREIA_CONSTIPACAO'].includes(code))append('ctx-conditions',label,row.value);
+    else if(['CORPORAL_MEDICAMENTOS_DOSE'].includes(code))append('ctx-meds',label,row.value);
+   });
+  }
+ }
+ loadedContextPatientId=patient.id;calculate();
+ notify('Dados disponíveis do cadastro e da anamnese alimentar carregados para revisão. Idade é obtida pela data de nascimento. Peso, altura, sexo biológico e consumo quantitativo de nutrientes só serão usados se estiverem preenchidos nos campos próprios.');
 }
 function renderIngredientList(){
  const term=norm($('#ingredient-search').value),source=$('#ingredient-source-filter').value;
@@ -518,7 +624,7 @@ async function makePdf(){
  pdf.setFont('helvetica','normal');pdf.setFontSize(8.5);
  nutrientDefs.forEach(n=>{if(y>277){pdf.addPage();y=18;}pdf.text(n[1]+': total '+fmt(r.totals[n[0]])+' '+n[2]+' · por porção '+fmt(r.per_serving[n[0]])+' '+n[2],17,y);y+=5;});
  y+=3;write('Completude',r.complete?'Cálculo completo com dados disponíveis.':'CÁLCULO PARCIAL — existem dados ou conversões incompletos. Não interpretar campos ausentes como zero.');
- write('Análise individual / referências', $('#clinical-output').innerText);write('Fontes utilizadas',r.sources.map(s=>s.ingredient+': '+(sourceLabels[s.source_type]||s.source_type)+' · '+(s.source_name||'fonte não informada')+' '+(s.source_version||'')+' '+(s.source_reference||'')+' · '+(s.source_updated_at||'')).join('\n'));
+ write('Análise individual / referências', $('#clinical-output').innerText);write('Dimensionamento nutricional inverso',calcResult?.target_analysis?.blockers?.length?'Não calculado: '+calcResult.target_analysis.blockers.join(' | '):calcResult?.target_analysis?['Nutriente: '+calcResult.target_analysis.nutrient_label,'Meta calculada: '+fmt(calcResult.target_analysis.target_amount,2)+' '+calcResult.target_analysis.unit,'Referência diária: '+(calcResult.target_analysis.reference===null?'não disponível':fmt(calcResult.target_analysis.reference,2)+' '+calcResult.target_analysis.unit),'Percentual da referência: '+(calcResult.target_analysis.target_percent===null?'não calculado':fmt(calcResult.target_analysis.target_percent,1)+'%'),'Porções equivalentes: '+fmt(calcResult.target_analysis.servings_needed,2),'Multiplicador da receita: '+fmt(calcResult.target_analysis.recipe_multiplier,2),'Massa estimada: '+(calcResult.target_analysis.scaled_mass_g===null?'não calculada':fmt(calcResult.target_analysis.scaled_mass_g,1)+' g'),'Volume estimado: '+(calcResult.target_analysis.scaled_volume_ml===null?'não calculado':fmt(calcResult.target_analysis.scaled_volume_ml,1)+' ml'),'Ingredientes: '+calcResult.target_analysis.ingredient_quantities.map(x=>x.name+' — '+(x.quantity===null?'quantidade pendente':fmt(x.quantity,3)+' '+x.unit)).join('; '),'Demais nutrientes: '+nutrientDefs.filter(n=>n[0]!==calcResult.target_analysis.nutrient).map(n=>n[1]+': '+(calcResult.target_analysis.other_nutrients[n[0]]===null?'dados incompletos':fmt(calcResult.target_analysis.other_nutrients[n[0]],2)+' '+n[2])).join('; ')].join('\n'):'Não calculado');write('Fontes utilizadas',r.sources.map(s=>s.ingredient+': '+(sourceLabels[s.source_type]||s.source_type)+' · '+(s.source_name||'fonte não informada')+' '+(s.source_version||'')+' '+(s.source_reference||'')+' · '+(s.source_updated_at||'')).join('\n'));
  write('Referências técnicas cadastradas',references.map(x=>x.title+' · '+(x.version||'')+' · '+(x.source_name||'')+' · '+(x.source_url||'')).join('\\n'));
  write('Alertas',r.alerts.map(a=>a.message).join('\n')||'Nenhum alerta automático. Isso não confirma segurança clínica.');
  write('Validação',currentSimulation?.validated_by_name?currentSimulation.validated_by_name+' · '+currentSimulation.validated_by_registration:'Não validada por nutricionista habilitado.');
@@ -561,6 +667,7 @@ $('#add-item').onclick=()=>{readRowsFromDom();itemRows.push(blankRow());renderIt
 $('#simulation-items').onchange=()=>calculate();$('#simulation-items').oninput=e=>{if(e.target.matches('[data-quantity],[data-raw]'))calculate();};
 $('#simulation-items').onclick=e=>{const b=e.target.closest('[data-remove]');if(!b)return;readRowsFromDom();itemRows.splice(Number(b.closest('.nut-item').dataset.index),1);renderItemRows();calculate();};
 ['sim-servings','sim-yield','sim-yield-unit','ctx-age','ctx-weight','ctx-height','ctx-sex','ctx-activity','ctx-protein','ctx-fiber','ctx-habitual','ctx-restrictions','ctx-allergies','ctx-intolerances','ctx-conditions','ctx-meds'].forEach(id=>$('#'+id).addEventListener('input',()=>calculate()));
+['target-nutrient','target-mode','target-percent','target-custom'].forEach(id=>$('#'+id).addEventListener('input',()=>{const mode=$('#target-mode').value;$('#target-percent-field').hidden=mode!=='reference_percent';$('#target-custom-field').hidden=mode!=='custom';calculate();}));
 $('#save-simulation').onclick=async()=>{try{await persistSimulation(false);}catch(e){notify('Não foi possível salvar: '+e.message);}};
 $('#save-version').onclick=async()=>{try{await persistSimulation(true);}catch(e){notify('Não foi possível criar versão: '+e.message);}};
 $('#send-review').onclick=async()=>{try{if(!currentId)await persistSimulation(false);await changeStatus('in_review');}catch(e){notify(e.message);}};
@@ -575,7 +682,8 @@ $('#history-list').onclick=e=>{const audit=e.target.closest('[data-view-audit]')
 $('#compare-selected').onclick=compareSelected;
 $('#preview-pdf').onclick=async()=>{try{await preparePdf();openModal('pdf-modal');}catch(e){notify(e.message);}};
 $('#download-pdf').onclick=async()=>{try{await preparePdf();const a=document.createElement('a');a.href=pdfUrl;a.download=($('#sim-title').value.trim()||'preparacao')+'.pdf';a.click();}catch(e){notify(e.message);}};
-$('#share-pdf').onclick=()=>sharePdf().catch(e=>notify(e.message));$('#deliver-patient').onclick=()=>deliverToPatient().catch(e=>notify('Não foi possível disponibilizar: '+e.message));$('#load-patient-context').onclick=()=>loadPatientContext().catch(e=>notify('Não foi possível carregar os dados do paciente: '+e.message));
+$('#share-pdf').onclick=()=>sharePdf().catch(e=>notify(e.message));$('#deliver-patient').onclick=()=>deliverToPatient().catch(e=>notify('Não foi possível disponibilizar: '+e.message));$('#ctx-patient').addEventListener('change',()=>{if($('#ctx-patient').value!==loadedContextPatientId)loadedContextPatientId=null;});
+$('#load-patient-context').onclick=()=>loadPatientContext().catch(e=>notify('Não foi possível carregar os dados do paciente: '+e.message));
 window.addEventListener('beforeunload',()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);});
 init().catch(e=>{console.error(e);notify('Falha ao iniciar Laboratório Nutricional: '+e.message);});
 </script>

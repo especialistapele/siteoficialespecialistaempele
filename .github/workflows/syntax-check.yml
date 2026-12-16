@@ -18,6 +18,10 @@ jobs:
           node-version: 22
       - name: Validar JavaScript inline dos HTML
         run: node scripts/check-inline-js.mjs
+      - name: Testar cálculo inverso nutricional
+        run: node --test tests/nutritional-inverse.test.mjs
+      - name: Validar módulo de cálculo nutricional
+        run: node --input-type=module --check < painel/assets/js/laboratorio-nutricional-calculations.js
       - name: Validar módulos JavaScript de tratamentos
         run: |
           node --input-type=module --check < assets/js/tratamentos-data.js
