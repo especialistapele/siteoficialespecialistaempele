@@ -64,7 +64,7 @@
      <div class="nut-field"><label for="ctx-weight">Peso (kg)</label><input id="ctx-weight" type="number" min="0" step="0.1"></div>
      <div class="nut-field"><label for="ctx-height">Altura (cm)</label><input id="ctx-height" type="number" min="0" step="0.1"></div>
      <div class="nut-field"><label for="ctx-sex">Sexo biológico (para equação)</label><select id="ctx-sex"><option value="">Não informado</option><option value="female">Feminino</option><option value="male">Masculino</option></select></div>
-     <div class="nut-field"><label for="ctx-activity">Nível de atividade</label><select id="ctx-activity"><option value="">Não informado</option><option value="1.2">Sedentário</option><option value="1.375">Leve</option><option value="1.55">Moderado</option><option value="1.725">Alto</option></select></div>
+     <div class="nut-field"><label for="ctx-activity">Nível de atividade</label><select id="ctx-activity"><option value="">Não informado</option><option value="sedentary">Sedentário</option><option value="low_active">Pouco ativo</option><option value="active">Ativo</option><option value="very_active">Muito ativo</option></select></div>
      <div class="nut-field"><label for="ctx-goal">Objetivo informado</label><input id="ctx-goal" placeholder="Texto livre"></div>
      <div class="nut-field full"><label for="ctx-habitual">Consumo alimentar habitual</label><textarea id="ctx-habitual"></textarea></div>
      <div class="nut-field"><label for="ctx-protein">Proteína habitual (g/dia)</label><input id="ctx-protein" type="number" min="0" step="0.1"></div>
@@ -282,20 +282,39 @@ function renderResults(r){
  $('#simulation-alerts').innerHTML=r.alerts.length?r.alerts.map(a=>'<div class="nut-alert '+(a.severity==='professional_review'?'danger':'')+'">'+esc(a.message)+'</div>').join(''):'Nenhum alerta automático gerado. Isso não representa confirmação de segurança clínica.';
 }
 function getClinicalContext(){
- return {patient_id:$('#ctx-patient').value||null,habitual_diet:$('#ctx-habitual').value.trim(),age:num($('#ctx-age').value),weight_kg:num($('#ctx-weight').value),height_cm:num($('#ctx-height').value),biological_sex:$('#ctx-sex').value||null,activity_factor:num($('#ctx-activity').value),goal:$('#ctx-goal').value.trim(),usual_protein_g:num($('#ctx-protein').value),usual_fiber_g:num($('#ctx-fiber').value),restrictions:$('#ctx-restrictions').value.trim(),allergies:$('#ctx-allergies').value.trim(),intolerances:$('#ctx-intolerances').value.trim(),conditions:$('#ctx-conditions').value.trim(),medications:$('#ctx-meds').value.trim(),observations:$('#ctx-observations').value.trim()};
+ return {patient_id:$('#ctx-patient').value||null,habitual_diet:$('#ctx-habitual').value.trim(),age:num($('#ctx-age').value),weight_kg:num($('#ctx-weight').value),height_cm:num($('#ctx-height').value),biological_sex:$('#ctx-sex').value||null,activity_level:$('#ctx-activity').value||null,goal:$('#ctx-goal').value.trim(),usual_protein_g:num($('#ctx-protein').value),usual_fiber_g:num($('#ctx-fiber').value),restrictions:$('#ctx-restrictions').value.trim(),allergies:$('#ctx-allergies').value.trim(),intolerances:$('#ctx-intolerances').value.trim(),conditions:$('#ctx-conditions').value.trim(),medications:$('#ctx-meds').value.trim(),observations:$('#ctx-observations').value.trim()};
 }
 function renderClinicalOutput(ctx,r){
  const out=[];
- if(ctx.weight_kg&&ctx.height_cm){const m=ctx.height_cm/100,bmi=ctx.weight_kg/(m*m);out.push('IMC matemático: '+fmt(bmi,1)+' kg/m² (não é diagnóstico isolado).');}
- if(ctx.age>=19&&ctx.age<=78&&ctx.weight_kg&&ctx.height_cm&&ctx.biological_sex){
-  const bmr=ctx.biological_sex==='male'?10*ctx.weight_kg+6.25*ctx.height_cm-5*ctx.age+5:10*ctx.weight_kg+6.25*ctx.height_cm-5*ctx.age-161;
-  out.push('Estimativa de metabolismo basal pela equação de Mifflin–St Jeor: '+fmt(bmr,0)+' kcal/dia. Estimativa populacional para adultos, não uma prescrição.');
-  if(ctx.activity_factor)out.push('Nível de atividade registrado para análise profissional. O fator não foi aplicado automaticamente, pois exige escolha de referência adequada ao caso.');
- }else if(ctx.age!==null||ctx.weight_kg||ctx.height_cm)out.push('Estimativa de gasto energético não calculada: faltam dados ou a faixa etária/população não está contemplada pela equação cadastrada.');
+ if(ctx.weight_kg&&ctx.height_cm){const m=ctx.height_cm/100,bmi=ctx.weight_kg/(m*m);out.push('IMC matemático: '+fmt(bmi,1)+' kg/m² (indicador de triagem, não diagnóstico isolado).');}
+ const pa={female:{sedentary:1,low_active:1.12,active:1.27,very_active:1.45},male:{sedentary:1,low_active:1.11,active:1.25,very_active:1.48}};
+ let eer=null,proteinNeed=null,fiberNeed=null;
+ const adult=ctx.age!==null&&ctx.age>=19&&ctx.weight_kg&&ctx.height_cm&&ctx.biological_sex;
+ const specialContext=/gesta|lacta|doenca renal|insuficiencia renal|dialise|oncolog|desnutri/i.test(norm(ctx.conditions+' '+ctx.observations));
+ if(adult&&ctx.activity_level&&!specialContext){
+  const h=ctx.height_cm/100,p=pa[ctx.biological_sex][ctx.activity_level];
+  eer=ctx.biological_sex==='male'?662-9.53*ctx.age+p*(15.91*ctx.weight_kg+539.6*h):354-6.91*ctx.age+p*(9.36*ctx.weight_kg+726*h);
+  out.push('Necessidade energética estimada (EER — IOM 2005): '+fmt(eer,0)+' kcal/dia. Estimativa para adultos saudáveis; não é prescrição nem meta automática.');
+ }else if(adult&&!ctx.activity_level)out.push('Para estimar a EER, informe também o nível de atividade física.');
+ else if(ctx.age!==null||ctx.weight_kg||ctx.height_cm)out.push('EER não calculada: a equação selecionada exige adulto com idade, peso, altura, sexo biológico e nível de atividade informados; situações especiais exigem outra referência.');
+ if(ctx.age!==null&&ctx.age>=19&&ctx.weight_kg&&!specialContext){
+  const bmi=ctx.height_cm?ctx.weight_kg/Math.pow(ctx.height_cm/100,2):null;
+  if(bmi===null||bmi<30){proteinNeed=ctx.weight_kg*.8;out.push('Referência de proteína (RDA IOM 2005): '+fmt(proteinNeed,1)+' g/dia (0,8 g/kg/dia para adulto saudável). Não ajustar automaticamente em obesidade, doença, gestação, lactação ou outras condições clínicas.');}
+  else out.push('Referência de proteína não calculada com peso atual: IMC a partir de 30 exige definição profissional do peso de referência antes de aplicar g/kg.');
+  if(ctx.biological_sex)fiberNeed=ctx.biological_sex==='male'?(ctx.age<=50?38:30):(ctx.age<=50?25:21);
+  if(fiberNeed!==null)out.push('Ingestão adequada de fibras (AI IOM 2005): '+fiberNeed+' g/dia para a faixa etária/sexo informados. Referência populacional, não meta individual.');
+ }
+ if(ctx.conditions||ctx.medications||ctx.allergies||ctx.intolerances)out.push('Há condições clínicas, medicamentos, alergias ou intolerâncias informados. As referências acima não substituem avaliação por nutricionista habilitado e podem não se aplicar ao caso.');
+ if(r&&r.per_serving.energy_kcal!==null&&eer)out.push('Uma porção contribui com cerca de '+fmt(r.per_serving.energy_kcal/eer*100,1)+'% da EER estimada.');
+ if(r&&r.per_serving.protein_g!==null&&proteinNeed)out.push('Uma porção contribui com cerca de '+fmt(r.per_serving.protein_g/proteinNeed*100,1)+'% da referência proteica populacional.');
+ if(r&&r.per_serving.fiber_g!==null&&fiberNeed)out.push('Uma porção contribui com cerca de '+fmt(r.per_serving.fiber_g/fiberNeed*100,1)+'% da ingestão adequada de fibras.');
  if(ctx.habitual_diet)out.push('Consumo alimentar habitual registrado para revisão profissional; o sistema não avalia a adequação do relato automaticamente.');
- if(ctx.conditions||ctx.medications||ctx.allergies||ctx.intolerances)out.push('Há informações clínicas, medicamentos ou alergias: a análise exige revisão por nutricionista habilitado e, quando pertinente, pela equipe assistente.');
- if(r&&r.per_serving.protein_g!==null)out.push('A preparação fornece '+fmt(r.per_serving.protein_g)+' g de proteína por porção segundo os dados atualmente cadastrados.');
- if(r&&r.per_serving.fiber_g!==null)out.push('A preparação fornece '+fmt(r.per_serving.fiber_g)+' g de fibras por porção segundo os dados atualmente cadastrados.');
+ if(ctx.usual_protein_g!==null||ctx.usual_fiber_g!==null)out.push('Consumo habitual de proteína/fibras informado: compare com as referências apenas após validação da qualidade e completude do relato.');
+ if(ctx.age>=19&&ctx.age<=78&&ctx.weight_kg&&ctx.height_cm&&ctx.biological_sex){
+  const ree=ctx.biological_sex==='male'?10*ctx.weight_kg+6.25*ctx.height_cm-5*ctx.age+5:10*ctx.weight_kg+6.25*ctx.height_cm-5*ctx.age-161;
+  out.push('Gasto energético de repouso estimado pela equação Mifflin–St Jeor: '+fmt(ree,0)+' kcal/dia (estudo original em adultos saudáveis de 19–78 anos).');
+ }
+ if(specialContext)out.push('Contexto especial detectado: as estimativas genéricas foram suspensas para evitar extrapolação inadequada. Selecione referências específicas com o profissional responsável.');
  $('#clinical-output').innerHTML=out.length?out.map(x=>'<div class="nut-alert">'+esc(x)+'</div>').join(''):'Preencha os dados disponíveis para visualizar indicadores matemáticos de referência, quando aplicáveis.';
 }
 function setField(id,value){const el=$('#'+id);if(el)el.value=value??'';}
@@ -317,7 +336,7 @@ function updateActionState(){
 function fillWorkbench(s,items){
  currentId=s.id;currentSimulation=s;
  setField('sim-title',s.title);setField('sim-category',s.category_id);setField('sim-servings',s.servings||1);setField('sim-yield',s.yield_quantity);setField('sim-yield-unit',s.yield_unit||'g');setField('sim-description',s.description);setField('sim-method',s.preparation_method);setField('sim-notes',s.notes);
- const c=s.clinical_context||{};setField('ctx-patient',s.patient_id||c.patient_id);setField('ctx-age',c.age);setField('ctx-weight',c.weight_kg);setField('ctx-height',c.height_cm);setField('ctx-sex',c.biological_sex);setField('ctx-activity',c.activity_factor);setField('ctx-goal',c.goal);setField('ctx-habitual',c.habitual_diet);setField('ctx-protein',c.usual_protein_g);setField('ctx-fiber',c.usual_fiber_g);setField('ctx-restrictions',c.restrictions);setField('ctx-allergies',c.allergies);setField('ctx-intolerances',c.intolerances);setField('ctx-conditions',c.conditions);setField('ctx-meds',c.medications);setField('ctx-observations',c.observations);
+ const c=s.clinical_context||{};setField('ctx-patient',s.patient_id||c.patient_id);setField('ctx-age',c.age);setField('ctx-weight',c.weight_kg);setField('ctx-height',c.height_cm);setField('ctx-sex',c.biological_sex);setField('ctx-activity',c.activity_level);setField('ctx-goal',c.goal);setField('ctx-habitual',c.habitual_diet);setField('ctx-protein',c.usual_protein_g);setField('ctx-fiber',c.usual_fiber_g);setField('ctx-restrictions',c.restrictions);setField('ctx-allergies',c.allergies);setField('ctx-intolerances',c.intolerances);setField('ctx-conditions',c.conditions);setField('ctx-meds',c.medications);setField('ctx-observations',c.observations);
  itemRows=(items||[]).map(i=>({id:i.id,ingredient_id:i.ingredient_id,ingredient_name_snapshot:i.ingredient_name_snapshot,name:i.ingredient_name_snapshot,quantity:num(i.quantity),unit:i.unit,raw_quantity:i.raw_quantity,ingredient_snapshot:i.ingredient_snapshot||{},source_snapshot:i.source_snapshot||{},sort_order:i.sort_order}));
  $('#source-origin').textContent=(s.source_recommendation_id?'Importada da biblioteca · receita original vinculada · ':'Simulação independente · ')+statusLabels[s.status]+' · versão '+s.version_no;
  renderItemRows();calculate();updateActionState();switchTab('bench');
