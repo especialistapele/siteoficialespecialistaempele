@@ -14,6 +14,7 @@ const ICONES = {
   resultados: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="14" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-4-4 3-3-2-6 5"/></svg>`,
   documentos: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M15 3v4h4"/></svg>`,
   "recomendacoes-nutricionais": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21c-4.8-2.2-7-5.4-7-9.5A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 7 5.5c0 4.1-2.2 7.3-7 9.5Z"/><path d="M12 6c-.4-2 1.1-3.5 3.5-4M12 11v7M9 14l3 3 3-3"/></svg>`,
+  "laboratorio-nutricional": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 3h8M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9M9 12h6"/></svg>`,
   contratos: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 20c4 0 5-2 8-2s3 2 6 2"/><path d="M14.5 3.5l6 6L11 19l-5 1 1-5Z"/></svg>`,
   anuncios: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16v11H8l-4 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>`,
   "pre-atendimentos": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>`,
@@ -48,6 +49,7 @@ const ITENS = [
   { id: "documentos", label: "Documentos", href: "/painel/admin/documentos.html" },
   { id: "receituario", label: "Receituário", href: "/painel/admin/receituario.html", group: "documentos" },
   { id: "recomendacoes-nutricionais", label: "Recomendações Nutricionais", href: "/painel/admin/recomendacoes-nutricionais.html", group: "documentos" },
+  { id: "laboratorio-nutricional", label: "Laboratório Nutricional", href: "/painel/admin/laboratorio-nutricional.html", group: "recomendacoes-nutricionais" },
   { id: "contratos", label: "Contratos", href: "/painel/admin/contratos.html" },
   { id: "anuncios", label: "Avisos", href: "/painel/admin/anuncios.html" },
   { id: "agenda", label: "Agenda", href: "/painel/admin/agenda.html" },
@@ -69,7 +71,7 @@ export function renderSidebarAdmin(ativo, nome = "Admin") {
   const iniciaisNome = (nome || "A").split(" ").filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("");
   const links = ITENS.map((item) => item.groupHeader
     ? `<div class="painel-sidebar__grupo" style="padding:14px 12px 5px;color:rgba(244,238,227,.48);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase">${item.label}</div>`
-    : `<a href="${item.href}" class="${item.id === ativo ? "ativo" : ""}" ${item.group ? 'style="padding-left:28px;font-size:12.5px"' : ""}>${ICONES[item.id] || ""}<span>${item.label}</span></a>`).join("");
+    : `<a href="${item.href}" class="${item.id === ativo ? "ativo" : ""}" ${item.group ? (item.group === "recomendacoes-nutricionais" ? 'style="padding-left:44px;font-size:12px"' : 'style="padding-left:28px;font-size:12.5px"') : ""}>${ICONES[item.id] || ""}<span>${item.label}</span></a>`).join("");
 
   queueMicrotask(() => configurarMenuAdmin());
 
