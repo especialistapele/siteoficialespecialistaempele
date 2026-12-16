@@ -10,8 +10,8 @@ export function calculateRecipeScale({ nutrientPerServing, servings, targetAmoun
   return {
     servingsNeeded,
     multiplier,
-    scaledMassG: Number.isFinite(Number(totalMassG)) ? Number(totalMassG) * multiplier : null,
-    scaledVolumeMl: Number.isFinite(Number(totalVolumeMl)) ? Number(totalVolumeMl) * multiplier : null,
+    scaledMassG: totalMassG !== null && totalMassG !== undefined && totalMassG !== '' && Number.isFinite(Number(totalMassG)) ? Number(totalMassG) * multiplier : null,
+    scaledVolumeMl: totalVolumeMl !== null && totalVolumeMl !== undefined && totalVolumeMl !== '' && Number.isFinite(Number(totalVolumeMl)) ? Number(totalVolumeMl) * multiplier : null,
     ingredientQuantities: ingredients.map(item => ({
       name: item.ingredient_name_snapshot || item.name || 'Ingrediente',
       quantity: Number.isFinite(Number(item.quantity)) && item.quantity !== null && item.quantity !== '' ? Number(item.quantity) * multiplier : null,
