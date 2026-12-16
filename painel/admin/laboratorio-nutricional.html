@@ -170,6 +170,7 @@
 </div>
 
 <div class="nut-modal" id="import-modal"><div class="nut-modal-box"><div class="nut-modal-head"><div><h2 style="margin:0">Importar receita cadastrada</h2><p class="nut-muted">Selecione a receita original da biblioteca. A importação cria uma simulação independente.</p></div><button class="nut-btn" data-close="import-modal">Fechar</button></div><div class="nut-toolbar"><input id="recipe-search" type="search" placeholder="Pesquisar receita"><select id="recipe-category-filter"><option value="">Todas as categorias</option></select></div><div id="recipe-import-list"></div></div></div>
+<div class="nut-modal" id="audit-modal"><div class="nut-modal-box"><div class="nut-modal-head"><h2 style="margin:0">Histórico de alterações</h2><button class="nut-btn" data-close="audit-modal">Fechar</button></div><div id="audit-content"></div></div></div>
 <div class="nut-modal" id="compare-modal"><div class="nut-modal-box"><div class="nut-modal-head"><h2 style="margin:0">Comparação de versões</h2><button class="nut-btn" data-close="compare-modal">Fechar</button></div><div id="compare-content"></div></div></div>
 <div class="nut-modal" id="pdf-modal"><div class="nut-modal-box"><div class="nut-modal-head"><div><h2 style="margin:0">Pré-visualização do PDF</h2><p class="nut-muted">O PDF identifica os dados ausentes e o estado de validação.</p></div><button class="nut-btn" data-close="pdf-modal">Fechar</button></div><iframe id="pdf-frame" title="PDF da preparação" style="width:100%;height:72vh;border:1px solid var(--nut-line);border-radius:8px"></iframe></div></div>
 <div class="nut-toast" id="nut-toast" role="status"></div>
@@ -444,7 +445,23 @@ async function loadHistory(){
 }
 function renderHistory(){
  const term=norm($('#history-search').value),status=$('#history-status').value,rows=simulations.filter(s=>(!status||s.status===status)&&(!term||norm(s.title).includes(term)));
- $('#history-list').innerHTML=rows.length?'<div class="nut-table-wrap"><table class="nut-table"><thead><tr><th></th><th>Preparação</th><th>Versão</th><th>Status</th><th>Atualizada</th><th>Proteína / porção</th><th>Ações</th></tr></thead><tbody>'+rows.map(s=>'<tr><td><input type="checkbox" data-compare="'+s.id+'" '+(selectedCompare.has(s.id)?'checked':'')+'></td><td><strong>'+esc(s.title)+'</strong><br><small>'+(s.source_recommendation_id?'Receita importada':'Criada no laboratório')+'</small></td><td>v'+s.version_no+'</td><td><span class="nut-status">'+esc(statusLabels[s.status]||s.status)+'</span></td><td>'+new Date(s.updated_at).toLocaleString('pt-BR')+'</td><td>'+fmt(s.calculation_result?.per_serving?.protein_g)+' g</td><td><button class="nut-link" data-open-sim="'+s.id+'">Abrir</button></td></tr>').join('')+'</tbody></table></div>':'<div class="nut-empty">Nenhuma simulação encontrada.</div>';
+ $('#history-list').innerHTML=rows.length?'<div class="nut-table-wrap"><table class="nut-table"><thead><tr><th></th><th>Preparação</th><th>Versão</th><th>Status</th><th>Atualizada</th><th>Proteína / porção</th><th>Ações</th></tr></thead><tbody>'+rows.map(s=>'<tr><td><input type="checkbox" data-compare="'+s.id+'" '+(selectedCompare.has(s.id)?'checked':'')+'></td><td><strong>'+esc(s.title)+'</strong><br><small>'+(s.source_recommendation_id?'Receita importada':'Criada no laboratório')+'</small></td><td>v'+s.version_no+'</td><td><span class="nut-status">'+esc(statusLabels[s.status]||s.status)+'</span></td><td>'+new Date(s.updated_at).toLocaleString('pt-BR')+'</td><td>'+fmt(s.calculation_result?.per_serving?.protein_g)+' g</td><td><button class="nut-link" data-open-sim="'+s.id+'">Abrir</button> · <button class="nut-link" data-view-audit="'+s.id+'">Alterações</button></td></tr>').join('')+'</tbody></table></div>':'<div class="nut-empty">Nenhuma simulação encontrada.</div>';
+}
+async function viewAuditHistory(id){
+ const {data,error}=await supabase.from('nutritional_simulation_history').select('action,changes,created_at').eq('simulation_id',id).order('created_at',{ascending:false});
+ if(error)throw error;
+ const labels={saved:'Simulação salva',new_version_created:'Nova versão criada',status_changed:'Status alterado'};
+ $('#audit-content').innerHTML=(data||[]).length?(data||[]).map(h=>{
+  const ch=h.changes||{},before=ch.before?.simulation,after=ch.after?.simulation;
+  const status=ch.status||after?.status||'';
+  const parts=[];
+  if(before)parts.push('Antes: v'+before.version_no+' · '+(statusLabels[before.status]||before.status));
+  if(after)parts.push('Depois: v'+after.version_no+' · '+(statusLabels[after.status]||after.status)+' · '+(ch.after?.items||[]).length+' ingredientes');
+  if(status&&!after)parts.push('Novo status: '+(statusLabels[status]||status));
+  $('#audit-content');
+  return '<div style="padding:11px 0;border-bottom:1px solid var(--nut-line)"><strong>'+esc(labels[h.action]||h.action)+'</strong><div class="nut-muted">'+new Date(h.created_at).toLocaleString('pt-BR')+'</div><div style="font-size:13px;margin-top:5px">'+esc(parts.join(' → ')||'Registro de atividade preservado.')+'</div></div>';
+ }).join(''):'<div class="nut-empty">Nenhuma alteração registrada.</div>';
+ openModal('audit-modal');
 }
 function compareSelected(){
  const ids=Array.from(selectedCompare);if(ids.length<2||ids.length>3){notify('Selecione duas ou três simulações para comparar.');return;}
@@ -502,7 +519,8 @@ async function makePdf(){
  pdf.setFont('helvetica','normal');pdf.setFontSize(8.5);
  nutrientDefs.forEach(n=>{if(y>277){pdf.addPage();y=18;}pdf.text(n[1]+': total '+fmt(r.totals[n[0]])+' '+n[2]+' · por porção '+fmt(r.per_serving[n[0]])+' '+n[2],17,y);y+=5;});
  y+=3;write('Completude',r.complete?'Cálculo completo com dados disponíveis.':'CÁLCULO PARCIAL — existem dados ou conversões incompletos. Não interpretar campos ausentes como zero.');
- write('Fontes utilizadas',r.sources.map(s=>s.ingredient+': '+(s.source_name||'fonte não informada')+' '+(s.source_version||'')+' '+(s.source_reference||'')).join('\n'));
+ write('Análise individual / referências', $('#clinical-output').innerText);write('Fontes utilizadas',r.sources.map(s=>s.ingredient+': '+(s.source_name||'fonte não informada')+' '+(s.source_version||'')+' '+(s.source_reference||'')).join('\n'));
+ write('Referências técnicas cadastradas',references.map(x=>x.title+' · '+(x.version||'')+' · '+(x.source_name||'')+' · '+(x.source_url||'')).join('\\n'));
  write('Alertas',r.alerts.map(a=>a.message).join('\n')||'Nenhum alerta automático. Isso não confirma segurança clínica.');
  write('Validação',currentSimulation?.validated_by_name?currentSimulation.validated_by_name+' · '+currentSimulation.validated_by_registration:'Não validada por nutricionista habilitado.');
  write('Observações',$('#sim-notes').value);
@@ -554,7 +572,7 @@ $('#ingredient-form').onsubmit=e=>saveIngredient(e).catch(err=>notify('Erro ao s
 $('#cancel-ingredient').onclick=clearIngredientForm;$('#ingredient-search').oninput=renderIngredientList;$('#ingredient-source-filter').onchange=renderIngredientList;
 $('#ingredient-list').onclick=async e=>{const edit=e.target.closest('[data-edit-ingredient]'),off=e.target.closest('[data-deactivate-ingredient]');if(edit){editIngredient(edit.dataset.editIngredient);return;}if(off&&confirm('Desativar este ingrediente? Ele continuará preservado nos cálculos já salvos.')){const {error}=await supabase.from('nutritional_ingredients').update({active:false,updated_at:new Date().toISOString()}).eq('id',off.dataset.deactivateIngredient);if(error)notify(error.message);else await loadIngredients();}};
 $('#history-search').oninput=renderHistory;$('#history-status').onchange=renderHistory;$('#history-list').onchange=e=>{const c=e.target.closest('[data-compare]');if(!c)return;if(c.checked)selectedCompare.add(c.dataset.compare);else selectedCompare.delete(c.dataset.compare);};
-$('#history-list').onclick=e=>{const b=e.target.closest('[data-open-sim]');if(b)loadSimulation(b.dataset.openSim).catch(err=>notify(err.message));};
+$('#history-list').onclick=e=>{const audit=e.target.closest('[data-view-audit]');if(audit){viewAuditHistory(audit.dataset.viewAudit).catch(err=>notify(err.message));return;}const b=e.target.closest('[data-open-sim]');if(b)loadSimulation(b.dataset.openSim).catch(err=>notify(err.message));};
 $('#compare-selected').onclick=compareSelected;
 $('#preview-pdf').onclick=async()=>{try{await preparePdf();openModal('pdf-modal');}catch(e){notify(e.message);}};
 $('#download-pdf').onclick=async()=>{try{await preparePdf();const a=document.createElement('a');a.href=pdfUrl;a.download=($('#sim-title').value.trim()||'preparacao')+'.pdf';a.click();}catch(e){notify(e.message);}};
