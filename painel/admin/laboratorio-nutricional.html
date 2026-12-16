@@ -250,6 +250,7 @@ function calculate(){
   if(missingNames.length||usable.length!==itemRows.length){totals[k]=null;incompleteByNutrient[k]=missingNames.length?missingNames:missing.map(x=>x.name);}
   else totals[k]=total;
  });
+ if(!usable.length)keys.forEach(k=>totals[k]=null);
  const servings=Math.max(.001,num($('#sim-servings').value)||1);
  const totalG=usable.every(x=>x.grams!==null)?usable.reduce((a,x)=>a+x.grams,0):null;
  const totalMl=usable.every(x=>x.ml!==null)?usable.reduce((a,x)=>a+x.ml,0):null;
@@ -258,15 +259,16 @@ function calculate(){
  const volumeFor100ml=yieldQty&&yieldUnit==='ml'?yieldQty:totalMl;
  const perServing={},per100g={},per100ml={};
  keys.forEach(k=>{perServing[k]=totals[k]===null?null:totals[k]/servings;per100g[k]=totals[k]===null||!massFor100g?null:totals[k]*100/massFor100g;per100ml[k]=totals[k]===null||!volumeFor100ml?null:totals[k]*100/volumeFor100ml;});
- const shares=usable.map(x=>({name:x.ingredient.name,grams:x.grams}));const sharesValid=shares.every(x=>x.grams!==null)&&shares.reduce((a,x)=>a+x.grams,0)>0;
+ const shares=usable.map(x=>({name:x.ingredient.name,grams:x.grams}));const sharesValid=usable.length===itemRows.length&&shares.every(x=>x.grams!==null)&&shares.reduce((a,x)=>a+x.grams,0)>0;
  const totalWeight=sharesValid?shares.reduce((a,x)=>a+x.grams,0):null;
  const allergens=new Set();usable.forEach(x=>(x.ingredient.allergen_tags||[]).forEach(a=>allergens.add(norm(a))));
  const ctx=getClinicalContext();const restrictionText=norm([ctx.restrictions,ctx.allergies,ctx.intolerances].join(' '));
- allergens.forEach(a=>{if(a&&restrictionText.includes(a))alerts.push({severity:'professional_review',message:'Possível conflito entre o alergênico/restrição "'+a+'" e o contexto informado. Exige conferência profissional.'});});
+ allergens.forEach(a=>{const ingredientConflict=usable.some(x=>norm(x.ingredient.name).includes(a));if(a&&(restrictionText.includes(a)||ingredientConflict&&restrictionText.length))alerts.push({severity:'professional_review',message:'Possível conflito entre o alergênico/restrição "'+a+'" e o contexto informado. Exige conferência profissional.'});});
  if(ctx.meds)alerts.push({severity:'professional_review',message:'Há medicamentos informados. O sistema não verifica interações alimento-medicamento; encaminhe para avaliação profissional.'});
+ if(ctx.conditions)alerts.push({severity:'professional_review',message:'Há condições clínicas informadas. Os resultados não determinam adequação clínica e precisam de revisão por nutricionista habilitado.'});
  if(usable.some(x=>norm(x.ingredient.name).includes('psyllium')))alerts.push({severity:'attention',message:'Psyllium: revisar hidratação, forma de consumo, deglutição e possível intervalo em relação a medicamentos.'});
  if(missing.length)alerts.push({severity:'attention',message:'Existem ingredientes sem vínculo nutricional ou conversão suficiente; os resultados permanecem parciais.'});
- const result={totals,per_serving:perServing,per_100g:per100g,per_100ml:per100ml,servings,total_mass_g:totalG,total_volume_ml:totalMl,yield_quantity:yieldQty,yield_unit:yieldUnit,complete:itemRows.length>0&&missing.length===0&&keys.every(k=>totals[k]!==null),missing,incomplete_by_nutrient:incompleteByNutrient,ingredient_shares:sharesValid?shares.map(x=>({name:x.name,percent:x.grams/totalWeight*100})):[],sources,alerts,calculated_at:new Date().toISOString()};
+ const result={totals,per_serving:perServing,per_100g:per100g,per_100ml:per100ml,servings,total_mass_g:totalG,total_volume_ml:totalMl,yield_quantity:yieldQty,yield_unit:yieldUnit,complete:itemRows.length>0&&missing.length===0&&!usable.some(x=>x.ingredient.source_type==='estimated')&&keys.every(k=>totals[k]!==null),missing,incomplete_by_nutrient:incompleteByNutrient,ingredient_shares:sharesValid?shares.map(x=>({name:x.name,percent:x.grams/totalWeight*100})):[],sources,alerts,calculated_at:new Date().toISOString()};
  calcResult=result;renderResults(result);renderClinicalOutput(ctx,result);return result;
 }
 function renderResults(r){
@@ -476,7 +478,7 @@ async function deliverToPatient(){
  const patientId=$('#ctx-patient').value;if(!patientId)throw new Error('Selecione um paciente cadastrado no contexto da preparação.');
  if(!currentSimulation.validated_by_registration)throw new Error('A preparação não possui validação profissional registrada.');
  if(!pdfBlob)await preparePdf();
- const patient=patients.find(p=>p.id===patientId);const safeName=($('#sim-title').value.trim()||'preparacao').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,70);
+ const patient=patients.find(p=>p.id===patientId);const safeName=($('#sim-title').value.trim()||'preparacao').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,70);
  const path=patientId+'/recomendacoes-nutricionais/'+crypto.randomUUID()+'-'+safeName+'.pdf';
  const {error:uploadError}=await supabase.storage.from('documentos-pacientes').upload(path,pdfBlob,{contentType:'application/pdf',upsert:false});if(uploadError)throw uploadError;
  const {data:doc,error:docError}=await supabase.from('support_documents').insert({patient_id:patientId,title:'Recomendação nutricional — '+$('#sim-title').value.trim(),file_url:path}).select('id').single();
