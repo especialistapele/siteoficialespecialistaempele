@@ -1,0 +1,5 @@
+insert into public.nutritional_reference_guidelines
+(reference_type,title,population,equation_or_parameter,criteria,version,source_name,source_url,publication_year,limitations)
+values
+('energy_estimation','Equação de Mifflin–St Jeor para gasto energético de repouso','Adultos saudáveis de 19 a 78 anos; estudo original com 498 participantes, 247 mulheres e 251 homens','Masculino: 10 × peso(kg) + 6,25 × altura(cm) − 5 × idade + 5. Feminino: 10 × peso(kg) + 6,25 × altura(cm) − 5 × idade − 161.','Aplicar somente quando idade, peso, altura e sexo biológico para a equação estiverem disponíveis; estimativa de gasto energético de repouso, não gasto energético total nem prescrição.','1990','Mifflin et al. · American Journal of Clinical Nutrition','https://pubmed.ncbi.nlm.nih.gov/2305711/',1990,'Derivada em adultos saudáveis de 19–78 anos. Não extrapolar automaticamente para crianças, gestantes, lactantes, idosos fora da faixa estudada ou situações clínicas especiais. O resultado é uma estimativa populacional e deve ser interpretado por profissional habilitado.')
+on conflict(title,version) do nothing;
