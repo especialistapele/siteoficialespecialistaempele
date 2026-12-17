@@ -436,7 +436,13 @@ function fillWorkbench(s,items){
  currentId=s.id;currentSimulation=s;loadedContextPatientId=s.patient_id||s.clinical_context?.patient_id||null;
  setField('sim-title',s.title);setField('sim-category',s.category_id);setField('sim-servings',s.servings||1);setField('sim-yield',s.yield_quantity);setField('sim-yield-unit',s.yield_unit||'g');setField('sim-description',s.description);setField('sim-method',s.preparation_method);setField('sim-notes',s.notes);
  const c=s.clinical_context||{};setField('ctx-patient',s.patient_id||c.patient_id);setField('ctx-age',c.age);setField('ctx-weight',c.weight_kg);setField('ctx-height',c.height_cm);setField('ctx-sex',c.biological_sex);setField('ctx-activity',c.activity_level);setField('ctx-goal',c.goal);setField('ctx-habitual',c.habitual_diet);setField('ctx-protein',c.usual_protein_g);setField('ctx-fiber',c.usual_fiber_g);setField('ctx-restrictions',c.restrictions);setField('ctx-allergies',c.allergies);setField('ctx-intolerances',c.intolerances);setField('ctx-conditions',c.conditions);setField('ctx-meds',c.medications);setField('ctx-observations',c.observations);setField('target-nutrient',c.target_nutrient||'protein_g');setField('target-mode',c.target_mode||'reference_percent');setField('target-percent',c.target_percent??20);setField('target-custom',c.target_custom_amount);$('#target-percent-field').hidden=(c.target_mode||'reference_percent')!=='reference_percent';$('#target-custom-field').hidden=(c.target_mode||'reference_percent')!=='custom';
- itemRows=(items||[]).map(i=>({id:i.id,ingredient_id:i.ingredient_id,ingredient_name_snapshot:i.ingredient_name_snapshot,name:i.ingredient_name_snapshot,quantity:num(i.quantity),unit:i.unit,raw_quantity:i.raw_quantity,ingredient_snapshot:i.ingredient_snapshot||{},source_snapshot:i.source_snapshot||{},sort_order:i.sort_order}));
+ itemRows=(items||[]).map(i=>{
+  const row={id:i.id,ingredient_id:i.ingredient_id,ingredient_name_snapshot:i.ingredient_name_snapshot,name:i.ingredient_name_snapshot,quantity:num(i.quantity),unit:i.unit,raw_quantity:i.raw_quantity,ingredient_snapshot:i.ingredient_snapshot||{},source_snapshot:i.source_snapshot||{},sort_order:i.sort_order};
+  // Recupera o vínculo exato quando uma versão antiga foi salva sem ingredient_id.
+  // A correspondência só é feita por nome normalizado único; nunca escolhe nomes aproximados.
+  if(!row.ingredient_id)bindImportedIngredient(row);
+  return row;
+ });
  $('#source-origin').textContent=(s.source_recommendation_id?'Importada da biblioteca · receita original vinculada · ':'Simulação independente · ')+statusLabels[s.status]+' · versão '+s.version_no;
  renderItemRows();calculate();updateActionState();switchTab('bench');
 }
