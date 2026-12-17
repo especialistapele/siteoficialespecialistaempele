@@ -50,6 +50,7 @@ const ITENS = [
   { id: "receituario", label: "Receituário", href: "/painel/admin/receituario.html", group: "documentos" },
   { id: "recomendacoes-nutricionais", label: "Recomendações Nutricionais", href: "/painel/admin/recomendacoes-nutricionais.html", group: "documentos" },
   { id: "laboratorio-nutricional", label: "Laboratório Nutricional", href: "/painel/admin/laboratorio-nutricional.html", group: "recomendacoes-nutricionais" },
+  { id: "fitoterapia", label: "Fitoterapia", href: "/painel/admin/fitoterapia.html", group: "recomendacoes-nutricionais" },
   { id: "contratos", label: "Contratos", href: "/painel/admin/contratos.html" },
   { id: "anuncios", label: "Avisos", href: "/painel/admin/anuncios.html" },
   { id: "agenda", label: "Agenda", href: "/painel/admin/agenda.html" },
