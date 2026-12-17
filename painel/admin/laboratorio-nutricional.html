@@ -724,7 +724,7 @@ function renderFormulaInputs(){
  $('#formula-description').innerHTML='<strong>Equação:</strong> '+esc(f.equation)+'<br><strong>Limitações:</strong> '+esc(f.limitations)+'<br><strong>Fonte:</strong> '+esc(f.source_name||'Não informada')+' '+esc(f.source_reference||'');
  $('#formula-inputs').innerHTML=(f.variables||[]).map(v=>{
   const val=v.default!==undefined?v.default:formulaContextDefault(v.key);
-  if(v.type==='select')return '<div class="nut-field"><label>'+esc(v.label)+'</label><select data-formula-var="'+esc(v.key)+'">'+(v.options||[]).map(o=>'<option value="'+esc(o.value)+'">'+esc(o.label)+'</option>').join('')+'</select></div>';
+  if(v.type==='select'){const current=formulaContextDefault(v.key);return '<div class="nut-field"><label>'+esc(v.label)+'</label><select data-formula-var="'+esc(v.key)+'">'+(v.options||[]).map(o=>'<option value="'+esc(o.value)+'" '+(current===o.value?'selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select></div>';}
   return '<div class="nut-field"><label>'+esc(v.label)+' ('+esc(v.unit||'')+')</label><input data-formula-var="'+esc(v.key)+'" type="number" min="'+(v.min??0)+'" '+(v.max!==undefined?'max="'+v.max+'"':'')+' step="any" value="'+(val!==''&&val!==null?esc(val):'')+'" placeholder="Informe o valor"></div>';
  }).join('');
  $('#formula-result').innerHTML='<div class="nut-empty">Informe os parâmetros e clique em Calcular.</div>';
