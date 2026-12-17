@@ -30,8 +30,35 @@
  <button class="nut-tab active" data-tab="bench">Bancada</button>
  <button class="nut-tab" data-tab="ingredients">Banco de ingredientes</button>
  <button class="nut-tab" data-tab="history">Histórico e versões</button>
+ <button class="nut-tab" data-tab="formulas">Fórmulas Nutricionais</button>
 </nav>
 
+<section class="nut-panel" id="panel-formulas">
+ <div class="nut-grid">
+  <div>
+   <div class="nut-card">
+    <h2>Biblioteca de fórmulas nutricionais</h2>
+    <p class="nut-muted">Fórmulas cadastradas para apoio aos cálculos do Laboratório. Todas estão marcadas como “Requer validação” e não liberam prescrição automática.</p>
+    <div class="nut-table-wrap"><table class="nut-table"><thead><tr><th>Fórmula</th><th>Categoria</th><th>Equação</th><th>Aplicabilidade</th><th>Status</th></tr></thead><tbody id="formula-list"><tr><td colspan="5">Carregando fórmulas...</td></tr></tbody></table></div>
+   </div>
+  </div>
+  <aside>
+   <div class="nut-card">
+    <h2>Simulador de fórmula</h2>
+    <div class="nut-field"><label for="formula-select">Fórmula</label><select id="formula-select"></select></div>
+    <div id="formula-description" class="nut-muted" style="margin:10px 0"></div>
+    <div id="formula-inputs" class="nut-form"></div>
+    <div class="nut-actions" style="margin-top:12px"><button type="button" class="nut-btn primary" id="formula-calculate">Calcular</button></div>
+    <div id="formula-result" style="margin-top:14px"><div class="nut-empty">Selecione uma fórmula e informe os parâmetros.</div></div>
+   </div>
+   <div class="nut-card">
+    <h3>Uso responsável</h3>
+    <p class="nut-muted">Os parâmetros são editáveis e precisam ser escolhidos conforme a avaliação individual. Gestação, lactação, infância, doença renal, condições agudas, alterações metabólicas e outras situações especiais podem exigir outras equações ou avaliação específica.</p>
+    <p class="nut-muted">O simulador não utiliza “eval” nem executa expressões armazenadas no banco. Cada fórmula usa uma rotina matemática permitida e identificada por código.</p>
+   </div>
+  </aside>
+ </div>
+</section>
 <section class="nut-panel active" id="panel-bench">
  <div class="nut-grid">
   <div>
@@ -674,9 +701,64 @@ async function sharePdf(){
  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:$('#sim-title').value.trim()});return;}
  const a=document.createElement('a');a.href=pdfUrl;a.download=file.name;a.click();window.open('https://wa.me/?text='+encodeURIComponent('Segue o PDF da preparação '+$('#sim-title').value.trim()+'. Anexe o arquivo baixado.'),'_blank','noopener');notify('PDF baixado. Anexe o arquivo na conversa do WhatsApp.');
 }
+let formulas=[];
+async function loadFormulas(){
+ const {data,error}=await supabase.from('nutritional_formulas').select('*').eq('active',true).order('sort_order');
+ if(error)throw error;formulas=data||[];renderFormulaCatalog();
+}
+function renderFormulaCatalog(){
+ const body=$('#formula-list');
+ body.innerHTML=formulas.length?formulas.map(f=>'<tr><td><strong>'+esc(f.name)+'</strong><br><small>'+esc(f.description)+'</small></td><td>'+esc(f.category)+'</td><td>'+esc(f.equation)+'</td><td>'+esc(f.applicability)+'</td><td><span class="nut-status warn">Requer validação</span></td></tr>').join(''):'<tr><td colspan="5">Nenhuma fórmula cadastrada.</td></tr>';
+ const select=$('#formula-select'),old=select.value;
+ select.innerHTML=formulas.map(f=>'<option value="'+esc(f.code)+'">'+esc(f.name)+'</option>').join('');
+ if(old&&formulas.some(f=>f.code===old))select.value=old;
+ renderFormulaInputs();
+}
+function formulaContextDefault(key){
+ const map={weight_kg:'ctx-weight',height_cm:'ctx-height',age_years:'ctx-age',biological_sex:'ctx-sex'};
+ const id=map[key];return id?($('#'+id).value||''):'';
+}
+function renderFormulaInputs(){
+ const f=formulas.find(x=>x.code===$('#formula-select').value);
+ if(!f){$('#formula-inputs').innerHTML='';$('#formula-description').textContent='';return;}
+ $('#formula-description').innerHTML='<strong>Equação:</strong> '+esc(f.equation)+'<br><strong>Limitações:</strong> '+esc(f.limitations)+'<br><strong>Fonte:</strong> '+esc(f.source_name||'Não informada')+' '+esc(f.source_reference||'');
+ $('#formula-inputs').innerHTML=(f.variables||[]).map(v=>{
+  const val=v.default!==undefined?v.default:formulaContextDefault(v.key);
+  if(v.type==='select')return '<div class="nut-field"><label>'+esc(v.label)+'</label><select data-formula-var="'+esc(v.key)+'">'+(v.options||[]).map(o=>'<option value="'+esc(o.value)+'">'+esc(o.label)+'</option>').join('')+'</select></div>';
+  return '<div class="nut-field"><label>'+esc(v.label)+' ('+esc(v.unit||'')+')</label><input data-formula-var="'+esc(v.key)+'" type="number" min="'+(v.min??0)+'" '+(v.max!==undefined?'max="'+v.max+'"':'')+' step="any" value="'+(val!==''&&val!==null?esc(val):'')+'" placeholder="Informe o valor"></div>';
+ }).join('');
+ $('#formula-result').innerHTML='<div class="nut-empty">Informe os parâmetros e clique em Calcular.</div>';
+}
+function runFormula(code,v){
+ const n=k=>{const x=v[k];if(x===null||x===undefined||x===''||!Number.isFinite(Number(x)))throw new Error('Preencha corretamente o campo '+k+'.');return Number(x);};
+ let value,unit,detail;
+ switch(code){
+  case 'bmi': {const h=n('height_cm')/100;if(h<=0)throw new Error('Altura inválida.');value=n('weight_kg')/(h*h);unit='kg/m²';detail='Peso dividido pela altura em metros ao quadrado.';break;}
+  case 'mifflin_tmb': {const p=n('weight_kg'),h=n('height_cm'),age=n('age_years'),sex=v.biological_sex;if(age<18)throw new Error('Esta equação foi cadastrada para adultos; não calcular em menores de 18 anos.');if(!['female','male'].includes(sex))throw new Error('Selecione o sexo usado pela equação.');value=10*p+6.25*h-5*age+(sex==='female'?-161:5);unit='kcal/dia';detail='Estimativa Mifflin-St Jeor da taxa metabólica de repouso.';break;}
+  case 'get_activity': value=n('tmb_kcal')*n('activity_factor');unit='kcal/dia';detail='TMB multiplicada pelo fator de atividade informado.';break;
+  case 'protein_gkg': value=n('weight_kg')*n('protein_factor');unit='g/dia';detail='Peso multiplicado pelo parâmetro configurável de proteína.';break;
+  case 'carbohydrate_energy': value=n('get_kcal')*(n('energy_percent')/100)/4;unit='g/dia';detail='Percentual energético dividido por 4 kcal/g.';break;
+  case 'fat_energy': value=n('get_kcal')*(n('energy_percent')/100)/9;unit='g/dia';detail='Percentual energético dividido por 9 kcal/g.';break;
+  case 'fiber_energy': value=n('get_kcal')/1000*14;unit='g/dia';detail='14 g de fibras por 1.000 kcal.';break;
+  case 'water_weight': value=n('weight_kg')*n('water_factor');unit='ml/dia';detail='Peso multiplicado pelo parâmetro hídrico configurável.';break;
+  case 'ingredient_nutrient': {const base=n('basis_quantity');if(base<=0)throw new Error('A base nutricional deve ser maior que zero.');value=n('nutrient_per_basis')*n('used_quantity')/base;unit='unidade do nutriente';detail='Contribuição proporcional à quantidade utilizada. As unidades da base e do uso devem ser compatíveis.';break;}
+  case 'recipe_target': {const per=n('nutrient_per_serving');if(per<=0)throw new Error('O nutriente por porção deve ser maior que zero.');value=n('target_nutrient')/per;unit='porções equivalentes';detail='Quantidade-alvo dividida pelo nutriente disponível em cada porção.';break;}
+  default: throw new Error('Fórmula sem rotina matemática habilitada.');
+ }
+ if(!Number.isFinite(value)||value<0)throw new Error('Não foi possível calcular com os valores informados.');
+ return {value,unit,detail};
+}
+function calculateSelectedFormula(){
+ const f=formulas.find(x=>x.code===$('#formula-select').value);if(!f)return;
+ const values={};$('#formula-inputs').querySelectorAll('[data-formula-var]').forEach(el=>{values[el.dataset.formulaVar]=el.value;});
+ try{
+  const r=runFormula(f.formula_spec?.engine||f.code,values);
+  $('#formula-result').innerHTML='<div class="nut-metric"><small>Resultado estimado</small><strong>'+fmt(r.value,2)+' '+esc(r.unit)+'</strong></div><p class="nut-muted">'+esc(r.detail)+'</p><div class="nut-alert">Fórmula cadastrada como “Requer validação”. Este resultado não é uma prescrição nem confirma adequação clínica.</div>';
+ }catch(e){$('#formula-result').innerHTML='<div class="nut-alert danger">'+esc(e.message)+'</div>';}
+}
 async function init(){
  context=await exigirAdmin();if(!context)return;$('#sidebar').innerHTML=renderSidebarAdmin('laboratorio-nutricional',context.perfil.full_name);configurarMenuAdmin();configurarBotaoSair();
- await Promise.all([loadCategories(),loadPatients(),loadIngredients(),loadHistoryAndRefs(),loadRecipes()]);
+ await Promise.all([loadCategories(),loadPatients(),loadIngredients(),loadHistoryAndRefs(),loadRecipes(),loadFormulas()]);
  clearWorkbench();
 }
 $$('.nut-tab').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
@@ -706,6 +788,7 @@ $('#preview-pdf').onclick=async()=>{try{await preparePdf();openModal('pdf-modal'
 $('#download-pdf').onclick=async()=>{try{await preparePdf();const a=document.createElement('a');a.href=pdfUrl;a.download=($('#sim-title').value.trim()||'preparacao')+'.pdf';a.click();}catch(e){notify(e.message);}};
 $('#share-pdf').onclick=()=>sharePdf().catch(e=>notify(e.message));$('#deliver-patient').onclick=()=>deliverToPatient().catch(e=>notify('Não foi possível disponibilizar: '+e.message));$('#ctx-patient').addEventListener('change',()=>{if($('#ctx-patient').value!==loadedContextPatientId)loadedContextPatientId=null;});
 $('#load-patient-context').onclick=()=>loadPatientContext().catch(e=>notify('Não foi possível carregar os dados do paciente: '+e.message));
+ $('#formula-select').addEventListener('change',renderFormulaInputs);$('#formula-calculate').onclick=calculateSelectedFormula;
 window.addEventListener('beforeunload',()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);});
 init().catch(e=>{console.error(e);notify('Falha ao iniciar Laboratório Nutricional: '+e.message);});
 </script>
