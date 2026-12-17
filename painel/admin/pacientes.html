@@ -318,6 +318,15 @@
     pacienteEditando = null;
   });
 
+  // Fecha somente a janela de edição de cadastro ao pressionar ESC.
+  // Não interfere em outros modais nem em campos de formulários da página.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || modalEditar.style.display !== "flex") return;
+    e.preventDefault();
+    modalEditar.style.display = "none";
+    pacienteEditando = null;
+  });
+
   document.getElementById("botao-gerar-senha").addEventListener("click", () => {
     document.getElementById("editar_senha").value = "Ep" + crypto.randomUUID().replace(/-/g, "").slice(0, 10);
   });
