@@ -392,6 +392,7 @@ $("#form-edit-experiment").addEventListener("submit",async ev=>{
   const packagingFile=f.elements.packaging_image?.files?.[0]||null;
   if(packagingFile&&(!["image/jpeg","image/png","image/webp"].includes(packagingFile.type)||packagingFile.size>12*1024*1024))
     return show("A imagem deve ser JPG, PNG ou WebP e ter até 12 MB.","erro");
+  if(f.elements.method.value==="__other__")return show("Use “＋ Adicionar método” para cadastrar e selecionar um novo método.","erro");
   const payload={
     title:f.elements.title.value.trim(),objective:f.elements.objective.value.trim()||null,
     hypothesis:f.elements.hypothesis.value.trim()||null,extraction_method:f.elements.method.value||null,
