@@ -1171,13 +1171,18 @@ function ingredientUnitCost(ingredient,settings={}){
  }
  return {cost:null,reason:"Unidade da fórmula ("+ingredient.unit+") diferente da unidade de compra ("+material.stock_unit+"); falta densidade/conversão validada.",material};
 }
-function calculateFormula(formula,settings={}){
+function calculateFormula(formula,settings={},product=null){
  const rows=formulaRows(formula);
  let total=0,complete=rows.length>0;
  const details=rows.map(ingredient=>{
-  const result=ingredientUnitCost(ingredient,settings);
+  let result=ingredientUnitCost(ingredient,settings);
+  const purchase=(product?.items||[]).find(item=>normalizeName(item.name)===normalizeName(ingredient.ingredient_name_snapshot));
+  const formulaUnit=String(ingredient.unit||"").toLowerCase(),purchaseUnit=String(purchase?.unit||"").toLowerCase();
+  if(purchase&&purchaseUnit&&purchaseUnit===formulaUnit&&Number(purchase.quantity)>0){
+   result={cost:Number(ingredient.quantity||0)*Number(purchase.total||0)/Number(purchase.quantity),reason:null,material:null,collectionPurchase:true};
+  }
   if(result.cost==null)complete=false;else total+=result.cost;
-  return {...ingredient,cost:result.cost,material:result.material,reason:result.reason,converted:result.converted};
+  return {...ingredient,cost:result.cost,material:result.material,reason:result.reason,converted:result.converted,collectionPurchase:result.collectionPurchase};
  });
  return {total,complete,details};
 }
@@ -1256,7 +1261,7 @@ function renderCollection(payload){
  const deoTotal=deoCalc.total+deoPack+deoLabel+deoFreight+deoSecondaryCost;
  const deoHtml='<details class="lab-subaccordion"><summary><span>Fórmula unitária · Desodorante 50 g</span><span class="lab-accordion-hint">Ver fórmula e custos</span></summary><div class="lab-subaccordion-content">'+renderFormulaCostBlock(deo,deoFormula,settings,"deo")+'<div class="lab-form-grid"><div class="lab-field"><label>Tubo transparente 50 g</label><strong>'+money(deoPack)+'</strong></div><div class="lab-field"><label>Etiqueta</label><strong>'+money(deoLabel)+'</strong></div><div class="lab-field"><label>Frete rateado (10 tubos)</label><strong>'+money(deoFreight)+'</strong></div><div class="lab-field"><label>Custo dos ingredientes</label><strong>'+money(deoCalc.total)+(deoCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Custo direto calculado</label><strong>'+money(deoTotal)+(deoCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Preço sugerido ('+markup+'% sobre custo)</label><strong>'+money(deoTotal*(1+markup/100))+(deoCalc.complete?'':' · estimativa parcial')+'</strong></div></div><div class="lab-field" style="margin-top:10px"><label>Densidade da Vitamina E (g/mL), se confirmada na ficha técnica</label><input type="number" min="0.0001" step="0.0001" value="'+safe(settings.vitaminEDensity||"")+'" data-vitamin-e-density placeholder="Informe somente após confirmar"><small class="lab-muted">A fórmula usa 0,50 mL, mas o estoque está cadastrado em gramas. Sem densidade validada, esse ingrediente fica pendente e o preço não é apresentado como definitivo.</small></div></div></details>';
  const balm=getProduct(payload,"balm-limpeza");
- const balmFormula=getFormula("FORM-BALM-MAKEUP-20261220-001"),balmCalc=calculateFormula(balmFormula,settings);
+ const balmFormula=getFormula("FORM-BALM-MAKEUP-20261220-001"),balmCalc=calculateFormula(balmFormula,settings,balm);
  const balmPack=unitPurchaseCost(balm,"pote de vidro âmbar 50 g com tampa dourada"),balmLabel=selectedLabelCost(settings,"deo");
  const balmTotal=balmCalc.total+balmPack+balmLabel;
  const balmHtml='<details class="lab-subaccordion"><summary><span>Fórmula unitária · Removedor de maquiagem 50 gramas</span><span class="lab-accordion-hint">Ver fórmula e custos</span></summary><div class="lab-subaccordion-content">'+renderFormulaCostBlock(balm,balmFormula,settings,"balm-limpeza")+'<div class="lab-form-grid"><div class="lab-field"><label>Pote de vidro âmbar 50 g com tampa dourada</label><strong>'+money(balmPack)+' por unidade</strong><small class="lab-muted">Compra: 10 unidades · R$ 76,32 · custo unitário: '+money(balmPack)+'</small></div><div class="lab-field"><label>Etiqueta</label><strong>'+money(balmLabel)+'</strong></div><div class="lab-field"><label>Custo dos ingredientes</label><strong>'+money(balmCalc.total)+(balmCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Custo direto calculado</label><strong>'+money(balmTotal)+(balmCalc.complete?'':' · parcial')+'</strong></div><div class="lab-field"><label>Preço sugerido ('+markup+'% sobre custo)</label><strong>'+money(balmTotal*(1+markup/100))+(balmCalc.complete?'':' · estimativa parcial')+'</strong></div></div><p class="lab-muted">Fórmula anidra de 50 g: manteiga de karité, óleo de amêndoas doces e vitamina E. Não utiliza manteiga de cupuaçu, tapioca, hidrolato de camomila, absoluto de baunilha ou óleo essencial.</p></div></details>';
