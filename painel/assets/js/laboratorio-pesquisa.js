@@ -181,13 +181,28 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     set("lot_units",developmentPlan.process?.planned_units||sourceBatch?.filled_count||1);
     set("unit_net_unit",formulation.target_batch_unit||"g");
     set("unit_net_content",developmentPlan.process?.net_content_per_unit??developmentPlan.process?.effective_unit_weight??"");
+    const processOnlyFields=["concentration","solvent","solvent_volume","solvent_volume_unit","plant_mass","plant_mass_unit","ratio","rest_days","olfactory_days","alert_days"];
+    const conditionalRequiredFields=["rest_days","olfactory_days","alert_days"];
+    // O diálogo é reutilizado: restaura visibilidade e obrigatoriedade antes de carregar outra fórmula.
+    processOnlyFields.forEach(name=>{
+      const input=form.elements.namedItem(name);
+      const field=input?.closest(".lab-field");
+      if(field)field.hidden=false;
+      if(input&&conditionalRequiredFields.includes(name))input.required=true;
+    });
     if(developmentPlan.process?.type==="anhydrous_maturation"){
       set("method","Maturação de preparação anidra (sem filtração)");
       set("maceration_days",developmentPlan.process.maturation_days||15);
       set("rest_days",0);
       set("olfactory_days","15");
       set("scale",1);
-      ["concentration","solvent","solvent_volume","solvent_volume_unit","plant_mass","plant_mass_unit","ratio","rest_days","olfactory_days","alert_days"].forEach(name=>form.elements.namedItem(name)?.closest(".lab-field")?.setAttribute("hidden",""));
+      processOnlyFields.forEach(name=>{
+        const input=form.elements.namedItem(name);
+        const field=input?.closest(".lab-field");
+        if(field)field.hidden=true;
+        // Campos ocultos não podem bloquear a validação nativa do formulário.
+        if(input&&conditionalRequiredFields.includes(name))input.required=false;
+      });
       const startLabel=form.elements.namedItem("start")?.closest(".lab-field")?.querySelector("label");if(startLabel)startLabel.textContent="Início da maturação";
       const durationLabel=form.elements.namedItem("maceration_days")?.closest(".lab-field")?.querySelector("label");if(durationLabel)durationLabel.textContent="Período de maturação (dias)";
     }
