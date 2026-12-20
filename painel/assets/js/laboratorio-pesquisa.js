@@ -126,7 +126,14 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     if(error){content.innerHTML='<p class="lab-empty">Não foi possível carregar a composição: '+esc(error.message)+'</p>';return;}
     const statusLabels={draft:"Rascunho",in_review:"Desenvolvimento / Em avaliação",active:"Ativa",approved:"Aprovada",archived:"Arquivada"};
     const rows=(data||[]).map((item,index)=>{
-      const amount=item.quantity==null?"—":numberBR(item.quantity)+" "+esc(item.unit||"");
+      const dropReference = {
+        "7257f35b-c2d9-4880-9c35-db3b35cf0ca0": "3 gotas (estimativa)",
+        "3c1af045-bf83-408e-9547-f8c7bbee6b32": "21 gotas (estimativa)",
+        "e9c9f35a-7e05-44a3-80d5-bdb215e0010a": "13 gotas (estimativa)",
+        "2121d70c-7063-4fab-a48c-e8cb262b7a2b": "13 gotas (estimativa)",
+        "1d1b0beb-e707-43a1-8962-07b39054d9e9": "13 gotas (estimativa)"
+      }[item.id];
+      const amount=item.quantity==null?"—":numberBR(item.quantity)+" "+esc(item.unit||"")+(dropReference?" · "+dropReference:"");
       const percentage=item.percentage==null||Number(item.percentage)===0?"—":numberBR(item.percentage)+"%";
       return '<tr><td>'+(index+1)+'</td><td><strong>'+esc(item.ingredient_name_snapshot)+'</strong></td><td>'+amount+'</td><td>'+percentage+'</td><td>'+esc(item.phase||"—")+'</td><td>'+esc(item.function||"—")+'</td></tr>';
     }).join("");
