@@ -29,7 +29,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         select.addEventListener("change",()=>{toggle.hidden=select.value!=="__other__";if(select.value!=="__other__")form.hidden=true;});
         toggle.addEventListener("click",()=>{form.hidden=!form.hidden;if(!form.hidden)add.querySelector("[data-method-new]").focus();});
         add.querySelector("[data-method-save]").addEventListener("click",async()=>{
-          const input=add.querySelector("[data-method-new]"),name=input.value.trim();
+          const targetSelect=select,input=add.querySelector("[data-method-new]"),name=input.value.trim();
           if(!name)return notify(show,"Digite o nome do método.","erro");
           let method=state.methods.find(x=>x.name.toLocaleLowerCase("pt-BR")===name.toLocaleLowerCase("pt-BR"));
           if(!method){
@@ -38,7 +38,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
             method=saved.data;
           }
           await reloadProcessMethods();
-          document.querySelectorAll("[data-method-select]").forEach(el=>{el.value=method.name;el.dispatchEvent(new Event("change",{bubbles:true}));});
+          targetSelect.value=method.name;targetSelect.dispatchEvent(new Event("change",{bubbles:true}));
           input.value="";form.hidden=true;toggle.hidden=true;
           notify(show,"Método adicionado à lista compartilhada e selecionado nos formulários.");
         });
