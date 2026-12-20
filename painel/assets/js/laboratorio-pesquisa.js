@@ -24,7 +24,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       const add=select.parentElement.querySelector("[data-method-adder]");
       if(add&&!add.dataset.ready){
         add.dataset.ready="true";
-        add.innerHTML='<div style="margin-top:7px"><button type="button" class="btn-p" data-method-add-toggle hidden>＋ Adicionar método</button><div data-method-add-form hidden style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><input type="text" maxlength="100" placeholder="Nome do novo método" data-method-new style="flex:1;min-width:160px"><button type="button" class="btn-p btn-p-dourado" data-method-save>Salvar método</button></div></div>';
+        add.innerHTML='<div style="margin-top:7px"><button type="button" class="btn-p" data-method-add-toggle hidden>＋ Adicionar método</button><div data-method-add-form hidden style="gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><input type="text" maxlength="100" placeholder="Nome do novo método" data-method-new style="flex:1;min-width:160px"><button type="button" class="btn-p btn-p-dourado" data-method-save>Salvar método</button></div></div>';
         const toggle=add.querySelector("[data-method-add-toggle]"),form=add.querySelector("[data-method-add-form]");
         select.addEventListener("change",()=>{toggle.hidden=select.value!=="__other__";if(select.value!=="__other__")form.hidden=true;});
         toggle.addEventListener("click",()=>{form.hidden=!form.hidden;if(!form.hidden)add.querySelector("[data-method-new]").focus();});
@@ -365,6 +365,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     dialog.querySelectorAll("[data-conversion-close],[data-conversion-cancel]").forEach(btn=>btn.onclick=close);
     form.onsubmit=async ev=>{
       ev.preventDefault();
+      if(val(form,"method")==="__other__")return notify(show,"Use “＋ Adicionar método” para cadastrar e selecionar um novo método.","erro");
       if(!updateLotPlan())return notify(show,"Informe o rendimento total do lote: quantidade de unidades e conteúdo efetivo por unidade, em unidade compatível com a fórmula.","erro");
       const validation=conversionValidation();
       if(!validation.ok)return notify(show,validation.issues[0],"erro");
@@ -408,7 +409,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
   }
 
   $("#form-formulation").addEventListener("submit",async ev=>{
-    ev.preventDefault();const f=ev.currentTarget;const code=val(f,"code")||"FORM-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
+    ev.preventDefault();const f=ev.currentTarget;if(val(f,"method")==="__other__")return notify(show,"Use “＋ Adicionar método” para cadastrar e selecionar um novo método.","erro");const code=val(f,"code")||"FORM-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
     const lines=val(f,"ingredients").split("\n").map(x=>x.trim()).filter(Boolean).map((line,i)=>{const p=line.split("|").map(x=>x.trim());return {ingredient_name_snapshot:p[0]||"Ingrediente",percentage:Number(p[1]||0),phase:p[2]||null,function:p[3]||null,sort_order:i};});
     if(!lines.length)return notify(show,"Inclua ao menos um ingrediente no formato indicado.","erro");
     if(lines.some(x=>!Number.isFinite(x.percentage)||x.percentage<0||x.percentage>100))return notify(show,"Confira os percentuais dos ingredientes (0 a 100).","erro");
