@@ -357,6 +357,7 @@ async function beginExperimentEdit(id) {
   const form=$("#form-edit-experiment");
   const set=(name,value)=>{if(form.elements[name])form.elements[name].value=value??"";};
   set("id",e.id);set("title",e.title);set("objective",e.objective);set("hypothesis",e.hypothesis);
+  if(e.extraction_method&&!Array.from(form.elements.method.options).some(option=>option.value===e.extraction_method))form.elements.method.add(new Option(e.extraction_method,e.extraction_method));
   set("method",e.extraction_method);set("solvent",e.solvent);set("concentration",e.solvent_concentration);
   set("volume",e.solvent_volume);set("volume_unit",e.solvent_volume_unit||"mL");set("plant_mass",e.plant_mass);
   set("mass_unit",e.plant_mass_unit||"g");set("ratio",e.plant_solvent_ratio);
