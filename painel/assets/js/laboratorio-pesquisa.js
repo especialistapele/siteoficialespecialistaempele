@@ -12,7 +12,41 @@ const val = (form, name) => String(form.elements[name]?.value ?? "").trim();
 const notify = (show, msg, type) => show(msg, type || "sucesso");
 
 export async function initLaboratorioPesquisa({supabase,userId,show}) {
-  const state={materials:[],experiments:[],references:[],lots:[],formulations:[],studies:[],quality:[]};
+  const state={materials:[],experiments:[],references:[],lots:[],formulations:[],studies:[],quality:[],methods:[]};
+  const reloadProcessMethods=async()=>{
+    const r=await supabase.from("lab_process_methods").select("id,name").eq("active",true).order("name");
+    if(r.error)throw r.error;state.methods=r.data||[];
+    document.querySelectorAll("[data-method-select]").forEach(select=>{
+      const current=select.value,known=state.methods.some(x=>x.name===current);
+      select.innerHTML='<option value="">Selecione…</option>'+state.methods.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join("")+'<option value="__other__">Outros</option>';
+      if(current&&current!=="__other__"&&!known)select.insertAdjacentHTML("beforeend",'<option value="'+esc(current)+'">'+esc(current)+'</option>');
+      select.value=current&&current!=="__other__"?current:"";
+      const add=select.parentElement.querySelector("[data-method-adder]");
+      if(add&&!add.dataset.ready){
+        add.dataset.ready="true";
+        add.innerHTML='<div style="margin-top:7px"><button type="button" class="btn-p" data-method-add-toggle hidden>＋ Adicionar método</button><div data-method-add-form hidden style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><input type="text" maxlength="100" placeholder="Nome do novo método" data-method-new style="flex:1;min-width:160px"><button type="button" class="btn-p btn-p-dourado" data-method-save>Salvar método</button></div></div>';
+        const toggle=add.querySelector("[data-method-add-toggle]"),form=add.querySelector("[data-method-add-form]");
+        select.addEventListener("change",()=>{toggle.hidden=select.value!=="__other__";if(select.value!=="__other__")form.hidden=true;});
+        toggle.addEventListener("click",()=>{form.hidden=!form.hidden;if(!form.hidden)add.querySelector("[data-method-new]").focus();});
+        add.querySelector("[data-method-save]").addEventListener("click",async()=>{
+          const input=add.querySelector("[data-method-new]"),name=input.value.trim();
+          if(!name)return notify(show,"Digite o nome do método.","erro");
+          let method=state.methods.find(x=>x.name.toLocaleLowerCase("pt-BR")===name.toLocaleLowerCase("pt-BR"));
+          if(!method){
+            const saved=await supabase.from("lab_process_methods").insert({name,created_by:userId}).select("id,name").single();
+            if(saved.error)return notify(show,"Não foi possível adicionar o método: "+saved.error.message,"erro");
+            method=saved.data;
+          }
+          await reloadProcessMethods();
+          document.querySelectorAll("[data-method-select]").forEach(el=>{el.value=method.name;el.dispatchEvent(new Event("change",{bubbles:true}));});
+          input.value="";form.hidden=true;toggle.hidden=true;
+          notify(show,"Método adicionado à lista compartilhada e selecionado nos formulários.");
+        });
+      }
+      const toggle=add?.querySelector("[data-method-add-toggle]");if(toggle)toggle.hidden=select.value!=="__other__";
+    });
+  };
+  await reloadProcessMethods();
   const reloadMaterials=async()=>{const r=await supabase.from("lab_raw_materials").select("id,name,botanical_name").eq("active",true).order("name");if(r.error)throw r.error;state.materials=r.data||[];$("#lot-material").innerHTML=opts(state.materials,x=>x.name);};
   const reloadExperiments=async()=>{const r=await supabase.from("lab_experiments").select("id,code,title").order("created_at",{ascending:false});if(r.error)throw r.error;state.experiments=r.data||[];$("#ref-experiment").innerHTML=opts(state.experiments,x=>x.code+" — "+x.title);$("#lot-experiment").innerHTML=opts(state.experiments,x=>x.code+" — "+x.title);$("#calc-experiment").innerHTML=opts(state.experiments,x=>x.code+" — "+x.title);};
   const reloadReferences=async()=>{const r=await supabase.from("lab_references").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;state.references=r.data||[];renderReferences();$("#ref-link").innerHTML=opts(state.references,x=>x.title);};
@@ -141,7 +175,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     content.innerHTML='<div class="lab-grid"><div class="lab-stat"><small>Tipo</small><strong>'+esc(f.formulation_type||"—")+'</strong></div><div class="lab-stat"><small>Lote-alvo</small><strong>'+esc(f.target_batch_quantity==null?"—":numberBR(f.target_batch_quantity)+" "+(f.target_batch_unit||""))+'</strong></div><div class="lab-stat"><small>Situação</small><strong>'+esc(statusLabels[f.status]||f.status||"—")+'</strong></div></div>'+
       '<div class="lab-detail"><strong>Imagem da embalagem</strong>'+(f.packaging_image_path?'<p><img data-formula-package-preview alt="Embalagem da formulação" style="max-width:180px;max-height:220px;object-fit:contain;border-radius:10px"></p>':'<p class="lab-muted">Nenhuma imagem enviada ainda.</p>')+'<div class="lab-field"><label>Enviar / substituir foto da embalagem</label><input type="file" accept="image/*" data-formula-package-upload="'+esc(f.id)+'"><small class="lab-muted">Imagem privada do laboratório · máximo 8 MB. Será reutilizada no experimento derivado.</small></div></div>'+'<p><strong>Objetivo:</strong> '+esc(f.objective||"Não informado")+'</p>'+
       '<h4>Composição cadastrada</h4><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>#</th><th>Ingrediente</th><th>Quantidade</th><th>Percentual</th><th>Fase</th><th>Função</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="lab-empty">Nenhum ingrediente cadastrado.</td></tr>')+'</tbody></table></div>'+
-      '<p><strong>Processo de fabricação:</strong><br>'+esc(f.process_description||"Não informado")+'</p>'+
+      '<p><strong>Método:</strong> '+esc(f.method||"Não informado")+'</p><p><strong>Processo de fabricação:</strong><br>'+esc(f.process_description||"Não informado")+'</p>'+
       '<p><strong>Embalagem:</strong> '+esc(f.packaging||"Não informada")+'</p>'+
       '<p><strong>Notas:</strong> '+esc(f.notes||"Nenhuma")+'</p>'+
       '<div class="lab-actions"><button type="button" class="btn-p btn-p-dourado" data-formula-create-experiment="'+esc(f.id)+'">Transformar fórmula em experimento</button></div>'+
@@ -176,6 +210,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     set("title",formulation.name+" — Execução");
     set("objective",formulation.objective||"");
     set("conditions",formulation.process_description||"");
+     set("method",formulation.method||"");
     set("source",formulation.code+" v"+formulation.version);
     set("start",sourceBatch?.maturation_started_at?sourceBatch.maturation_started_at+"T09:00":nowLocal);
     const plannedUnits=Number(developmentPlan.process?.planned_units||sourceBatch?.filled_count||1);
@@ -342,7 +377,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       const payload={
         code:"LAB-"+new Date().toISOString().replace(/[-:TZ.]/g,"").slice(2,14)+"-"+Math.random().toString(36).slice(2,5).toUpperCase(),
         title:val(form,"title"),objective:val(form,"objective")||null,hypothesis:null,
-        extraction_method:val(form,"method")||"Maceração",solvent:val(form,"solvent")||null,
+        extraction_method:val(form,"method")||formulation.method||"Maceração",solvent:val(form,"solvent")||null,
         solvent_concentration:val(form,"concentration")?Number(val(form,"concentration")):null,
         solvent_volume:solventVolume?Number(solventVolume):null,solvent_volume_unit:val(form,"solvent_volume_unit")||"mL",
         plant_mass:plantMass?Number(plantMass):null,plant_mass_unit:val(form,"plant_mass_unit")||"g",
@@ -352,7 +387,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         status:"macerating",formulation_id:formulation.id,formulation_version:formulation.version,
         formulation_batch_id:sourceBatch?.id||null,
         formulation_development_plan:developmentPlan,
-        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,packaging:formulation.packaging,packaging_image_path:formulation.packaging_image_path||null,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),batch_plan:{units:Number(val(form,"lot_units")),unit_net_content:Number(val(form,"unit_net_content")),unit_net_unit:formulation.target_batch_unit||"g",total_quantity:Number(val(form,"lot_units"))*Number(val(form,"unit_net_content")),total_unit:formulation.target_batch_unit||"g",formula_base_quantity:Number(formulation.target_batch_quantity),formula_base_unit:formulation.target_batch_unit||"g",scale_factor:Number(val(form,"scale")),single_experiment:true,packaging_stage:"pending"},ingredients:validation.snapshot,development_plan:developmentPlan,batch:developmentPlan.batch},
+        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,method:val(form,"method")||formulation.method||null,packaging:formulation.packaging,packaging_image_path:formulation.packaging_image_path||null,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),batch_plan:{units:Number(val(form,"lot_units")),unit_net_content:Number(val(form,"unit_net_content")),unit_net_unit:formulation.target_batch_unit||"g",total_quantity:Number(val(form,"lot_units"))*Number(val(form,"unit_net_content")),total_unit:formulation.target_batch_unit||"g",formula_base_quantity:Number(formulation.target_batch_quantity),formula_base_unit:formulation.target_batch_unit||"g",scale_factor:Number(val(form,"scale")),single_experiment:true,packaging_stage:"pending"},ingredients:validation.snapshot,development_plan:developmentPlan,batch:developmentPlan.batch},
         packaging_image_path:formulation.packaging_image_path||null
       };
       const submit=ev.submitter; if(submit){submit.disabled=true;submit.textContent="Registrando experimento…";}
@@ -377,7 +412,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     if(lines.some(x=>!Number.isFinite(x.percentage)||x.percentage<0||x.percentage>100))return notify(show,"Confira os percentuais dos ingredientes (0 a 100).","erro");
     const total=lines.reduce((s,x)=>s+x.percentage,0);
     if(Math.abs(total-100)>0.01&&!confirm("A soma da fórmula está em "+numberBR(total)+"%. Deseja salvar mesmo assim?"))return;
-    const {data,error}=await supabase.from("lab_formulations").insert({code,name:val(f,"name"),objective:val(f,"objective")||null,formulation_type:val(f,"formulation_type")||null,target_batch_quantity:val(f,"batch_quantity")?Number(val(f,"batch_quantity")):null,target_batch_unit:val(f,"batch_unit"),process_description:val(f,"process_description")||null,packaging:val(f,"packaging")||null,notes:val(f,"notes")||null,created_by:userId}).select().single();
+    const {data,error}=await supabase.from("lab_formulations").insert({code,name:val(f,"name"),method:val(f,"method")||null,objective:val(f,"objective")||null,formulation_type:val(f,"formulation_type")||null,target_batch_quantity:val(f,"batch_quantity")?Number(val(f,"batch_quantity")):null,target_batch_unit:val(f,"batch_unit"),process_description:val(f,"process_description")||null,packaging:val(f,"packaging")||null,notes:val(f,"notes")||null,created_by:userId}).select().single();
     if(error)return notify(show,"Não foi possível criar a formulação: "+error.message,"erro");
     const {error:ingError}=await supabase.from("lab_formulation_ingredients").insert(lines.map(x=>({...x,formulation_id:data.id,unit:"%",created_at:new Date().toISOString()})));
     if(ingError)return notify(show,"Formulação criada, mas houve falha ao salvar ingredientes: "+ingError.message,"erro");
@@ -419,7 +454,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     const source=state.formulations.find(x=>x.id===clone.dataset.formulaVersion);if(!source)return;
     const {data:ingredients,error:readError}=await supabase.from("lab_formulation_ingredients").select("*").eq("formulation_id",source.id).order("sort_order");
     if(readError)return notify(show,"Falha ao ler ingredientes: "+readError.message,"erro");
-    const {data:newVersion,error}=await supabase.from("lab_formulations").insert({code:source.code,name:source.name,version:source.version+1,previous_version_id:source.id,objective:source.objective,formulation_type:source.formulation_type,target_batch_quantity:source.target_batch_quantity,target_batch_unit:source.target_batch_unit,process_description:source.process_description,packaging:source.packaging,packaging_image_path:source.packaging_image_path||null,status:"draft",notes:source.notes,created_by:userId}).select().single();
+    const {data:newVersion,error}=await supabase.from("lab_formulations").insert({code:source.code,name:source.name,version:source.version+1,previous_version_id:source.id,objective:source.objective,formulation_type:source.formulation_type,method:source.method||null,target_batch_quantity:source.target_batch_quantity,target_batch_unit:source.target_batch_unit,process_description:source.process_description,method:source.method||null,packaging:source.packaging,packaging_image_path:source.packaging_image_path||null,status:"draft",notes:source.notes,created_by:userId}).select().single();
     if(error)return notify(show,"Não foi possível criar versão: "+error.message,"erro");
     if(ingredients?.length){const copy=ingredients.map(({id,created_at,...x})=>({...x,formulation_id:newVersion.id}));const ins=await supabase.from("lab_formulation_ingredients").insert(copy);if(ins.error)return notify(show,"Nova versão criada, mas os ingredientes não foram copiados: "+ins.error.message,"erro");}
     await reloadFormulations();notify(show,"Criada a versão "+newVersion.version+" em rascunho. A versão anterior foi preservada.");
