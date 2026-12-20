@@ -206,7 +206,7 @@
             <div class="lab-field"><label for="exp-title">Nome do experimento *</label><input id="exp-title" required maxlength="180" placeholder="Ex.: Maceração hidroalcoólica de alecrim"></div>
             <div class="lab-field"><label for="exp-packaging-image">Imagem da embalagem do produto</label><input id="exp-packaging-image" type="file" accept="image/jpeg,image/png,image/webp"><small class="lab-muted">Envie uma foto JPG, PNG ou WebP de até 12 MB. A imagem ficará vinculada ao experimento.</small><div id="exp-packaging-preview" class="lab-muted">Nenhuma imagem selecionada.</div></div>
             <div class="lab-field"><label for="exp-objective">Objetivo da pesquisa</label><input id="exp-objective"></div>
-            <div class="lab-field"><label for="exp-method">Método de extração</label><select id="exp-method"><option value="">Selecione…</option><option>Maceração</option><option>Infusão</option><option>Decocção</option><option>Percolação</option><option>Outro</option></select></div>
+            <div class="lab-field"><label for="exp-method">Método</label><select id="exp-method" data-method-select><option value="">Selecione…</option><option value="Maturação de homogeneização de gradiente">Maturação de homogeneização de gradiente</option><option value="__other__">Outros</option></select><div data-method-adder></div></div>
             <div class="lab-field"><label for="exp-solvent">Solvente / veículo</label><input id="exp-solvent" placeholder="Ex.: Etanol, água, glicerina vegetal"></div>
             <div class="lab-field"><label for="exp-concentration">Concentração do solvente (%)</label><input id="exp-concentration" type="number" min="0" max="100" step="0.01"></div>
             <div class="lab-field"><label for="exp-volume">Volume do solvente</label><input id="exp-volume" type="number" min="0" step="0.01"></div>
@@ -237,7 +237,7 @@
             <div class="lab-field"><label>Nome *</label><input name="title" required maxlength="180"></div>
             <div class="lab-field"><label for="edit-exp-packaging-image">Foto da embalagem</label><input id="edit-exp-packaging-image" name="packaging_image" type="file" accept="image/jpeg,image/png,image/webp"><small class="lab-muted">Envie uma foto JPG, PNG ou WebP de até 12 MB. A imagem ficará vinculada a este experimento.</small><div id="edit-exp-packaging-preview" class="lab-muted">Nenhuma imagem cadastrada.</div></div>
             <div class="lab-field"><label>Objetivo</label><input name="objective"></div>
-            <div class="lab-field"><label>Método</label><select name="method"><option value="">Selecione…</option><option>Maceração</option><option>Infusão</option><option>Decocção</option><option>Percolação</option><option>Outro</option></select></div>
+            <div class="lab-field"><label>Método</label><select name="method" data-method-select><option value="">Selecione…</option><option value="Maturação de homogeneização de gradiente">Maturação de homogeneização de gradiente</option><option value="__other__">Outros</option></select><div data-method-adder></div></div>
             <div class="lab-field"><label>Solvente / veículo</label><input name="solvent"></div>
             <div class="lab-field"><label>Concentração (%)</label><input name="concentration" type="number" min="0" max="100" step="0.01"></div>
             <div class="lab-field"><label>Volume</label><input name="volume" type="number" min="0" step="0.01"></div>
@@ -359,7 +359,7 @@
             <div class="lab-field"><label>Unidade do lote</label><select name="batch_unit"><option>g</option><option>kg</option><option>mL</option><option>L</option></select></div>
             <div class="lab-field full"><label>Objetivo</label><input name="objective"></div>
             <div class="lab-field full"><label>Composição (uma linha por ingrediente: Nome | % | fase | função)</label><textarea name="ingredients" required placeholder="Água purificada | 70 | A | Veículo&#10;Glicerina vegetal | 5 | A | Umectante&#10;Extrato botânico | 2 | B | Ativo"></textarea></div>
-            <div class="lab-field full"><label>Processo de fabricação</label><textarea name="process_description"></textarea></div>
+            <div class="lab-field"><label>Método</label><select name="method" data-method-select><option value="">Selecione…</option><option value="Maturação de homogeneização de gradiente">Maturação de homogeneização de gradiente</option><option value="__other__">Outros</option></select><div data-method-adder></div></div><div class="lab-field full"><label>Processo de fabricação</label><textarea name="process_description"></textarea></div>
             <div class="lab-field"><label>Embalagem</label><input name="packaging"></div><div class="lab-field full"><label>Foto da embalagem (opcional)</label><input name="packaging_image" type="file" accept="image/*"><small class="lab-muted">A imagem será guardada nesta formulação e reaproveitada no experimento derivado.</small></div>
             <div class="lab-field"><label>Notas</label><input name="notes"></div>
             <div class="lab-field full"><button class="btn-p btn-p-dourado" type="submit">Criar formulação v1</button></div>
