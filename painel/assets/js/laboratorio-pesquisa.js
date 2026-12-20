@@ -178,9 +178,13 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     set("conditions",formulation.process_description||"");
     set("source",formulation.code+" v"+formulation.version);
     set("start",sourceBatch?.maturation_started_at?sourceBatch.maturation_started_at+"T09:00":nowLocal);
-    set("lot_units",developmentPlan.process?.planned_units||sourceBatch?.filled_count||1);
+    const plannedUnits=Number(developmentPlan.process?.planned_units||sourceBatch?.filled_count||1);
+    set("lot_units",plannedUnits);
     set("unit_net_unit",formulation.target_batch_unit||"g");
-    set("unit_net_content",developmentPlan.process?.net_content_per_unit??developmentPlan.process?.effective_unit_weight??"");
+    const batchQuantity=Number(sourceBatch?.planned_quantity||0);
+    const batchUnitMatches=String(sourceBatch?.planned_unit||"").toLowerCase()===String(formulation.target_batch_unit||"").toLowerCase();
+    const inferredUnitContent=plannedUnits>0&&batchQuantity>0&&batchUnitMatches?batchQuantity/plannedUnits:Number(formulation.target_batch_quantity||0);
+    set("unit_net_content",developmentPlan.process?.net_content_per_unit??developmentPlan.process?.effective_unit_weight??(inferredUnitContent>0?inferredUnitContent:""));
     const processOnlyFields=["concentration","solvent","solvent_volume","solvent_volume_unit","plant_mass","plant_mass_unit","ratio","rest_days","olfactory_days","alert_days"];
     const conditionalRequiredFields=["rest_days","olfactory_days","alert_days"];
     // O diálogo é reutilizado: restaura visibilidade e obrigatoriedade antes de carregar outra fórmula.
