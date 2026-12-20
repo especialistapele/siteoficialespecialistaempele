@@ -512,6 +512,7 @@ function updateExperimentProcessPreview() {
 }
 function buildExperimentPayload() {
   const start=val("exp-start");
+  if(val("exp-method")==="__other__")throw new Error("Use “＋ Adicionar método” para cadastrar e selecionar um novo método.");
   const code="LAB-"+new Date().toISOString().replace(/[-:TZ.]/g,"").slice(2,14)+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
   return {
     code,title:val("exp-title"),objective:val("exp-objective")||null,
