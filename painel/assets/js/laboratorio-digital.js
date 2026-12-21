@@ -304,7 +304,7 @@ async function renderExperiments() {
   }));
   $("[data-experiments]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
 }
-async async function openExperimentFromList(id) {
+async function openExperimentFromList(id) {
   try {
     if (!state.experiments.some(item => item.id === id)) await loadExperiments();
     await openExperiment(id);
