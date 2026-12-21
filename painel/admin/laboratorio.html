@@ -41,6 +41,18 @@
 @media(prefers-reduced-motion:reduce){.lab-tab{transition:none}.lab-tab:hover{transform:none}}
 
 
+/* Formulário de novo experimento recolhível para reduzir a altura da página. */
+.lab-new-experiment{padding:0;overflow:hidden}
+.lab-new-experiment>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 20px;min-height:66px}
+.lab-new-experiment>summary::-webkit-details-marker{display:none}
+.lab-new-experiment>summary::before{content:'+';display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#f4efe4;color:#8b6b35;font-size:22px;font-weight:500;line-height:1}
+.lab-new-experiment[open]>summary::before{content:'−'}
+.lab-new-experiment-summary{display:flex;align-items:center;gap:10px;min-width:0;font-size:18px;font-weight:700;color:#29352f}
+.lab-new-experiment-hint{margin-left:auto;color:#7b817b;font-size:12px;font-weight:600;white-space:nowrap}
+.lab-new-experiment>form{padding:18px 20px 20px;border-top:1px solid #eeeae1}
+@media(max-width:600px){.lab-new-experiment>summary{padding:14px}.lab-new-experiment>form{padding:15px 14px 16px}.lab-new-experiment-summary{font-size:16px}.lab-new-experiment-hint{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.lab-new-experiment>summary{scroll-behavior:auto}}
+
 /* Coleção: painéis recolhíveis para reduzir a altura da página. */
 .lab-product-card{padding:0;overflow:hidden}
 .lab-accordion,.lab-subaccordion{display:block}
@@ -200,8 +212,11 @@
       </section>
 
       <section class="lab-panel" id="painel-experimentos">
-        <div class="lab-card">
-          <h2>Novo experimento</h2>
+        <details class="lab-card lab-new-experiment">
+          <summary>
+            <span class="lab-new-experiment-summary">Novo experimento</span>
+            <span class="lab-new-experiment-hint">Abrir formulário</span>
+          </summary>
           <form id="form-experiment" class="lab-form-grid">
             <div class="lab-field"><label for="exp-title">Nome do experimento *</label><input id="exp-title" required maxlength="180" placeholder="Ex.: Maceração hidroalcoólica de alecrim"></div>
             <div class="lab-field"><label for="exp-packaging-image">Imagem da embalagem do produto</label><input id="exp-packaging-image" type="file" accept="image/jpeg,image/png,image/webp"><small class="lab-muted">Envie uma foto JPG, PNG ou WebP de até 12 MB. A imagem ficará vinculada ao experimento.</small><div id="exp-packaging-preview" class="lab-muted">Nenhuma imagem selecionada.</div></div>
@@ -226,7 +241,7 @@
             <div class="lab-field full"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><strong>Matérias-primas complementares</strong><button type="button" class="btn-p" id="add-experiment-material">+ Adicionar matéria-prima</button></div><p class="lab-muted">Inclua os demais itens utilizados no preparo. Cada matéria-prima terá sua própria quantidade e baixa no estoque.</p><div id="additional-experiment-materials" style="display:grid;gap:12px"></div></div>
             <div class="lab-field full lab-actions"><button class="btn-p btn-p-dourado" type="submit">Criar experimento</button></div>
           </form>
-        </div>
+        </details>
         <div class="lab-card"><h2>Experimentos registrados</h2><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Embalagem</th><th>Código</th><th>Experimento</th><th>Método</th><th>Status</th><th>Data</th><th></th></tr></thead><tbody data-experiments><tr><td colspan="7">Carregando…</td></tr></tbody></table></div></div>
         <div class="lab-card" data-experiment-detail><div class="lab-empty">Selecione um experimento para consultar a ficha, registrar etapas e acompanhar as avaliações.</div></div>
 
