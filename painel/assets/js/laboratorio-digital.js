@@ -304,7 +304,18 @@ async function renderExperiments() {
   }));
   $("[data-experiments]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
 }
-async function renderRecent() {
+async async function openExperimentFromList(id) {
+  try {
+    if (!state.experiments.some(item => item.id === id)) await loadExperiments();
+    await openExperiment(id);
+    if (state.selected?.id === id) $("[data-experiment-detail]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) {
+    console.error("Falha ao abrir ficha do experimento:", error);
+    show("Não foi possível abrir a ficha do experimento: " + (error?.message || "erro inesperado"), "erro");
+  }
+}
+
+function renderRecent() {
   const target = $("[data-recent]");
   const rows = state.experiments;
   if (!rows.length) {
@@ -341,13 +352,13 @@ async function renderRecent() {
     const currentLabel = isAnhydrous?"Em maturação":(labelStatus[e.status] || e.status || "Em acompanhamento");
     return '<article class="lab-recent-timeline-card"><div class="lab-recent-timeline-head"><div><strong>'+safe(e.code)+'</strong><h3>'+safe(e.title)+'</h3><small>'+(isAnhydrous?"Início da maturação: ":"Início da maceração: ")+(startDate?fmtDate(startDate):'Não informado')+'</small></div><span class="lab-chip">'+safe(currentLabel)+'</span></div><div class="lab-horizontal-timeline" role="list" aria-label="Etapas previstas do experimento '+safe(e.code)+'">'+(timeline.length?timeline.map(item=>'<div class="lab-timeline-step '+(item.kind==="actual"?'is-done':'is-pending')+'" role="listitem"><span class="lab-timeline-node" aria-hidden="true"></span><strong>'+safe(item.label)+'</strong><small>'+fmtDate(item.date)+'</small>'+(item.kind==="actual"&&e.created_at?'<small class="lab-timeline-created">Criado no sistema em '+fmtDate(e.created_at)+'</small>':'')+(item.kind==="forecast"?'<small class="lab-timeline-created">Data prevista</small>':'')+'</div>').join(""):'<p class="lab-muted">Informe a data de início da '+(isAnhydrous?"maturação":"maceração")+' para calcular as próximas etapas previstas.</p>')+'</div><div class="lab-recent-timeline-actions"><button type="button" data-recent-open="'+safe(e.id)+'">Abrir experimento</button></div></article>';
   }).join("");
-  $$("[data-recent-open]",target).forEach(button=>button.addEventListener("click",()=>{switchTab("experimentos");openExperiment(button.dataset.recentOpen);}));
+  $$("[data-recent-open]",target).forEach(button=>button.addEventListener("click",()=>{switchTab("experimentos");openExperimentFromList(button.dataset.recentOpen);}));
 }
 $("[data-experiments]").addEventListener("click", event => {
   const edit = event.target.closest("[data-edit-experiment]");
   if (edit) { beginExperimentEdit(edit.dataset.editExperiment); return; }
   const button = event.target.closest("[data-open-experiment]");
-  if (button) openExperiment(button.dataset.openExperiment);
+  if (button) openExperimentFromList(button.dataset.openExperiment);
 });
 
 
