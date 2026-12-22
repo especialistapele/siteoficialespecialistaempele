@@ -340,14 +340,14 @@ function renderRecent() {
   };
   target.innerHTML = rows.map(e => {
     const timeline = [];
-    const startDate = e.maceration_start_at;
     const isAnhydrous=e.formulation_development_plan?.process?.type==="anhydrous_maturation";
     const processInfo=experimentProcess(e);
     const isHomogenization=processInfo.noun==="homogeneização";
+    const startDate=e.maceration_start_at||(isHomogenization?e.created_at:null);
     if (startDate) {
-      timeline.push({label:isAnhydrous?"Início da maturação":isHomogenization?"Início do processo de homogeneização":"Início da maceração",date:startDate,kind:"actual"});
+      timeline.push({label:e.maceration_start_at?(isAnhydrous?"Início da maturação":isHomogenization?"Início do processo de homogeneização":"Início da maceração"):"Experimento cadastrado",date:startDate,kind:"actual"});
       const processDays = Number(isAnhydrous?(e.formulation_development_plan.process.maturation_days||15):(e.planned_maceration_days ?? 30));
-      const processForecast = forecastDate(startDate, processDays);
+      const processForecast = e.maceration_start_at?forecastDate(startDate, processDays):null;
       if (processForecast) {
         if(isAnhydrous) timeline.push({label:"Primeira avaliação prevista (15 dias)",date:processForecast,kind:"forecast"});
         else {
@@ -357,6 +357,8 @@ function renderRecent() {
             if (evaluationForecast) timeline.push({label:"Previsão da análise — "+day+"º dia",date:evaluationForecast,kind:"forecast"});
           });
         }
+      } else if(isHomogenization&&!e.filtration_at) {
+        timeline.push({label:processInfo.title,date:null,kind:"forecast"});
       }
     }
     const currentLabel = isAnhydrous?"Em maturação":(e.filtration_at?processInfo.title+" registrado":labelStatus[e.status] || e.status || "Em acompanhamento");
@@ -967,7 +969,7 @@ async function loadDashboard() {
   // A timeline individual continua responsável por exibir o histórico completo.
   const [{data:evaluations,error},{data:dashboardExperiments,error:experimentsError}]=await Promise.all([
     supabase.from("lab_evaluations").select("*").order("due_date"),
-    supabase.from("lab_experiments").select("*").not("maceration_start_at","is",null)
+    supabase.from("lab_experiments").select("*")
   ]);
   if(error||experimentsError){$("[data-upcoming]").textContent="Não foi possível carregar as próximas etapas.";return;}
   const today=new Date();today.setHours(0,0,0,0);
@@ -975,7 +977,7 @@ async function loadDashboard() {
   const evaluationByKey=new Map((evaluations||[]).map(item=>[item.experiment_id+"|"+Number(item.day_after_filtration),item]));
   const nextSteps=[];
   (dashboardExperiments||[]).forEach(experiment=>{
-    if(!experiment.maceration_start_at||["completed","archived"].includes(experiment.status))return;
+    if((!experiment.maceration_start_at&&experimentProcess(experiment).noun!=="homogeneização")||["completed","archived"].includes(experiment.status))return;
     const addNext=(date,label,status="Data prevista",keepStatus=false)=>{
       if(!date)return;
       const key=String(date).slice(0,10);
@@ -986,6 +988,10 @@ async function loadDashboard() {
     // 1. Enquanto não houver registro após a etapa de processamento, mostrar a contagem real
     // dos dias desde a data de início da maceração cadastrada no experimento.
     if(!experiment.filtration_at){
+      if(!experiment.maceration_start_at){
+        addNext(experiment.created_at,experimentProcess(experiment).title,"Aguardando registro",true);
+        return;
+      }
       const duration=Number(experiment.planned_maceration_days??30);
       const startKey=String(experiment.maceration_start_at).slice(0,10);
       const startDate=new Date(startKey+"T12:00:00");
