@@ -33,7 +33,8 @@ const dateAfter = (value, days) => { if (!value) return null; const date = new D
 const evaluationDateFromFiltration = (filtrationAt, days) => dateAfter(filtrationAt, days);
 // O campo legado filtration_at guarda a data do marco de processamento; o rótulo depende do método.
 const experimentProcess = experiment => {
-  const homogenization = /homogeneiza/i.test(String(experiment?.extraction_method || ""));
+  const methodText=[experiment?.extraction_method,experiment?.method,experiment?.formulation_snapshot?.method,experiment?.formulation_development_plan?.method,experiment?.formulation_development_plan?.process?.method].filter(Boolean).join(" ");
+  const homogenization = /homogeneiza/i.test(methodText);
   return homogenization
     ? { noun:"homogeneização", verb:"homogeneizar", title:"Registro após homogeneização", dateLabel:"Data e hora da homogeneização", action:"Salvar registro após homogeneização", eventType:"homogenization", eventTitle:"Homogeneização registrada" }
     : { noun:"filtração", verb:"filtrar", title:"Registro após filtração", dateLabel:"Data e hora da filtração", action:"Salvar registro após filtração", eventType:"filtration", eventTitle:"Filtração registrada" };
@@ -872,7 +873,7 @@ async function openExperiment(id) {
       }
     }
     await supabase.from("lab_events").insert({experiment_id:id,event_type:"filtration",occurred_at:new Date(date).toISOString(),title:experimentProcess(experiment).eventTitle,description:"Registro do processamento e criação das avaliações olfativas.",created_by:contexto.session.user.id});
-    await supabase.from("lab_events").insert({experiment_id:id,event_type:"rest_started",occurred_at:new Date(date).toISOString(),title:"Início do repouso",description:"Agenda de análises olfativas criada conforme o planejamento individual deste experimento.",created_by:contexto.session.user.id});
+    if(experimentProcess(experiment).noun==="filtração") await supabase.from("lab_events").insert({experiment_id:id,event_type:"rest_started",occurred_at:new Date(date).toISOString(),title:"Início do repouso",description:"Agenda de análises olfativas criada conforme o planejamento individual deste experimento.",created_by:contexto.session.user.id});
     await loadExperiments(); await openExperiment(id); await loadDashboard();
     show(experimentProcess(experiment).title+" salvo. Etapa olfativa programada conforme o planejamento deste experimento.");
   });
