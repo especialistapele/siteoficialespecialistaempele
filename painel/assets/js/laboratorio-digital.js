@@ -310,7 +310,7 @@ async function renderExperiments() {
       const {data,error}=await supabase.storage.from("laboratorio-digital").createSignedUrl(e.packaging_image_path,3600);
       if(!error&&data?.signedUrl) packaging='<a href="'+safe(data.signedUrl)+'" target="_blank" rel="noopener" title="Ampliar imagem da embalagem"><img src="'+safe(data.signedUrl)+'" alt="Embalagem do experimento '+safe(e.code)+'" style="width:58px;height:58px;object-fit:contain;border:1px solid #e4e3dc;border-radius:8px;background:#fff;padding:3px"></a>';
     }
-    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(e.formulation_development_plan?.process?.type==="anhydrous_maturation"?"Em maturação":e.filtration_at?experimentProcess(e).title+" registrado":(labelStatus[e.status]||e.status))+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button></td></tr>';
+    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(isAromatizer(e)&&!e.filtration_at?"Em maturação — aguardando registro":e.formulation_development_plan?.process?.type==="anhydrous_maturation"?"Em maturação":e.filtration_at?experimentProcess(e).title+" registrado":(labelStatus[e.status]||e.status))+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button></td></tr>';
   }));
   $("[data-experiments]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
 }
@@ -571,7 +571,7 @@ function buildExperimentPayload() {
   const aromatizer=/aromatizador/i.test(title);
   return {
     code,title,objective:val("exp-objective")||null,
-    hypothesis:val("exp-hypothesis")||null,extraction_method:val("exp-method")||null,
+    hypothesis:val("exp-hypothesis")||null,extraction_method:aromatizer?"Mistura aromática e maturação":(val("exp-method")||null),
     solvent:val("exp-solvent")||null,solvent_concentration:numberOrNull("exp-concentration"),
     solvent_volume:numberOrNull("exp-volume"),solvent_volume_unit:val("exp-volume-unit"),
     plant_mass:numberOrNull("exp-plant-mass"),plant_mass_unit:val("exp-mass-unit"),
