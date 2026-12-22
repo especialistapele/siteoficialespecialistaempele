@@ -31,6 +31,7 @@ const fmtDate = value => value ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? va
 const fmtDateTime = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
 const dateAfter = (value, days) => { if (!value) return null; const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T12:00:00" : value); if (Number.isNaN(date.getTime())) return null; date.setDate(date.getDate() + Number(days)); const pad = n => String(n).padStart(2,"0"); return date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate()); };
 const evaluationDateFromFiltration = (filtrationAt, days) => dateAfter(filtrationAt, days);
+const isAromatizer = experiment => /aromatizador/i.test([experiment?.title,experiment?.formulation_snapshot?.formulation_type,experiment?.formulation_snapshot?.formulation_name,experiment?.formulation_snapshot?.name].filter(Boolean).join(" "));
 // O campo legado filtration_at guarda a data do marco de processamento; o rótulo depende do método.
 const experimentProcess = experiment => {
   const methodText=[experiment?.extraction_method,experiment?.method,experiment?.formulation_snapshot?.method,experiment?.formulation_development_plan?.method,experiment?.formulation_development_plan?.process?.method].filter(Boolean).join(" ");
@@ -367,7 +368,7 @@ function renderRecent() {
         timeline.push({label:"Etapa olfativa — "+day+"º dia",date:forecastDate(e.filtration_at,day),kind:"forecast"});
       });
     }
-    const currentLabel = isAnhydrous?"Em maturação":(e.filtration_at?processInfo.title+" registrado":isHomogenization&&!e.maceration_start_at?"Aguardando início":labelStatus[e.status] || e.status || "Em acompanhamento");
+    const currentLabel = isAromatizer(e)&&!e.filtration_at?"Em maturação — aguardando registro":isAnhydrous?"Em maturação":(e.filtration_at?processInfo.title+" registrado":isHomogenization&&!e.maceration_start_at?"Aguardando início":labelStatus[e.status] || e.status || "Em acompanhamento");
     return '<article class="lab-recent-timeline-card"><div class="lab-recent-timeline-head"><div><strong>'+safe(e.code)+'</strong><h3>'+safe(e.title)+'</h3><small>'+(isAnhydrous?"Início da maturação: ":isHomogenization?"Início da homogeneização: ":"Início da maceração: ")+(startDate?fmtDate(startDate):'Aguardando definição')+'</small></div><span class="lab-chip">'+safe(currentLabel)+'</span></div><div class="lab-horizontal-timeline" role="list" aria-label="Etapas previstas do experimento '+safe(e.code)+'">'+(timeline.length?timeline.map(item=>'<div class="lab-timeline-step '+(item.kind==="actual"?'is-done':'is-pending')+'" role="listitem"><span class="lab-timeline-node" aria-hidden="true"></span><strong>'+safe(item.label)+'</strong><small>'+fmtDate(item.date)+'</small>'+(item.kind==="actual"&&e.created_at?'<small class="lab-timeline-created">Criado no sistema em '+fmtDate(e.created_at)+'</small>':'')+(item.kind==="forecast"?'<small class="lab-timeline-created">Data prevista</small>':'')+'</div>').join(""):'<p class="lab-muted">Informe a data de início da '+(isAnhydrous?"maturação":isHomogenization?"homogeneização":"maceração")+' para calcular as próximas etapas previstas.</p>')+'</div><div class="lab-recent-timeline-actions"><button type="button" data-recent-open="'+safe(e.id)+'">Abrir experimento</button></div></article>';
   }).join("");
   $$("[data-recent-open]",target).forEach(button=>button.addEventListener("click",()=>{switchTab("experimentos");openExperimentFromList(button.dataset.recentOpen);}));
@@ -390,8 +391,8 @@ async function beginExperimentEdit(id) {
   set("method",e.extraction_method);updateExperimentMethodFields(form,e.extraction_method);set("solvent",e.solvent);set("concentration",e.solvent_concentration);
   set("volume",e.solvent_volume);set("volume_unit",e.solvent_volume_unit||"mL");set("plant_mass",e.plant_mass);
   set("mass_unit",e.plant_mass_unit||"g");set("ratio",e.plant_solvent_ratio);
-  set("start",localDateTime(e.maceration_start_at));set("days",e.planned_maceration_days??30);
-  set("rest",e.planned_rest_days??7);set("olfactory",(e.olfactory_analysis_days||[7,14,21]).join(", "));
+  set("start",localDateTime(e.maceration_start_at));set("days",e.planned_maceration_days??(isAromatizer(e)?5:30));
+  set("rest",e.planned_rest_days??(isAromatizer(e)?0:7));set("olfactory",(e.olfactory_analysis_days||(isAromatizer(e)?[2,4,8]:[7,14,21])).join(", "));
   set("alert",e.evaluation_alert_days_before??3);set("temperature",e.temperature_c);set("ph",e.ph_initial);
   set("conditions",e.maceration_conditions);
   const start=form.elements.start;
@@ -566,16 +567,18 @@ function buildExperimentPayload() {
   const start=val("exp-start");
   if(val("exp-method")==="__other__")throw new Error("Use “＋ Adicionar método” para cadastrar e selecionar um novo método.");
   const code="LAB-"+new Date().toISOString().replace(/[-:TZ.]/g,"").slice(2,14)+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
+  const title=val("exp-title");
+  const aromatizer=/aromatizador/i.test(title);
   return {
-    code,title:val("exp-title"),objective:val("exp-objective")||null,
+    code,title,objective:val("exp-objective")||null,
     hypothesis:val("exp-hypothesis")||null,extraction_method:val("exp-method")||null,
     solvent:val("exp-solvent")||null,solvent_concentration:numberOrNull("exp-concentration"),
     solvent_volume:numberOrNull("exp-volume"),solvent_volume_unit:val("exp-volume-unit"),
     plant_mass:numberOrNull("exp-plant-mass"),plant_mass_unit:val("exp-mass-unit"),
     plant_solvent_ratio:val("exp-ratio")||null,maceration_start_at:start?new Date(start).toISOString():null,
-    planned_maceration_days:numberOrNull("exp-days"),
-    planned_rest_days:numberOrNull("exp-rest-days") ?? 7,
-    olfactory_analysis_days:parseOlfactoryDays(),
+    planned_maceration_days:aromatizer?5:numberOrNull("exp-days"),
+    planned_rest_days:aromatizer?0:(numberOrNull("exp-rest-days") ?? 7),
+    olfactory_analysis_days:aromatizer?[2,4,8]:parseOlfactoryDays(),
     evaluation_alert_days_before:numberOrNull("exp-alert-days") ?? 3,
     maceration_conditions:val("exp-conditions")||null,
     temperature_c:numberOrNull("exp-temp"),ph_initial:numberOrNull("exp-ph"),
