@@ -378,7 +378,7 @@ async function beginExperimentEdit(id) {
   const set=(name,value)=>{if(form.elements[name])form.elements[name].value=value??"";};
   set("id",e.id);set("title",e.title);set("objective",e.objective);set("hypothesis",e.hypothesis);
   if(e.extraction_method&&!Array.from(form.elements.method.options).some(option=>option.value===e.extraction_method))form.elements.method.add(new Option(e.extraction_method,e.extraction_method));
-  set("method",e.extraction_method);set("solvent",e.solvent);set("concentration",e.solvent_concentration);
+  set("method",e.extraction_method);updateExperimentMethodFields(form,e.extraction_method);set("solvent",e.solvent);set("concentration",e.solvent_concentration);
   set("volume",e.solvent_volume);set("volume_unit",e.solvent_volume_unit||"mL");set("plant_mass",e.plant_mass);
   set("mass_unit",e.plant_mass_unit||"g");set("ratio",e.plant_solvent_ratio);
   set("start",localDateTime(e.maceration_start_at));set("days",e.planned_maceration_days??30);
@@ -393,6 +393,7 @@ async function beginExperimentEdit(id) {
   $("#edit-experiment-dialog").showModal();
 }
 $("#cancel-edit-experiment").addEventListener("click",()=>$("#edit-experiment-dialog").close());
+$("#form-edit-experiment").elements.method.addEventListener("change",event=>updateExperimentMethodFields($("#form-edit-experiment"),event.target.value));
 $("#form-edit-experiment").addEventListener("submit",async ev=>{
   ev.preventDefault();
   const f=ev.currentTarget,id=f.elements.id.value;
@@ -407,7 +408,7 @@ $("#form-edit-experiment").addEventListener("submit",async ev=>{
     return show("Revise os prazos: maceração maior que zero, repouso de 0 a 365, alertas de 0 a 30 e dias olfativos inteiros sem repetição.","erro");
   }
   days.sort((a,b)=>a-b);
-  if(days[0]<rest)return show("A primeira análise olfativa não pode ocorrer antes do fim do repouso configurado.","erro");
+  if(experimentProcess(current).noun==="filtração"&&days[0]<rest)return show("A primeira análise olfativa não pode ocorrer antes do fim do repouso configurado.","erro");
   if(current.filtration_at&&f.elements.start.value&&new Date(f.elements.start.value).toISOString()!==new Date(current.maceration_start_at).toISOString())
     return show("Não é possível alterar o início do processo depois que o registro após "+experimentProcess(current).noun+" foi salvo.","erro");
   const packagingFile=f.elements.packaging_image?.files?.[0]||null;
@@ -500,9 +501,22 @@ function parseOlfactoryDays() {
     throw new Error("Informe os dias das análises olfativas como números inteiros positivos e sem repetição (ex.: 7, 14, 21).");
   }
   days.sort((a,b)=>a-b);
+  const processInfo=experimentProcess({extraction_method:val("exp-method")});
   const repouso=numberOrNull("exp-rest-days")??7;
-  if(days[0]<repouso)throw new Error("A primeira análise olfativa deve ocorrer somente após o período de repouso configurado ("+repouso+" dia(s)).");
+  if(processInfo.noun==="filtração"&&days[0]<repouso)throw new Error("A primeira análise olfativa deve ocorrer somente após o período de repouso configurado ("+repouso+" dia(s)).");
   return days;
+}
+function updateExperimentMethodFields(form, method) {
+  if(!form)return;
+  const processInfo=experimentProcess({extraction_method:method});
+  const label=(name,value)=>{const el=form.querySelector('label[for="'+name+'"]');if(el)el.textContent=value;};
+  label("exp-start",processInfo.noun==="homogeneização"?"Início do processo de homogeneização":"Início da maceração");
+  label("exp-days",processInfo.noun==="homogeneização"?"Prazo até o registro após homogeneização (dias)":"Prazo de maceração até a filtragem (dias)");
+  label("exp-rest-days","Repouso após a filtragem (dias)");
+  label("exp-olfactory-days","Dias das análises olfativas após o registro");
+  label("exp-conditions",processInfo.noun==="homogeneização"?"Condições do processo de homogeneização":"Condições de maceração");
+  const restField=form.querySelector("#exp-rest-days")?.closest(".lab-field");
+  if(restField)restField.hidden=processInfo.noun!=="filtração";
 }
 function configuredOlfactoryDays(experiment) {
   const raw=Array.isArray(experiment?.olfactory_analysis_days)?experiment.olfactory_analysis_days:[];
@@ -517,6 +531,7 @@ function updateExperimentProcessPreview() {
   const host=$("#exp-process-preview");
   if(!host)return;
   const processInfo=experimentProcess({extraction_method:val("exp-method")});
+  updateExperimentMethodFields($("#form-experiment"),val("exp-method"));
   const filtrationDays=numberOrNull("exp-days")??30;
   const restDays=numberOrNull("exp-rest-days")??7;
   let days;
