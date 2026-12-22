@@ -852,7 +852,7 @@ async function openExperiment(id) {
         if(insertError)throw insertError;
       }
     }
-    await supabase.from("lab_events").insert({experiment_id:id,event_type:experimentProcess(experiment).eventType,occurred_at:new Date(date).toISOString(),title:experimentProcess(experiment).eventTitle,description:"Registro do processamento e criação das avaliações olfativas.",created_by:contexto.session.user.id});
+    await supabase.from("lab_events").insert({experiment_id:id,event_type:"filtration",occurred_at:new Date(date).toISOString(),title:experimentProcess(experiment).eventTitle,description:"Registro do processamento e criação das avaliações olfativas.",created_by:contexto.session.user.id});
     await supabase.from("lab_events").insert({experiment_id:id,event_type:"rest_started",occurred_at:new Date(date).toISOString(),title:"Início do repouso",description:"Agenda de análises olfativas criada conforme o planejamento individual deste experimento.",created_by:contexto.session.user.id});
     await loadExperiments(); await openExperiment(id); await loadDashboard();
     show("Filtragem registrada. Repouso e análises olfativas programados conforme o planejamento deste experimento.");
@@ -879,7 +879,7 @@ async function openExperiment(id) {
   const convertButton=detail.querySelector("[data-convert-production]");
   if(convertButton)convertButton.addEventListener("click",async()=>{
     const bulk=Number(experiment.yield_amount);
-    if(!Number.isFinite(bulk)||bulk<=0)return show("Registre primeiro o volume recuperado na filtragem para liberar o fracionamento.","erro");
+    if(!Number.isFinite(bulk)||bulk<=0)return show("Registre primeiro o volume recuperado no processamento para liberar o fracionamento.","erro");
     const productName=prompt("Nome do produto que será originado deste experimento:",experiment.title);
     if(!productName?.trim())return;
     const fractionCount=Number(prompt("Quantas unidades/frascos serão fracionados deste único lote?","20"));
