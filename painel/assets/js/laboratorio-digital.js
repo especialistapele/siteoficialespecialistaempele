@@ -343,23 +343,22 @@ function renderRecent() {
     const isAnhydrous=e.formulation_development_plan?.process?.type==="anhydrous_maturation";
     const processInfo=experimentProcess(e);
     const isHomogenization=processInfo.noun==="homogeneização";
-    const startDate=e.maceration_start_at||(isHomogenization?e.created_at:null);
+    const startDate=e.maceration_start_at||null;
     if (startDate) {
-      timeline.push({label:e.maceration_start_at?(isAnhydrous?"Início da maturação":isHomogenization?"Início do processo de homogeneização":"Início da maceração"):"Experimento cadastrado",date:startDate,kind:"actual"});
+      timeline.push({label:isAnhydrous?"Início da maturação":isHomogenization?"Início do processo de homogeneização":"Início da maceração",date:startDate,kind:"actual"});
       const processDays = Number(isAnhydrous?(e.formulation_development_plan.process.maturation_days||15):(e.planned_maceration_days ?? 30));
-      const processForecast = e.maceration_start_at&&!e.filtration_at?forecastDate(startDate, processDays):null;
+      const processForecast = !e.filtration_at?forecastDate(startDate, processDays):null;
       if (processForecast) {
         if(isAnhydrous) timeline.push({label:"Primeira avaliação prevista (15 dias)",date:processForecast,kind:"forecast"});
         else {
-          timeline.push({label:"Previsão do "+processInfo.title.toLowerCase(),date:processForecast,kind:"forecast"});
-          (e.olfactory_analysis_days || [7,14,21]).forEach(day => {
-            const evaluationForecast = forecastDate(processForecast, Number(day));
-            if (evaluationForecast) timeline.push({label:"Previsão da análise — "+day+"º dia",date:evaluationForecast,kind:"forecast"});
-          });
+          const elapsed=Math.floor((new Date(new Date().toDateString())-new Date(new Date(startDate).toDateString()))/86400000);
+          const remaining=processDays-elapsed;
+          const progress=remaining>0?" — faltam "+remaining+" dia(s)":remaining===0?" — prazo atingido, aguardando registro":" — prazo ultrapassado há "+Math.abs(remaining)+" dia(s)";
+          timeline.push({label:"Previsão do "+processInfo.title.toLowerCase()+progress,date:processForecast,kind:"forecast"});
         }
-      } else if(isHomogenization&&!e.filtration_at) {
-        timeline.push({label:processInfo.title,date:null,kind:"forecast"});
       }
+    } else if(isHomogenization&&!e.filtration_at) {
+      timeline.push({label:"Aguardando início da homogeneização",date:null,kind:"forecast"});
     }
     if(e.filtration_at) {
       timeline.push({label:processInfo.title+" registrado",date:e.filtration_at,kind:"actual"});
@@ -367,8 +366,8 @@ function renderRecent() {
         timeline.push({label:"Etapa olfativa — "+day+"º dia",date:forecastDate(e.filtration_at,day),kind:"forecast"});
       });
     }
-    const currentLabel = isAnhydrous?"Em maturação":(e.filtration_at?processInfo.title+" registrado":labelStatus[e.status] || e.status || "Em acompanhamento");
-    return '<article class="lab-recent-timeline-card"><div class="lab-recent-timeline-head"><div><strong>'+safe(e.code)+'</strong><h3>'+safe(e.title)+'</h3><small>'+(isAnhydrous?"Início da maturação: ":!e.maceration_start_at&&isHomogenization?"Cadastro do experimento: ":isHomogenization?"Início da homogeneização: ":"Início da maceração: ")+(startDate?fmtDate(startDate):'Não informado')+'</small></div><span class="lab-chip">'+safe(currentLabel)+'</span></div><div class="lab-horizontal-timeline" role="list" aria-label="Etapas previstas do experimento '+safe(e.code)+'">'+(timeline.length?timeline.map(item=>'<div class="lab-timeline-step '+(item.kind==="actual"?'is-done':'is-pending')+'" role="listitem"><span class="lab-timeline-node" aria-hidden="true"></span><strong>'+safe(item.label)+'</strong><small>'+fmtDate(item.date)+'</small>'+(item.kind==="actual"&&e.created_at?'<small class="lab-timeline-created">Criado no sistema em '+fmtDate(e.created_at)+'</small>':'')+(item.kind==="forecast"?'<small class="lab-timeline-created">Data prevista</small>':'')+'</div>').join(""):'<p class="lab-muted">Informe a data de início da '+(isAnhydrous?"maturação":isHomogenization?"homogeneização":"maceração")+' para calcular as próximas etapas previstas.</p>')+'</div><div class="lab-recent-timeline-actions"><button type="button" data-recent-open="'+safe(e.id)+'">Abrir experimento</button></div></article>';
+    const currentLabel = isAnhydrous?"Em maturação":(e.filtration_at?processInfo.title+" registrado":isHomogenization&&!e.maceration_start_at?"Aguardando início":labelStatus[e.status] || e.status || "Em acompanhamento");
+    return '<article class="lab-recent-timeline-card"><div class="lab-recent-timeline-head"><div><strong>'+safe(e.code)+'</strong><h3>'+safe(e.title)+'</h3><small>'+(isAnhydrous?"Início da maturação: ":isHomogenization?"Início da homogeneização: ":"Início da maceração: ")+(startDate?fmtDate(startDate):'Aguardando definição')+'</small></div><span class="lab-chip">'+safe(currentLabel)+'</span></div><div class="lab-horizontal-timeline" role="list" aria-label="Etapas previstas do experimento '+safe(e.code)+'">'+(timeline.length?timeline.map(item=>'<div class="lab-timeline-step '+(item.kind==="actual"?'is-done':'is-pending')+'" role="listitem"><span class="lab-timeline-node" aria-hidden="true"></span><strong>'+safe(item.label)+'</strong><small>'+fmtDate(item.date)+'</small>'+(item.kind==="actual"&&e.created_at?'<small class="lab-timeline-created">Criado no sistema em '+fmtDate(e.created_at)+'</small>':'')+(item.kind==="forecast"?'<small class="lab-timeline-created">Data prevista</small>':'')+'</div>').join(""):'<p class="lab-muted">Informe a data de início da '+(isAnhydrous?"maturação":isHomogenization?"homogeneização":"maceração")+' para calcular as próximas etapas previstas.</p>')+'</div><div class="lab-recent-timeline-actions"><button type="button" data-recent-open="'+safe(e.id)+'">Abrir experimento</button></div></article>';
   }).join("");
   $$("[data-recent-open]",target).forEach(button=>button.addEventListener("click",()=>{switchTab("experimentos");openExperimentFromList(button.dataset.recentOpen);}));
 }
@@ -995,7 +994,8 @@ async function loadDashboard() {
     // dos dias desde a data de início da maceração cadastrada no experimento.
     if(!experiment.filtration_at){
       if(!experiment.maceration_start_at){
-        addNext(experiment.created_at,experimentProcess(experiment).title,"Aguardando registro",true);
+        const processInfo=experimentProcess(experiment);
+        addNext(experiment.created_at,processInfo.noun==="homogeneização"?"Início da homogeneização":"Início da maceração","Aguardando início do processo",true);
         return;
       }
       const duration=Number(experiment.planned_maceration_days??30);
