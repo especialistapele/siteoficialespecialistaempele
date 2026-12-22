@@ -6,6 +6,18 @@ import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.
 // A navegação entre as áreas do laboratório é registrada imediatamente,
 // antes de qualquer chamada assíncrona de autenticação ou consulta ao banco.
 document.addEventListener("click", event => {
+  const formulationToggle = event.target.closest("[data-toggle-formulation-form]");
+  if (formulationToggle) {
+    const content = document.querySelector("#formulation-form-content");
+    if (content) {
+      const opening = content.hidden;
+      content.hidden = !opening;
+      formulationToggle.setAttribute("aria-expanded", String(opening));
+      formulationToggle.textContent = opening ? "− Recolher formulário" : "＋ Abrir formulário";
+      if (opening) content.querySelector("input,select,textarea")?.focus({ preventScroll: true });
+    }
+    return;
+  }
   const tab = event.target.closest(".lab-tab");
   if (!tab) return;
   document.querySelectorAll(".lab-tab").forEach(button => button.classList.toggle("active", button === tab));
