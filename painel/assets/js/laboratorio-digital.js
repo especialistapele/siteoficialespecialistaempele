@@ -307,7 +307,7 @@ async function renderExperiments() {
       const {data,error}=await supabase.storage.from("laboratorio-digital").createSignedUrl(e.packaging_image_path,3600);
       if(!error&&data?.signedUrl) packaging='<a href="'+safe(data.signedUrl)+'" target="_blank" rel="noopener" title="Ampliar imagem da embalagem"><img src="'+safe(data.signedUrl)+'" alt="Embalagem do experimento '+safe(e.code)+'" style="width:58px;height:58px;object-fit:contain;border:1px solid #e4e3dc;border-radius:8px;background:#fff;padding:3px"></a>';
     }
-    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(e.formulation_development_plan?.process?.type==="anhydrous_maturation"?"Em maturação":(labelStatus[e.status]||e.status))+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button></td></tr>';
+    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(e.formulation_development_plan?.process?.type==="anhydrous_maturation"?"Em maturação":e.filtration_at?experimentProcess(e).title+" registrado":(labelStatus[e.status]||e.status))+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button></td></tr>';
   }));
   $("[data-experiments]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
 }
@@ -509,13 +509,17 @@ function parseOlfactoryDays() {
 function updateExperimentMethodFields(form, method) {
   if(!form)return;
   const processInfo=experimentProcess({extraction_method:method});
-  const label=(name,value)=>{const el=form.querySelector('label[for="'+name+'"]');if(el)el.textContent=value;};
-  label("exp-start",processInfo.noun==="homogeneização"?"Início do processo de homogeneização":"Início da maceração");
-  label("exp-days",processInfo.noun==="homogeneização"?"Prazo até o registro após homogeneização (dias)":"Prazo de maceração até a filtragem (dias)");
-  label("exp-rest-days","Repouso após a filtragem (dias)");
-  label("exp-olfactory-days","Dias das análises olfativas após o registro");
-  label("exp-conditions",processInfo.noun==="homogeneização"?"Condições do processo de homogeneização":"Condições de maceração");
-  const restField=form.querySelector("#exp-rest-days")?.closest(".lab-field");
+  const label=(id,name,value)=>{
+    const field=form.querySelector("#"+id)||form.querySelector('[name="'+name+'"]');
+    const el=form.querySelector('label[for="'+id+'"]')||field?.closest(".lab-field")?.querySelector("label");
+    if(el)el.textContent=value;
+  };
+  label("exp-start","start",processInfo.noun==="homogeneização"?"Início do processo de homogeneização":"Início da maceração");
+  label("exp-days","days",processInfo.noun==="homogeneização"?"Prazo até o registro após homogeneização (dias)":"Prazo de maceração até a filtragem (dias)");
+  label("exp-rest-days","rest","Repouso após a filtragem (dias)");
+  label("exp-olfactory-days","olfactory","Dias das análises olfativas após o registro");
+  label("exp-conditions","conditions",processInfo.noun==="homogeneização"?"Condições do processo de homogeneização":"Condições de maceração");
+  const restField=(form.querySelector("#exp-rest-days")||form.querySelector('[name="rest"]'))?.closest(".lab-field");
   if(restField)restField.hidden=processInfo.noun!=="filtração";
 }
 function configuredOlfactoryDays(experiment) {
