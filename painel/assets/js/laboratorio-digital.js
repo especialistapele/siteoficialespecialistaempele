@@ -34,7 +34,8 @@ const evaluationDateFromFiltration = (filtrationAt, days) => dateAfter(filtratio
 // O campo legado filtration_at guarda a data do marco de processamento; o rótulo depende do método.
 const experimentProcess = experiment => {
   const methodText=[experiment?.extraction_method,experiment?.method,experiment?.formulation_snapshot?.method,experiment?.formulation_development_plan?.method,experiment?.formulation_development_plan?.process?.method].filter(Boolean).join(" ");
-  const homogenization = /homogeneiza/i.test(methodText);
+  // Maturação é o método; homogeneização é o processo executado nessa etapa. Mantém compatibilidade com registros antigos.
+  const homogenization = /homogeneiza|matura/i.test(methodText);
   return homogenization
     ? { noun:"homogeneização", verb:"homogeneizar", title:"Registro após homogeneização", dateLabel:"Data e hora da homogeneização", action:"Salvar registro após homogeneização", eventType:"homogenization", eventTitle:"Homogeneização registrada" }
     : { noun:"filtração", verb:"filtrar", title:"Registro após filtração", dateLabel:"Data e hora da filtração", action:"Salvar registro após filtração", eventType:"filtration", eventTitle:"Filtração registrada" };
