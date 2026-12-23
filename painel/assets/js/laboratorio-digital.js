@@ -50,7 +50,7 @@ const experimentProcess = experiment => {
   // Maturação é o método; homogeneização é o processo executado nessa etapa. Mantém compatibilidade com registros antigos.
   const homogenization = /homogeneiza|matura/i.test(methodText);
   return homogenization
-    ? { noun:"homogeneização", verb:"homogeneizar", title:"Registro após homogeneização", dateLabel:"Data e hora da homogeneização", action:"Salvar registro após homogeneização", eventType:"homogenization", eventTitle:"Homogeneização registrada" }
+    ? { noun:"homogeneização", verb:"homogeneizar", title:"Registro após homogeneização", dateLabel:"Data e hora da homogeneização", action:"Salvar registro após homogeneização", eventType:"other", eventTitle:"Homogeneização registrada" }
     : { noun:"filtração", verb:"filtrar", title:"Registro após filtração", dateLabel:"Data e hora da filtração", action:"Salvar registro após filtração", eventType:"filtration", eventTitle:"Filtração registrada" };
 };
 const val = id => $("#" + id).value.trim();
