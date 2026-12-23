@@ -231,6 +231,12 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       if(field)field.hidden=false;
       if(input&&conditionalRequiredFields.includes(name))input.required=true;
     });
+    ["maceration_days","olfactory_days"].forEach(name=>{const input=form.elements.namedItem(name);if(input)input.readOnly=false;});
+    const defaultStartLabel=form.elements.namedItem("start")?.closest(".lab-field")?.querySelector("label");if(defaultStartLabel)defaultStartLabel.textContent="Início da maceração";
+    const defaultDurationLabel=form.elements.namedItem("maceration_days")?.closest(".lab-field")?.querySelector("label");if(defaultDurationLabel)defaultDurationLabel.textContent="Maceração até filtragem (dias)";
+    const defaultRestLabel=form.elements.namedItem("rest_days")?.closest(".lab-field")?.querySelector("label");if(defaultRestLabel)defaultRestLabel.textContent="Repouso após filtragem (dias)";
+    const defaultOlfactoryLabel=form.elements.namedItem("olfactory_days")?.closest(".lab-field")?.querySelector("label");if(defaultOlfactoryLabel)defaultOlfactoryLabel.textContent="Análises olfativas (dias após filtragem)";
+    const defaultConditionsLabel=form.elements.namedItem("conditions")?.closest(".lab-field")?.querySelector("label");if(defaultConditionsLabel)defaultConditionsLabel.textContent="Condições de maceração / processo";
     if(usesConfiguredMaturation){
       const initialRecordDays=Number(maturationWorkflow.initial_post_maturation_record_after_days||3);
       const olfactoryDays=Array.isArray(maturationWorkflow.olfactory_evaluation_days)&&maturationWorkflow.olfactory_evaluation_days.length
@@ -243,7 +249,9 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       set("alert_days",3);
       const startLabel=form.elements.namedItem("start")?.closest(".lab-field")?.querySelector("label");if(startLabel)startLabel.textContent="Início do experimento / maturação";
       const durationLabel=form.elements.namedItem("maceration_days")?.closest(".lab-field")?.querySelector("label");if(durationLabel)durationLabel.textContent="Prazo para o primeiro registro após maturação (dias)";
-      const restField=form.elements.namedItem("rest_days")?.closest(".lab-field");if(restField)restField.hidden=true;
+      const restInput=form.elements.namedItem("rest_days");if(restInput){restInput.required=false;const restField=restInput.closest(".lab-field");if(restField)restField.hidden=true;}
+      const methodSelect=form.elements.namedItem("method");
+      if(methodSelect&&!Array.from(methodSelect.options).some(option=>option.value===(maturationWorkflow.method||"Maturação"))){const option=document.createElement("option");option.value=maturationWorkflow.method||"Maturação";option.textContent=maturationWorkflow.method||"Maturação";methodSelect.appendChild(option);}
       ["concentration","solvent","solvent_volume","solvent_volume_unit","plant_mass","plant_mass_unit","ratio"].forEach(name=>{const input=form.elements.namedItem(name);const field=input?.closest(".lab-field");if(field)field.hidden=true;if(input)input.required=false;});
       ["maceration_days","olfactory_days"].forEach(name=>{const input=form.elements.namedItem(name);if(input)input.readOnly=true;});
       const conditionsLabel=form.elements.namedItem("conditions")?.closest(".lab-field")?.querySelector("label");if(conditionsLabel)conditionsLabel.textContent="Etapas e observações da maturação / homogeneização";
