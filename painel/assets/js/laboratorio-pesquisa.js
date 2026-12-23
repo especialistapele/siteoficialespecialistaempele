@@ -196,6 +196,8 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     for(const r of [ingredientsRes,materialsRes,lotsRes,batchRes])if(r.error)throw r.error;
     const ingredients=ingredientsRes.data||[],materials=materialsRes.data||[],lots=lotsRes.data||[],sourceBatch=batchRes.data||null;
     const developmentPlan={...(formulation.development_plan||{}),batch:sourceBatch?{id:sourceBatch.id,batch_code:sourceBatch.batch_code,planned_quantity:sourceBatch.planned_quantity,planned_unit:sourceBatch.planned_unit,maturation_days:sourceBatch.maturation_days,maturation_started_at:sourceBatch.maturation_started_at,first_evaluation_due:sourceBatch.first_evaluation_due}:null};
+    const maturationWorkflow=developmentPlan.maturation_workflow||null;
+    const usesConfiguredMaturation=Boolean(maturationWorkflow?.enabled&&maturationWorkflow?.method==="Maturação");
     if(!ingredients.length)throw new Error("Esta formulação não possui ingredientes para converter em experimento.");
     let dialog=$("#formulation-experiment-dialog");
     if(!dialog){
@@ -229,6 +231,23 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       if(field)field.hidden=false;
       if(input&&conditionalRequiredFields.includes(name))input.required=true;
     });
+    if(usesConfiguredMaturation){
+      const initialRecordDays=Number(maturationWorkflow.initial_post_maturation_record_after_days||3);
+      const olfactoryDays=Array.isArray(maturationWorkflow.olfactory_evaluation_days)&&maturationWorkflow.olfactory_evaluation_days.length
+        ? maturationWorkflow.olfactory_evaluation_days.map(Number).filter(day=>Number.isInteger(day)&&day>0)
+        : [3,6,10];
+      set("method",maturationWorkflow.method||"Maturação");
+      set("maceration_days",initialRecordDays);
+      set("rest_days",0);
+      set("olfactory_days",olfactoryDays.join(", "));
+      set("alert_days",3);
+      const startLabel=form.elements.namedItem("start")?.closest(".lab-field")?.querySelector("label");if(startLabel)startLabel.textContent="Início do experimento / maturação";
+      const durationLabel=form.elements.namedItem("maceration_days")?.closest(".lab-field")?.querySelector("label");if(durationLabel)durationLabel.textContent="Prazo para o primeiro registro após maturação (dias)";
+      const restField=form.elements.namedItem("rest_days")?.closest(".lab-field");if(restField)restField.hidden=true;
+      ["concentration","solvent","solvent_volume","solvent_volume_unit","plant_mass","plant_mass_unit","ratio"].forEach(name=>{const input=form.elements.namedItem(name);const field=input?.closest(".lab-field");if(field)field.hidden=true;if(input)input.required=false;});
+      ["maceration_days","olfactory_days"].forEach(name=>{const input=form.elements.namedItem(name);if(input)input.readOnly=true;});
+      const conditionsLabel=form.elements.namedItem("conditions")?.closest(".lab-field")?.querySelector("label");if(conditionsLabel)conditionsLabel.textContent="Etapas e observações da maturação / homogeneização";
+    }
     if(developmentPlan.process?.type==="anhydrous_maturation"){
       set("method","Maturação de preparação anidra (sem filtração)");
       set("maceration_days",developmentPlan.process.maturation_days||15);
@@ -369,8 +388,11 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       if(!updateLotPlan())return notify(show,"Informe o rendimento total do lote: quantidade de unidades e conteúdo efetivo por unidade, em unidade compatível com a fórmula.","erro");
       const validation=conversionValidation();
       if(!validation.ok)return notify(show,validation.issues[0],"erro");
-      const days=val(form,"olfactory_days").split(/[;,\\s]+/).filter(Boolean).map(Number);
-      const rest=Number(val(form,"rest_days")),maceration=Number(val(form,"maceration_days")),alertDays=Number(val(form,"alert_days"));
+      const configuredOlfactoryDays=usesConfiguredMaturation
+        ? (Array.isArray(maturationWorkflow.olfactory_evaluation_days)&&maturationWorkflow.olfactory_evaluation_days.length?maturationWorkflow.olfactory_evaluation_days.map(Number):[3,6,10])
+        : null;
+      const days=configuredOlfactoryDays||val(form,"olfactory_days").split(/[;,\\s]+/).filter(Boolean).map(Number);
+      const rest=usesConfiguredMaturation?0:Number(val(form,"rest_days")),maceration=usesConfiguredMaturation?Number(maturationWorkflow.initial_post_maturation_record_after_days||3):Number(val(form,"maceration_days")),alertDays=Number(val(form,"alert_days"));
       if(!Number.isInteger(maceration)||maceration<1||maceration>365||!Number.isInteger(rest)||rest<0||rest>365||!Number.isInteger(alertDays)||alertDays<0||alertDays>30||!days.length||days.some(x=>!Number.isInteger(x)||x<1||x>365)||new Set(days).size!==days.length)return notify(show,"Revise os prazos de maceração, repouso, alertas e análises olfativas.","erro");
       days.sort((a,b)=>a-b);if(days[0]<rest)return notify(show,"A primeira análise olfativa não pode ocorrer antes do fim do repouso configurado.","erro");
       const start=val(form,"start");if(!start)return notify(show,"Informe a data e hora de início da maceração.","erro");
@@ -378,7 +400,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       const payload={
         code:"LAB-"+new Date().toISOString().replace(/[-:TZ.]/g,"").slice(2,14)+"-"+Math.random().toString(36).slice(2,5).toUpperCase(),
         title:val(form,"title"),objective:val(form,"objective")||null,hypothesis:null,
-        extraction_method:val(form,"method")||formulation.method||"Maceração",solvent:val(form,"solvent")||null,
+        extraction_method:usesConfiguredMaturation?(maturationWorkflow.method||"Maturação"):(val(form,"method")||formulation.method||"Maceração"),solvent:val(form,"solvent")||null,
         solvent_concentration:val(form,"concentration")?Number(val(form,"concentration")):null,
         solvent_volume:solventVolume?Number(solventVolume):null,solvent_volume_unit:val(form,"solvent_volume_unit")||"mL",
         plant_mass:plantMass?Number(plantMass):null,plant_mass_unit:val(form,"plant_mass_unit")||"g",
@@ -388,7 +410,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         status:"macerating",formulation_id:formulation.id,formulation_version:formulation.version,
         formulation_batch_id:sourceBatch?.id||null,
         formulation_development_plan:developmentPlan,
-        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,method:val(form,"method")||formulation.method||null,packaging:formulation.packaging,packaging_image_path:formulation.packaging_image_path||null,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),batch_plan:{units:Number(val(form,"lot_units")),unit_net_content:Number(val(form,"unit_net_content")),unit_net_unit:formulation.target_batch_unit||"g",total_quantity:Number(val(form,"lot_units"))*Number(val(form,"unit_net_content")),total_unit:formulation.target_batch_unit||"g",formula_base_quantity:Number(formulation.target_batch_quantity),formula_base_unit:formulation.target_batch_unit||"g",scale_factor:Number(val(form,"scale")),single_experiment:true,packaging_stage:"pending"},ingredients:validation.snapshot,development_plan:developmentPlan,batch:developmentPlan.batch},
+        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,method:usesConfiguredMaturation?(maturationWorkflow.method||"Maturação"):(val(form,"method")||formulation.method||null),packaging:formulation.packaging,packaging_image_path:formulation.packaging_image_path||null,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),batch_plan:{units:Number(val(form,"lot_units")),unit_net_content:Number(val(form,"unit_net_content")),unit_net_unit:formulation.target_batch_unit||"g",total_quantity:Number(val(form,"lot_units"))*Number(val(form,"unit_net_content")),total_unit:formulation.target_batch_unit||"g",formula_base_quantity:Number(formulation.target_batch_quantity),formula_base_unit:formulation.target_batch_unit||"g",scale_factor:Number(val(form,"scale")),single_experiment:true,packaging_stage:"pending"},ingredients:validation.snapshot,development_plan:developmentPlan,batch:developmentPlan.batch},
         packaging_image_path:formulation.packaging_image_path||null
       };
       const submit=ev.submitter; if(submit){submit.disabled=true;submit.textContent="Registrando experimento…";}
