@@ -252,6 +252,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       const restInput=form.elements.namedItem("rest_days");if(restInput){restInput.required=false;const restField=restInput.closest(".lab-field");if(restField)restField.hidden=true;}
       const methodSelect=form.elements.namedItem("method");
       if(methodSelect&&!Array.from(methodSelect.options).some(option=>option.value===(maturationWorkflow.method||"Maturação"))){const option=document.createElement("option");option.value=maturationWorkflow.method||"Maturação";option.textContent=maturationWorkflow.method||"Maturação";methodSelect.appendChild(option);}
+      if(methodSelect)methodSelect.value=maturationWorkflow.method||"Maturação";
       ["concentration","solvent","solvent_volume","solvent_volume_unit","plant_mass","plant_mass_unit","ratio"].forEach(name=>{const input=form.elements.namedItem(name);const field=input?.closest(".lab-field");if(field)field.hidden=true;if(input)input.required=false;});
       ["maceration_days","olfactory_days"].forEach(name=>{const input=form.elements.namedItem(name);if(input)input.readOnly=true;});
       const conditionsLabel=form.elements.namedItem("conditions")?.closest(".lab-field")?.querySelector("label");if(conditionsLabel)conditionsLabel.textContent="Etapas e observações da maturação / homogeneização";
