@@ -1,7 +1,7 @@
 import { supabase, exigirAdmin, configurarBotaoSair, mostrarFlash } from "/painel/assets/js/painel-auth.js";
 import { renderSidebarAdmin, configurarMenuAdmin } from "/painel/assets/js/admin-sidebar.js";
 import { escapeHtml } from "/painel/assets/js/sanitize.js";
-import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261225-exclusao-segura-v1";
+import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261225-maturacao-formulas-v1";
 
 // A navegação entre as áreas do laboratório é registrada imediatamente,
 // antes de qualquer chamada assíncrona de autenticação ou consulta ao banco.
@@ -47,8 +47,10 @@ const isAromatizer = experiment => /aromatizador/i.test([experiment?.title,exper
 // O campo legado filtration_at guarda a data do marco de processamento; o rótulo depende do método.
 const experimentProcess = experiment => {
   const methodText=[experiment?.extraction_method,experiment?.method,experiment?.formulation_snapshot?.method,experiment?.formulation_development_plan?.method,experiment?.formulation_development_plan?.process?.method].filter(Boolean).join(" ");
-  // Maturação é o método; homogeneização é o processo executado nessa etapa. Mantém compatibilidade com registros antigos.
-  const homogenization = /homogeneiza|matura/i.test(methodText);
+  const maturationWorkflow=experiment?.formulation_development_plan?.maturation_workflow;
+  const configuredMaturation=Boolean(maturationWorkflow?.enabled&&/matura/i.test(maturationWorkflow?.method||methodText));
+  if(configuredMaturation) return { noun:"maturação", verb:"maturar", title:"Registro após maturação", dateLabel:"Data e hora do registro após maturação", action:"Salvar registro após maturação", eventType:"other", eventTitle:"Maturação registrada" };
+  const homogenization = /homogeneiza/i.test(methodText);
   return homogenization
     ? { noun:"homogeneização", verb:"homogeneizar", title:"Registro após homogeneização", dateLabel:"Data e hora da homogeneização", action:"Salvar registro após homogeneização", eventType:"other", eventTitle:"Homogeneização registrada" }
     : { noun:"filtração", verb:"filtrar", title:"Registro após filtração", dateLabel:"Data e hora da filtração", action:"Salvar registro após filtração", eventType:"filtration", eventTitle:"Filtração registrada" };
@@ -359,7 +361,7 @@ function renderRecent() {
     const timeline = [];
     const isAnhydrous=e.formulation_development_plan?.process?.type==="anhydrous_maturation";
     const maturationWorkflow=e.formulation_development_plan?.maturation_workflow||null;
-    const isConfiguredMaturation=Boolean(maturationWorkflow?.enabled&&maturationWorkflow?.method==="Maturação");
+    const isConfiguredMaturation=Boolean(maturationWorkflow?.enabled&&/matura/i.test(maturationWorkflow?.method||""));
     const processInfo=experimentProcess(e);
     const isHomogenization=processInfo.noun==="homogeneização";
     const startDate=e.maceration_start_at||null;
@@ -1053,7 +1055,7 @@ async function loadDashboard() {
   const evaluationByKey=new Map((evaluations||[]).map(item=>[item.experiment_id+"|"+Number(item.day_after_filtration),item]));
   const nextSteps=[];
   (dashboardExperiments||[]).forEach(experiment=>{
-    if((!experiment.maceration_start_at&&experimentProcess(experiment).noun!=="homogeneização")||["completed","archived"].includes(experiment.status))return;
+    if((!experiment.maceration_start_at&&experimentProcess(experiment).noun!=="homogeneização"&&experimentProcess(experiment).noun!=="maturação")||["completed","archived"].includes(experiment.status))return;
     const addNext=(date,label,status="Data prevista",keepStatus=false)=>{
       if(!date)return;
       const key=String(date).slice(0,10);
