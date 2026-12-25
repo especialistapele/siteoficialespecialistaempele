@@ -1068,7 +1068,7 @@ async function loadDashboard() {
     if(!experiment.filtration_at){
       if(!experiment.maceration_start_at){
         const processInfo=experimentProcess(experiment);
-        addNext(experiment.created_at,processInfo.noun==="homogeneização"?"Início da homogeneização":"Início da maceração","Aguardando início do processo",true);
+        addNext(experiment.created_at,processInfo.noun==="homogeneização"?"Início da homogeneização":processInfo.noun==="maturação"?"Início da maturação":"Início da maceração","Aguardando início do processo",true);
         return;
       }
       const maturationWorkflow=experiment.formulation_development_plan?.maturation_workflow||null;
