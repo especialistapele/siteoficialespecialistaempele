@@ -187,7 +187,7 @@ export function initFormulationDevelopment({supabase,userId,show}) {
         const formulaSnapshot={code:formulation.code,name:formulation.name,version:formulation.version,ingredients:snapshot.ingredients||[],batch_plan:{units:snapshot.unit_count||1,unit_net_content:50,unit_net_unit:"g",total_quantity:batch.planned_quantity,total_unit:"g",scale_factor:snapshot.scale_factor||1}};
         const code=(formulation.code||"FORMULA")+"-EXP-"+Date.now().toString().slice(-8);
         const insert=await supabase.from("lab_experiments").insert({
-          code,title:"Desenvolvimento — "+(formulation.name||"Formulação"),
+          code,title:"Desenvolvimento — "+(formulation.name||"Formulação"),category:formulation.category||null,
           objective:"Avaliar o comportamento físico, visual e olfativo da formulação anidra durante a maturação.",
           hypothesis:"A formulação manterá homogeneidade, consistência e equilíbrio aromático durante o período de maturação.",
           extraction_method:"Desenvolvimento de formulação anidra — sem maceração ou filtração",
