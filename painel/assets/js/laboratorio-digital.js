@@ -85,6 +85,7 @@ async function syncPrimaryMaterialLot(material) {
   }
   document.dispatchEvent(new Event("lab:lots-refresh"));
 }
+const LAB_CATEGORY_LABELS = {aromas:"Aromas",manteigas:"Manteigas",oleos_massagem:"Óleos de massagem",extratos:"Extratos",balms:"Balms",desodorantes:"Desodorantes",velas:"Velas",outros:"Outros"};
 const localDateTime = value => { if (!value) return ""; const d = new Date(value); const pad = n => String(n).padStart(2,"0"); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes()); };
 
 function switchTab(name) {
@@ -316,15 +317,17 @@ async function loadExperiments() {
   renderRecent();
 }
 async function renderExperiments() {
-  const rows=await Promise.all(state.experiments.map(async e=>{
+  const categoryFilter=$("#experiment-category-filter")?.value||"";
+  const visibleExperiments=state.experiments.filter(e=>!categoryFilter||e.category===categoryFilter);
+  const rows=await Promise.all(visibleExperiments.map(async e=>{
     let packaging="—";
     if(e.packaging_image_path){
       const {data,error}=await supabase.storage.from("laboratorio-digital").createSignedUrl(e.packaging_image_path,3600);
       if(!error&&data?.signedUrl) packaging='<a href="'+safe(data.signedUrl)+'" target="_blank" rel="noopener" title="Ampliar imagem da embalagem"><img src="'+safe(data.signedUrl)+'" alt="Embalagem do experimento '+safe(e.code)+'" style="width:58px;height:58px;object-fit:contain;border:1px solid #e4e3dc;border-radius:8px;background:#fff;padding:3px"></a>';
     }
-    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(isAromatizer(e)&&!e.filtration_at?"Em maturação — aguardando registro":e.formulation_development_plan?.process?.type==="anhydrous_maturation"?"Em maturação":e.filtration_at?experimentProcess(e).title+" registrado":(labelStatus[e.status]||e.status))+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button> · <button type="button" data-delete-experiment="'+safe(e.id)+'" style="color:#a33131;border:1px solid #d9a5a5;background:#fff7f7">Excluir</button></td></tr>';
+    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td><span class="lab-chip">'+safe(LAB_CATEGORY_LABELS[e.category]||"Não classificada")+'</span></td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(isAromatizer(e)&&!e.filtration_at?"Em maturação — aguardando registro":e.formulation_development_plan?.process?.type==="anhydrous_maturation"?"Em maturação":e.filtration_at?experimentProcess(e).title+" registrado":(labelStatus[e.status]||e.status))+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button> · <button type="button" data-delete-experiment="'+safe(e.id)+'" style="color:#a33131;border:1px solid #d9a5a5;background:#fff7f7">Excluir</button></td></tr>';
   }));
-  $("[data-experiments]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
+  $("[data-experiments]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="8" class="lab-empty">Nenhum experimento cadastrado nesta categoria.</td></tr>';
 }
 async function openExperimentFromList(id) {
   try {
@@ -446,7 +449,7 @@ async function beginExperimentEdit(id) {
   if(!e)return;
   const form=$("#form-edit-experiment");
   const set=(name,value)=>{if(form.elements[name])form.elements[name].value=value??"";};
-  set("id",e.id);set("title",e.title);set("objective",e.objective);set("hypothesis",e.hypothesis);
+  set("id",e.id);set("title",e.title);set("category",e.category);set("objective",e.objective);set("hypothesis",e.hypothesis);
   if(e.extraction_method&&!Array.from(form.elements.method.options).some(option=>option.value===e.extraction_method))form.elements.method.add(new Option(e.extraction_method,e.extraction_method));
   set("method",e.extraction_method);updateExperimentMethodFields(form,e.extraction_method);set("solvent",e.solvent);set("concentration",e.solvent_concentration);
   set("volume",e.solvent_volume);set("volume_unit",e.solvent_volume_unit||"mL");set("plant_mass",e.plant_mass);
@@ -486,7 +489,7 @@ $("#form-edit-experiment").addEventListener("submit",async ev=>{
     return show("A imagem deve ser JPG, PNG ou WebP e ter até 12 MB.","erro");
   if(f.elements.method.value==="__other__")return show("Use “＋ Adicionar método” para cadastrar e selecionar um novo método.","erro");
   const payload={
-    title:f.elements.title.value.trim(),objective:f.elements.objective.value.trim()||null,
+    title:f.elements.title.value.trim(),category:f.elements.category.value||null,objective:f.elements.objective.value.trim()||null,
     hypothesis:f.elements.hypothesis.value.trim()||null,extraction_method:f.elements.method.value||null,
     solvent:f.elements.solvent.value.trim()||null,solvent_concentration:f.elements.concentration.value===""?null:Number(f.elements.concentration.value),
     solvent_volume:f.elements.volume.value===""?null:Number(f.elements.volume.value),solvent_volume_unit:f.elements.volume_unit.value,
@@ -630,7 +633,7 @@ function buildExperimentPayload() {
   const title=val("exp-title");
   const aromatizer=/aromatizador/i.test(title);
   return {
-    code,title,objective:val("exp-objective")||null,
+    code,title,category:val("exp-category")||null,objective:val("exp-objective")||null,
     hypothesis:val("exp-hypothesis")||null,extraction_method:aromatizer?"Mistura aromática e maturação":(val("exp-method")||null),
     solvent:val("exp-solvent")||null,solvent_concentration:numberOrNull("exp-concentration"),
     solvent_volume:numberOrNull("exp-volume"),solvent_volume_unit:val("exp-volume-unit"),
@@ -719,6 +722,7 @@ function collectExperimentMaterials() {
 ["#exp-start","#exp-days","#exp-rest-days","#exp-olfactory-days","#exp-method"].forEach(selector=>$(selector).addEventListener("input",updateExperimentProcessPreview));
 updateExperimentProcessPreview();
 $("#exp-packaging-image").addEventListener("change",event=>{const file=event.target.files?.[0],preview=$("#exp-packaging-preview");if(!file){preview.textContent="Nenhuma imagem selecionada.";return;}if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>12*1024*1024){event.target.value="";preview.textContent="Arquivo inválido. Use JPG, PNG ou WebP de até 12 MB.";return show("A imagem deve ser JPG, PNG ou WebP e ter no máximo 12 MB.","erro");}preview.textContent="Imagem selecionada: "+file.name;});
+$("#experiment-category-filter")?.addEventListener("change",renderExperiments);
 $("#form-experiment").addEventListener("submit",event=>{
   event.preventDefault();
   let materials;
