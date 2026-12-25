@@ -11,6 +11,37 @@ const formData = form => Object.fromEntries(new FormData(form).entries());
 const val = (form, name) => String(form.elements[name]?.value ?? "").trim();
 const notify = (show, msg, type) => show(msg, type || "sucesso");
 
+function renderManufacturingProcess(raw) {
+  const lines=String(raw||"").replace(/\r/g,"").split("\n").map(x=>x.trim());
+  const title=lines.shift()||"Processo de fabricação";
+  const sections=[];let current={title:"Preparação",lines:[]};
+  const flush=()=>{if(current.lines.some(x=>x.trim()))sections.push(current);};
+  for(const line of lines){
+    const step=line.match(/^Etapa\s+\d+\s*[—–-]\s*(.+)$/i);
+    const named=line.match(/^(Orientações técnicas complementares|Resultado esperado)\s*$/i);
+    if(step||named){flush();current={title:line,lines:[]};}else current.lines.push(line);
+  }
+  flush();
+  const renderLines=items=>{
+    const blocks=[];let paragraph=[],list=[];
+    const flushParagraph=()=>{if(paragraph.length){blocks.push("<p>"+paragraph.map(esc).join(" ")+"</p>");paragraph=[];}};
+    const flushList=()=>{if(list.length){blocks.push("<ul>"+list.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>");list=[];}};
+    for(const line of items){
+      if(!line){flushParagraph();flushList();continue;}
+      if(/^[-•]\s+/.test(line)){flushParagraph();list.push(line.replace(/^[-•]\s+/,""));continue;}
+      flushList();paragraph.push(line);
+    }
+    flushParagraph();flushList();return blocks.join("");
+  };
+  return '<section class="lab-manufacturing-process" style="margin:16px 0">'+
+    '<div style="padding:15px 17px;border-radius:12px;background:#f8f5ef;border:1px solid #e9dfcf;margin-bottom:12px"><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8b7355;font-weight:700;margin-bottom:5px">Procedimento técnico</div><h3 style="margin:0;color:#44382e">'+esc(title)+'</h3><p class="lab-muted" style="margin:6px 0 0">Sequência de fabricação organizada por etapas, com orientações e resultado esperado.</p></div>'+
+    sections.map(section=>{
+      const number=(section.title.match(/^Etapa\s+(\d+)/i)||[])[1]||"•";
+      return '<section style="border:1px solid #e9e3da;border-radius:12px;padding:14px 16px;margin:10px 0;background:#fff"><div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 7px;border-radius:50%;background:#f3e9dc;color:#755a3a;font-weight:700;font-size:13px">'+number+'</span><h4 style="margin:0;color:#4d4034">'+esc(section.title)+'</h4></div><div style="line-height:1.65;color:#514a43">'+renderLines(section.lines)+'</div></section>';
+    }).join("")+
+    '</section>';
+}
+
 export async function initLaboratorioPesquisa({supabase,userId,show}) {
   const state={materials:[],experiments:[],references:[],lots:[],formulations:[],studies:[],quality:[],methods:[]};
   const reloadProcessMethods=async()=>{
@@ -175,7 +206,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     content.innerHTML='<div class="lab-grid"><div class="lab-stat"><small>Tipo</small><strong>'+esc(f.formulation_type||"—")+'</strong></div><div class="lab-stat"><small>Lote-alvo</small><strong>'+esc(f.target_batch_quantity==null?"—":numberBR(f.target_batch_quantity)+" "+(f.target_batch_unit||""))+'</strong></div><div class="lab-stat"><small>Situação</small><strong>'+esc(statusLabels[f.status]||f.status||"—")+'</strong></div></div>'+
       '<div class="lab-detail"><strong>Imagem da embalagem</strong>'+(f.packaging_image_path?'<p><img data-formula-package-preview alt="Embalagem da formulação" style="max-width:180px;max-height:220px;object-fit:contain;border-radius:10px"></p>':'<p class="lab-muted">Nenhuma imagem enviada ainda.</p>')+'<div class="lab-field"><label>Enviar / substituir foto da embalagem</label><input type="file" accept="image/*" data-formula-package-upload="'+esc(f.id)+'"><small class="lab-muted">Imagem privada do laboratório · máximo 8 MB. Será reutilizada no experimento derivado.</small></div></div>'+'<p><strong>Objetivo:</strong> '+esc(f.objective||"Não informado")+'</p>'+
       '<h4>Composição cadastrada</h4><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>#</th><th>Ingrediente</th><th>Quantidade</th><th>Percentual</th><th>Fase</th><th>Função</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="lab-empty">Nenhum ingrediente cadastrado.</td></tr>')+'</tbody></table></div>'+
-      '<p><strong>Método:</strong> '+esc(f.method||"Não informado")+'</p><p><strong>Processo de fabricação:</strong><br>'+esc(f.process_description||"Não informado")+'</p>'+
+      '<p><strong>Método:</strong> '+esc(f.method||"Não informado")+'</p>'+(f.code==="FORM-MANTEIGA-CUPUACU-LARANJA-20261221"&&Number(f.version)===5?renderManufacturingProcess(f.process_description):'<div class="lab-detail"><strong>Processo de fabricação:</strong><p style="white-space:pre-line">'+esc(f.process_description||"Não informado")+'</p></div>')+
       '<p><strong>Embalagem:</strong> '+esc(f.packaging||"Não informada")+'</p>'+
       '<p><strong>Notas:</strong> '+esc(f.notes||"Nenhuma")+'</p>'+
       '<div class="lab-actions"><button type="button" class="btn-p btn-p-dourado" data-formula-create-experiment="'+esc(f.id)+'">Transformar fórmula em experimento</button></div>'+
