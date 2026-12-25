@@ -286,7 +286,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     $("[data-conversion-ingredients]",form).innerHTML=rows;
     ingredients.forEach((item,index)=>{const row=$('[data-conversion-row="'+index+'"]',form);if(item.raw_material_id&&materials.some(m=>m.id===item.raw_material_id))$("[data-conversion-stock]",row).value=item.raw_material_id;});
     const initialScale=Number(form.elements.namedItem("scale")?.value||1);
-    if(initialScale!==1)$("[data-conversion-row]",form).forEach(row=>$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*initialScale).toFixed(6).replace(/\.?0+$/, ""));
+    if(initialScale!==1)$$("[data-conversion-row]",form).forEach(row=>$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*initialScale).toFixed(6).replace(/\.?0+$/, ""));
     const lotPlanPreview=$("[data-lot-plan-preview]",form),lotTotalField=form.elements.namedItem("lot_total_preview");
     const baseBatchQuantity=Number(formulation.target_batch_quantity||0),baseBatchUnit=String(formulation.target_batch_unit||"").toLowerCase();
     const unitFactors={mg:{group:"mass",factor:0.001},g:{group:"mass",factor:1},kg:{group:"mass",factor:1000},ml:{group:"volume",factor:1},l:{group:"volume",factor:1000}};
@@ -300,7 +300,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       const mixedUnits=new Set(ingredients.map(x=>String(x.unit||"").toLowerCase()).filter(x=>x&&x!=="%"));
       const mixedWarning=(mixedUnits.has("g")||mixedUnits.has("kg"))&&(mixedUnits.has("ml")||mixedUnits.has("l"))?" Atenção: a composição mistura massa e volume; o rendimento informado é nominal e não será validado pela soma g/mL. Nenhuma conversão será presumida.":"";
       if(lotPlanPreview)lotPlanPreview.textContent=units+" unidade(s) × "+numberBR(net)+" "+(formulation.target_batch_unit||"")+" = "+numberBR(totalInBase)+" "+(formulation.target_batch_unit||"")+" no lote único · rendimento-base da fórmula: "+numberBR(baseBatchQuantity)+" "+(formulation.target_batch_unit||"")+" · fator de escala: "+numberBR(scale)+"."+mixedWarning;
-      $("[data-conversion-row]",form).forEach(row=>{$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*scale).toFixed(6).replace(/\.?0+$/,"");updateAvailability(row);});syncDerivedQuantities();return true;
+      $$("[data-conversion-row]",form).forEach(row=>{$("[data-conversion-quantity]",row).value=(Number(row.dataset.baseQuantity)*scale).toFixed(6).replace(/\.?0+$/,"");updateAvailability(row);});syncDerivedQuantities();return true;
     }
     form.elements.namedItem("lot_units")?.addEventListener("input",updateLotPlan);form.elements.namedItem("unit_net_content")?.addEventListener("input",updateLotPlan);updateLotPlan();
     const solventRows=ingredients.filter(x=>/solvente|veículo|veiculo/i.test((x.phase||"")+" "+(x.function||"")));
@@ -329,7 +329,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     }
     function conversionValidation(){
       const totals=new Map();const snapshot=[];let issues=[];
-      $("[data-conversion-row]",form).forEach(row=>{
+      $$("[data-conversion-row]",form).forEach(row=>{
         const index=Number(row.dataset.conversionRow),source=ingredients[index],id=$("[data-conversion-stock]",row).value,material=stockFor(id);
         const quantity=Number($("[data-conversion-quantity]",row).value),unit=conversionUnit(row);
         if(!material){issues.push("Vincule "+source.ingredient_name_snapshot+" a um item do estoque.");return;}
@@ -356,7 +356,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       if(developmentPlan.process?.type==="anhydrous_maturation")return;
       let volumeMl=0,massG=0;let hasVolume=false,hasMass=false;
       const solventNames=[];
-      $$("[data-conversion-row]",form).forEach(row=>{
+      $$$("[data-conversion-row]",form).forEach(row=>{
         const index=Number(row.dataset.conversionRow),source=ingredients[index],unit=conversionUnit(row).toLowerCase(),quantity=Number($("[data-conversion-quantity]",row).value||0);
         const isSolvent=/solvente|veículo|veiculo/i.test((source.phase||"")+" "+(source.function||""));
         if(isSolvent){solventNames.push(source.ingredient_name_snapshot);if(unit==="ml"||unit==="l"){volumeMl+=quantity*(unit==="l"?1000:1);hasVolume=true;}}
