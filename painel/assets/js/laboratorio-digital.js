@@ -322,7 +322,7 @@ async function renderExperiments() {
       const {data,error}=await supabase.storage.from("laboratorio-digital").createSignedUrl(e.packaging_image_path,3600);
       if(!error&&data?.signedUrl) packaging='<a href="'+safe(data.signedUrl)+'" target="_blank" rel="noopener" title="Ampliar imagem da embalagem"><img src="'+safe(data.signedUrl)+'" alt="Embalagem do experimento '+safe(e.code)+'" style="width:58px;height:58px;object-fit:contain;border:1px solid #e4e3dc;border-radius:8px;background:#fff;padding:3px"></a>';
     }
-    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(isAromatizer(e)&&!e.filtration_at?"Em maturação — aguardando registro":e.formulation_development_plan?.process?.type==="anhydrous_maturation"?"Em maturação":e.filtration_at?experimentProcess(e).title+" registrado":(labelStatus[e.status]||e.status))+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button></td></tr>';
+    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(isAromatizer(e)&&!e.filtration_at?"Em maturação — aguardando registro":e.formulation_development_plan?.process?.type==="anhydrous_maturation"?"Em maturação":e.filtration_at?experimentProcess(e).title+" registrado":(labelStatus[e.status]||e.status))+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button> · <button type="button" data-delete-experiment="'+safe(e.id)+'" style="color:#a33131;border:1px solid #d9a5a5;background:#fff7f7">Excluir</button></td></tr>';
   }));
   $("[data-experiments]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="lab-empty">Nenhum experimento cadastrado. Crie o primeiro acima.</td></tr>';
 }
@@ -387,7 +387,53 @@ function renderRecent() {
   }).join("");
   $$("[data-recent-open]",target).forEach(button=>button.addEventListener("click",()=>{switchTab("experimentos");openExperimentFromList(button.dataset.recentOpen);}));
 }
+function getExperimentDeleteDialog() {
+  let dialog = $("#delete-experiment-dialog");
+  if (dialog) return dialog;
+  dialog = document.createElement("dialog");
+  dialog.id = "delete-experiment-dialog";
+  dialog.setAttribute("aria-labelledby", "delete-experiment-title");
+  dialog.style.cssText = "width:min(560px,calc(100% - 28px));max-width:560px;border:1px solid #e4d8d0;border-radius:16px;padding:0;box-shadow:0 18px 60px rgba(0,0,0,.25)";
+  dialog.innerHTML = '<div style="padding:22px 22px 18px"><div style="display:flex;gap:12px;align-items:flex-start"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;height:38px;border-radius:50%;background:#fff0f0;color:#a33131;font-size:21px">!</span><div><h2 id="delete-experiment-title" style="margin:0 0 8px;font-size:20px;color:#44382e">Confirmar exclusão do experimento</h2><p data-delete-experiment-name style="margin:0;color:#514a43;font-weight:600"></p></div></div><div style="margin:18px 0;padding:14px 15px;border-radius:10px;background:#faf6f1;color:#5c5147;line-height:1.55"><p style="margin:0 0 8px">Esta ação é definitiva. Serão removidos o experimento, suas etapas, avaliações, diário, eventos, controles de qualidade e vínculos técnicos.</p><p style="margin:0 0 8px"><strong>Estoque:</strong> os materiais consumidos e os saldos dos lotes rastreados serão devolvidos automaticamente antes da exclusão.</p><p style="margin:0"><strong>Rastreabilidade:</strong> registros de produção vinculados serão preservados, mas ficarão sem vínculo com este experimento. Registros de cálculos também serão preservados sem o vínculo.</p></div><p style="margin:0 0 18px;color:#8a302d;font-size:13px">Só confirme se este experimento realmente não deve continuar no Laboratório Digital.</p><div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap"><button type="button" data-delete-cancel style="padding:10px 16px;border:1px solid #d8d0c8;border-radius:8px;background:#fff;color:#514a43">Cancelar</button><button type="button" data-delete-confirm style="padding:10px 16px;border:1px solid #a33131;border-radius:8px;background:#a33131;color:#fff;font-weight:700">Sim, excluir experimento</button></div></div>';
+  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+  document.body.appendChild(dialog);
+  return dialog;
+}
+async function confirmDeleteExperiment(id) {
+  const experiment = state.experiments.find(item => item.id === id);
+  if (!experiment) return;
+  const dialog = getExperimentDeleteDialog();
+  dialog.querySelector("[data-delete-experiment-name]").textContent = experiment.code + " — " + experiment.title;
+  const cancel = dialog.querySelector("[data-delete-cancel]");
+  const confirm = dialog.querySelector("[data-delete-confirm]");
+  cancel.onclick = () => dialog.close();
+  confirm.disabled = false;
+  confirm.textContent = "Sim, excluir experimento";
+  confirm.onclick = async () => {
+    confirm.disabled = true;
+    confirm.textContent = "Excluindo e restaurando estoque…";
+    try {
+      const { data, error } = await supabase.rpc("lab_delete_experiment_restore_stock", { p_experiment_id: id });
+      if (error) throw error;
+      dialog.close();
+      if (state.selected?.id === id) {
+        state.selected = null;
+        const detail = $("[data-experiment-detail]");
+        if (detail) detail.innerHTML = '<div class="lab-empty">O experimento foi excluído. Selecione outro registro para abrir a ficha.</div>';
+      }
+      await Promise.all([loadExperiments(), loadMaterials(), loadStockMovements(), loadDashboard()]);
+      show("Experimento " + (data?.code || experiment.code) + " excluído. Estoque restaurado: " + Number(data?.materials_restored || 0) + " matéria(s)-prima(s) e " + Number(data?.lots_restored || 0) + " lote(s).");
+    } catch (error) {
+      show("Não foi possível excluir o experimento. Nenhuma alteração foi confirmada: " + error.message, "erro");
+      confirm.disabled = false;
+      confirm.textContent = "Tentar novamente";
+    }
+  };
+  dialog.showModal();
+}
 $("[data-experiments]").addEventListener("click", event => {
+  const remove = event.target.closest("[data-delete-experiment]");
+  if (remove) { confirmDeleteExperiment(remove.dataset.deleteExperiment); return; }
   const edit = event.target.closest("[data-edit-experiment]");
   if (edit) { beginExperimentEdit(edit.dataset.editExperiment); return; }
   const button = event.target.closest("[data-open-experiment]");
