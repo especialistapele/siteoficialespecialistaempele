@@ -169,7 +169,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
   };
   async function renderFormulations(){
     const categoryFilter=$("#formulation-category-filter")?.value||"";
-    const visibleFormulations=state.formulations.filter(x=>!categoryFilter||x.category===categoryFilter);
+    const visibleFormulations=state.formulations.filter(x=>!categoryFilter||(categoryFilter==="__unclassified__"?!x.category:x.category===categoryFilter));
     const rows=await Promise.all(visibleFormulations.map(async x=>{
       let image="";
       if(x.packaging_image_path){
@@ -179,7 +179,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         }catch(error){console.warn("Não foi possível carregar a imagem da embalagem:",error);}
       }
       const packagingCell=image||'<span class="lab-muted">Sem foto</span>';
-      return '<tr><td>'+packagingCell+'</td><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td><span class="lab-chip">'+esc(LAB_CATEGORY_LABELS[x.category]||"Não classificada")+'</span></td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status==="in_review"?"Desenvolvimento / Em avaliação":x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button> <button type="button" data-formula-delete="'+esc(x.id)+'" class="btn-p btn-p-perigo">Excluir</button></td></tr>';
+      return '<tr><td>'+packagingCell+'</td><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td><select data-formula-category="'+esc(x.id)+'" aria-label="Categoria da fórmula"><option value="">Classificar…</option>'+Object.entries(LAB_CATEGORY_LABELS).map(([value,label])=>'<option value="'+value+'" '+(x.category===value?'selected':'')+'>'+label+'</option>').join("")+'</select></td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status==="in_review"?"Desenvolvimento / Em avaliação":x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button> <button type="button" data-formula-delete="'+esc(x.id)+'" class="btn-p btn-p-perigo">Excluir</button></td></tr>';
     }));
     $("[data-formulations]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="8" class="lab-empty">Nenhuma formulação encontrada nesta categoria.</td></tr>';
     const list=$("[data-formulations]");
@@ -509,7 +509,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     f.reset();await reloadFormulations();notify(show,"Formulação "+code+" v1 cadastrada.");
   });
   $("[data-formulations]").closest(".lab-card").addEventListener("change",async ev=>{
-    const upload=ev.target.closest("[data-formula-package-upload]");if(!upload)return;
+    const category=ev.target.closest("[data-formula-category]");if(category){const {error}=await supabase.from("lab_formulations").update({category:category.value||null}).eq("id",category.dataset.formulaCategory);if(error){notify(show,"Não foi possível classificar a fórmula: "+error.message,"erro");return;}await reloadFormulations();notify(show,"Categoria da formulação atualizada.");return;}const upload=ev.target.closest("[data-formula-package-upload]");if(!upload)return;
     const file=upload.files?.[0];if(!file)return;upload.disabled=true;
     try{await uploadPackagingImage(upload.dataset.formulaPackageUpload,file);await reloadFormulations();await openFormulation(upload.dataset.formulaPackageUpload);notify(show,"Imagem da embalagem salva e vinculada à formulação.");}
     catch(error){notify(show,"Não foi possível enviar a imagem: "+error.message,"erro");}
