@@ -318,14 +318,14 @@ async function loadExperiments() {
 }
 async function renderExperiments() {
   const categoryFilter=$("#experiment-category-filter")?.value||"";
-  const visibleExperiments=state.experiments.filter(e=>!categoryFilter||e.category===categoryFilter);
+  const visibleExperiments=state.experiments.filter(e=>!categoryFilter||(categoryFilter==="__unclassified__"?!e.category:e.category===categoryFilter));
   const rows=await Promise.all(visibleExperiments.map(async e=>{
     let packaging="—";
     if(e.packaging_image_path){
       const {data,error}=await supabase.storage.from("laboratorio-digital").createSignedUrl(e.packaging_image_path,3600);
       if(!error&&data?.signedUrl) packaging='<a href="'+safe(data.signedUrl)+'" target="_blank" rel="noopener" title="Ampliar imagem da embalagem"><img src="'+safe(data.signedUrl)+'" alt="Embalagem do experimento '+safe(e.code)+'" style="width:58px;height:58px;object-fit:contain;border:1px solid #e4e3dc;border-radius:8px;background:#fff;padding:3px"></a>';
     }
-    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td><span class="lab-chip">'+safe(LAB_CATEGORY_LABELS[e.category]||"Não classificada")+'</span></td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(isAromatizer(e)&&!e.filtration_at?"Em maturação — aguardando registro":e.formulation_development_plan?.process?.type==="anhydrous_maturation"?"Em maturação":e.filtration_at?experimentProcess(e).title+" registrado":(labelStatus[e.status]||e.status))+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button> · <button type="button" data-delete-experiment="'+safe(e.id)+'" style="color:#a33131;border:1px solid #d9a5a5;background:#fff7f7">Excluir</button></td></tr>';
+    return '<tr><td>'+packaging+'</td><td><strong>'+safe(e.code)+'</strong></td><td>'+safe(e.title)+'</td><td><select data-experiment-category="'+safe(e.id)+'" aria-label="Categoria do experimento"><option value="">Classificar…</option>'+Object.entries(LAB_CATEGORY_LABELS).map(([value,label])=>'<option value="'+value+'" '+(e.category===value?'selected':'')+'>'+label+'</option>').join("")+'</select></td><td>'+safe(e.extraction_method||"—")+'</td><td><span class="lab-chip">'+safe(isAromatizer(e)&&!e.filtration_at?"Em maturação — aguardando registro":e.formulation_development_plan?.process?.type==="anhydrous_maturation"?"Em maturação":e.filtration_at?experimentProcess(e).title+" registrado":(labelStatus[e.status]||e.status))+'</span></td><td>'+fmtDate(e.created_at)+'</td><td><button type="button" data-open-experiment="'+safe(e.id)+'">Abrir ficha</button> · <button type="button" data-edit-experiment="'+safe(e.id)+'">Editar</button> · <button type="button" data-delete-experiment="'+safe(e.id)+'" style="color:#a33131;border:1px solid #d9a5a5;background:#fff7f7">Excluir</button></td></tr>';
   }));
   $("[data-experiments]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="8" class="lab-empty">Nenhum experimento cadastrado nesta categoria.</td></tr>';
 }
@@ -723,6 +723,7 @@ function collectExperimentMaterials() {
 updateExperimentProcessPreview();
 $("#exp-packaging-image").addEventListener("change",event=>{const file=event.target.files?.[0],preview=$("#exp-packaging-preview");if(!file){preview.textContent="Nenhuma imagem selecionada.";return;}if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>12*1024*1024){event.target.value="";preview.textContent="Arquivo inválido. Use JPG, PNG ou WebP de até 12 MB.";return show("A imagem deve ser JPG, PNG ou WebP e ter no máximo 12 MB.","erro");}preview.textContent="Imagem selecionada: "+file.name;});
 $("#experiment-category-filter")?.addEventListener("change",renderExperiments);
+$("[data-experiments]").addEventListener("change",async ev=>{const select=ev.target.closest("[data-experiment-category]");if(!select)return;const {error}=await supabase.from("lab_experiments").update({category:select.value||null}).eq("id",select.dataset.experimentCategory);if(error){show("Não foi possível classificar o experimento: "+error.message,"erro");return;}await loadExperiments();show("Categoria do experimento atualizada.");});
 $("#form-experiment").addEventListener("submit",event=>{
   event.preventDefault();
   let materials;
