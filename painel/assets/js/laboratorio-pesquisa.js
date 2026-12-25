@@ -329,7 +329,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     }
     function conversionValidation(){
       const totals=new Map();const snapshot=[];let issues=[];
-      $("#formulation-experiment-form [data-conversion-row]").forEach(row=>{
+      $("[data-conversion-row]",form).forEach(row=>{
         const index=Number(row.dataset.conversionRow),source=ingredients[index],id=$("[data-conversion-stock]",row).value,material=stockFor(id);
         const quantity=Number($("[data-conversion-quantity]",row).value),unit=conversionUnit(row);
         if(!material){issues.push("Vincule "+source.ingredient_name_snapshot+" a um item do estoque.");return;}
