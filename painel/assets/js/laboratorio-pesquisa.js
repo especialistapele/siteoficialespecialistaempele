@@ -356,7 +356,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       if(developmentPlan.process?.type==="anhydrous_maturation")return;
       let volumeMl=0,massG=0;let hasVolume=false,hasMass=false;
       const solventNames=[];
-      $$$("[data-conversion-row]",form).forEach(row=>{
+      $$("[data-conversion-row]",form).forEach(row=>{
         const index=Number(row.dataset.conversionRow),source=ingredients[index],unit=conversionUnit(row).toLowerCase(),quantity=Number($("[data-conversion-quantity]",row).value||0);
         const isSolvent=/solvente|veículo|veiculo/i.test((source.phase||"")+" "+(source.function||""));
         if(isSolvent){solventNames.push(source.ingredient_name_snapshot);if(unit==="ml"||unit==="l"){volumeMl+=quantity*(unit==="l"?1000:1);hasVolume=true;}}
