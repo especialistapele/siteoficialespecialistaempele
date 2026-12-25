@@ -283,7 +283,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       set("olfactory_days",olfactoryDays.join(", "));
       set("alert_days",3);
       const startLabel=form.elements.namedItem("start")?.closest(".lab-field")?.querySelector("label");if(startLabel)startLabel.textContent="Início do experimento / maturação";
-      const durationLabel=form.elements.namedItem("maceration_days")?.closest(".lab-field")?.querySelector("label");if(durationLabel)durationLabel.textContent="Prazo para o primeiro registro após maturação (dias)";
+      const durationLabel=form.elements.namedItem("maceration_days")?.closest(".lab-field")?.querySelector("label");if(durationLabel)durationLabel.textContent="Período de maturação até a 1ª análise olfativa (dias)";
       const restInput=form.elements.namedItem("rest_days");if(restInput){restInput.required=false;const restField=restInput.closest(".lab-field");if(restField)restField.hidden=true;}
       const methodSelect=form.elements.namedItem("method");
       if(methodSelect&&!Array.from(methodSelect.options).some(option=>option.value===(maturationWorkflow.method||"Maturação"))){const option=document.createElement("option");option.value=maturationWorkflow.method||"Maturação";option.textContent=maturationWorkflow.method||"Maturação";methodSelect.appendChild(option);}
@@ -319,7 +319,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       if(durationLabel)durationLabel.textContent=isMaturation?"Prazo para o primeiro registro após maturação (dias)":"Maceração até filtragem (dias)";
       if(restField)restField.hidden=isMaturation;
       if(restInput){restInput.required=!isMaturation;if(isMaturation)restInput.value="0";}
-      if(olfactoryLabel)olfactoryLabel.textContent=isMaturation?"Dias das análises olfativas após o primeiro registro":"Análises olfativas (dias após filtragem)";
+      if(olfactoryLabel)olfactoryLabel.textContent=isMaturation?"Dias das análises olfativas após a 1ª análise":"Análises olfativas (dias após filtragem)";
       if(conditionsLabel)conditionsLabel.textContent=isMaturation?"Etapas e observações da maturação":"Condições de maceração / processo";
     };
     const stockOptions='<option value="">Selecione o item correspondente…</option>'+materials.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+(m.botanical_name?" — "+esc(m.botanical_name):"")+' · '+esc(m.stock_unit)+'</option>').join("");
