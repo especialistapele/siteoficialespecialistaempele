@@ -8,6 +8,7 @@ const expiryText = lot => lot.expiry_indefinite ? "Prazo indeterminado" : lot.ex
 const numberBR = v => v == null || v === "" ? "—" : Number(v).toLocaleString("pt-BR",{maximumFractionDigits:4});
 const opts = (rows, label) => '<option value="">Selecione…</option>' + rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(label(x))+'</option>').join("");
 const formData = form => Object.fromEntries(new FormData(form).entries());
+const LAB_CATEGORY_LABELS = {aromas:"Aromas",manteigas:"Manteigas",oleos_massagem:"Óleos de massagem",extratos:"Extratos",balms:"Balms",desodorantes:"Desodorantes",velas:"Velas",outros:"Outros"};
 const val = (form, name) => String(form.elements[name]?.value ?? "").trim();
 const notify = (show, msg, type) => show(msg, type || "sucesso");
 
@@ -167,7 +168,9 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     renderFormulations();
   };
   async function renderFormulations(){
-    const rows=await Promise.all(state.formulations.map(async x=>{
+    const categoryFilter=$("#formulation-category-filter")?.value||"";
+    const visibleFormulations=state.formulations.filter(x=>!categoryFilter||x.category===categoryFilter);
+    const rows=await Promise.all(visibleFormulations.map(async x=>{
       let image="";
       if(x.packaging_image_path){
         try{
@@ -176,9 +179,9 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         }catch(error){console.warn("Não foi possível carregar a imagem da embalagem:",error);}
       }
       const packagingCell=image||'<span class="lab-muted">Sem foto</span>';
-      return '<tr><td>'+packagingCell+'</td><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status==="in_review"?"Desenvolvimento / Em avaliação":x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button> <button type="button" data-formula-delete="'+esc(x.id)+'" class="btn-p btn-p-perigo">Excluir</button></td></tr>';
+      return '<tr><td>'+packagingCell+'</td><td><strong>'+esc(x.code)+'</strong></td><td>'+esc(x.name)+'</td><td><span class="lab-chip">'+esc(LAB_CATEGORY_LABELS[x.category]||"Não classificada")+'</span></td><td>v'+x.version+'</td><td>'+esc(x.formulation_type||"—")+'</td><td><span class="lab-chip">'+esc(x.status==="in_review"?"Desenvolvimento / Em avaliação":x.status)+'</span></td><td><button type="button" data-formula-open="'+esc(x.id)+'">Abrir fórmula</button> <button type="button" data-formula-pdf="'+esc(x.id)+'">PDF</button> <button type="button" data-formula-version="'+esc(x.id)+'">Criar nova versão</button> <button type="button" data-formula-delete="'+esc(x.id)+'" class="btn-p btn-p-perigo">Excluir</button></td></tr>';
     }));
-    $("[data-formulations]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="lab-empty">Nenhuma formulação cadastrada.</td></tr>';
+    $("[data-formulations]").innerHTML=rows.length?rows.join(""):'<tr><td colspan="8" class="lab-empty">Nenhuma formulação encontrada nesta categoria.</td></tr>';
     const list=$("[data-formulations]");
     if(!list.closest(".lab-card").querySelector("[data-formula-viewer]"))list.closest(".lab-card").insertAdjacentHTML("beforeend",'<section data-formula-viewer class="lab-detail" hidden aria-live="polite" style="margin-top:18px"><div class="lab-actions" style="justify-content:space-between;align-items:center"><h3 data-formula-viewer-title style="margin:0">Detalhes da fórmula</h3><button type="button" data-formula-close>Fechar</button></div><div data-formula-viewer-content></div></section>');
   }
@@ -470,7 +473,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         status:"macerating",formulation_id:formulation.id,formulation_version:formulation.version,
         formulation_batch_id:sourceBatch?.id||null,
         formulation_development_plan:developmentPlan,
-        formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,method:usesConfiguredMaturation?(maturationWorkflow.method||"Maturação"):(val(form,"method")||formulation.method||null),packaging:formulation.packaging,packaging_image_path:formulation.packaging_image_path||null,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),batch_plan:{units:Number(val(form,"lot_units")),unit_net_content:Number(val(form,"unit_net_content")),unit_net_unit:formulation.target_batch_unit||"g",total_quantity:Number(val(form,"lot_units"))*Number(val(form,"unit_net_content")),total_unit:formulation.target_batch_unit||"g",formula_base_quantity:Number(formulation.target_batch_quantity),formula_base_unit:formulation.target_batch_unit||"g",scale_factor:Number(val(form,"scale")),single_experiment:true,packaging_stage:"pending"},ingredients:validation.snapshot,development_plan:developmentPlan,batch:developmentPlan.batch},
+        category:formulation.category||null,formulation_snapshot:{code:formulation.code,name:formulation.name,version:formulation.version,category:formulation.category||null,formulation_type:formulation.formulation_type,objective:formulation.objective,process_description:formulation.process_description,method:usesConfiguredMaturation?(maturationWorkflow.method||"Maturação"):(val(form,"method")||formulation.method||null),packaging:formulation.packaging,packaging_image_path:formulation.packaging_image_path||null,notes:formulation.notes,target_batch_quantity:formulation.target_batch_quantity,target_batch_unit:formulation.target_batch_unit,scale_factor:Number(val(form,"scale")||1),batch_plan:{units:Number(val(form,"lot_units")),unit_net_content:Number(val(form,"unit_net_content")),unit_net_unit:formulation.target_batch_unit||"g",total_quantity:Number(val(form,"lot_units"))*Number(val(form,"unit_net_content")),total_unit:formulation.target_batch_unit||"g",formula_base_quantity:Number(formulation.target_batch_quantity),formula_base_unit:formulation.target_batch_unit||"g",scale_factor:Number(val(form,"scale")),single_experiment:true,packaging_stage:"pending"},ingredients:validation.snapshot,development_plan:developmentPlan,batch:developmentPlan.batch},
         packaging_image_path:formulation.packaging_image_path||null
       };
       const submit=ev.submitter; if(submit){submit.disabled=true;submit.textContent="Registrando experimento…";}
@@ -490,6 +493,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
      dialog.showModal();
   }
 
+  $("#formulation-category-filter")?.addEventListener("change",renderFormulations);
   $("#form-formulation").addEventListener("submit",async ev=>{
     ev.preventDefault();const f=ev.currentTarget;if(val(f,"method")==="__other__")return notify(show,"Use “＋ Adicionar método” para cadastrar e selecionar um novo método.","erro");const code=val(f,"code")||"FORM-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+Math.random().toString(36).slice(2,5).toUpperCase();
     const lines=val(f,"ingredients").split("\n").map(x=>x.trim()).filter(Boolean).map((line,i)=>{const p=line.split("|").map(x=>x.trim());return {ingredient_name_snapshot:p[0]||"Ingrediente",percentage:Number(p[1]||0),phase:p[2]||null,function:p[3]||null,sort_order:i};});
@@ -497,7 +501,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     if(lines.some(x=>!Number.isFinite(x.percentage)||x.percentage<0||x.percentage>100))return notify(show,"Confira os percentuais dos ingredientes (0 a 100).","erro");
     const total=lines.reduce((s,x)=>s+x.percentage,0);
     if(Math.abs(total-100)>0.01&&!confirm("A soma da fórmula está em "+numberBR(total)+"%. Deseja salvar mesmo assim?"))return;
-    const {data,error}=await supabase.from("lab_formulations").insert({code,name:val(f,"name"),method:val(f,"method")||null,objective:val(f,"objective")||null,formulation_type:val(f,"formulation_type")||null,target_batch_quantity:val(f,"batch_quantity")?Number(val(f,"batch_quantity")):null,target_batch_unit:val(f,"batch_unit"),process_description:val(f,"process_description")||null,packaging:val(f,"packaging")||null,notes:val(f,"notes")||null,created_by:userId}).select().single();
+    const {data,error}=await supabase.from("lab_formulations").insert({code,name:val(f,"name"),method:val(f,"method")||null,objective:val(f,"objective")||null,formulation_type:val(f,"formulation_type")||null,category:val(f,"category")||null,target_batch_quantity:val(f,"batch_quantity")?Number(val(f,"batch_quantity")):null,target_batch_unit:val(f,"batch_unit"),process_description:val(f,"process_description")||null,packaging:val(f,"packaging")||null,notes:val(f,"notes")||null,created_by:userId}).select().single();
     if(error)return notify(show,"Não foi possível criar a formulação: "+error.message,"erro");
     const {error:ingError}=await supabase.from("lab_formulation_ingredients").insert(lines.map(x=>({...x,formulation_id:data.id,unit:"%",created_at:new Date().toISOString()})));
     if(ingError)return notify(show,"Formulação criada, mas houve falha ao salvar ingredientes: "+ingError.message,"erro");
