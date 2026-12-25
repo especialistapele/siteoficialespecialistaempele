@@ -315,6 +315,16 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     if(plantRows.length&&volumeRows.length)set("ratio","1:"+numberBR(volumeRows.reduce((sum,x)=>sum+toMl(x),0)/Math.max(0.000001,plantRows.reduce((sum,x)=>sum+toG(x),0))));
     function stockFor(id){return materials.find(x=>x.id===id);}
     function conversionUnit(row){const node=$("[data-conversion-unit]",row);return node.tagName==="SELECT"?node.value:node.textContent.trim();}
+    // Densidades de referência a 20 °C (g/mL). Óleo de amêndoas doces refinado: faixa técnica 0,911–0,920; referência operacional 0,915 g/mL.
+    function materialConversion(quantity,fromUnit,toUnit,material){
+      const from=String(fromUnit||"").toLowerCase(),to=String(toUnit||"").toLowerCase();
+      if(from===to)return {quantity:Number(quantity),converted:false};
+      const name=String(material?.name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+      const almondOil=/amendoas doces/.test(name)&&/oleo vegetal|oleo de amendoas|oleo de amendoa/.test(name);
+      if(almondOil&&from==="g"&&to==="ml")return {quantity:Number(quantity)/0.915,converted:true,density:0.915,label:"densidade de referência 0,915 g/mL (20 °C)"};
+      if(almondOil&&from==="ml"&&to==="g")return {quantity:Number(quantity)*0.915,converted:true,density:0.915,label:"densidade de referência 0,915 g/mL (20 °C)"};
+      return null;
+    }
     function updateAvailability(row){
       const id=$("[data-conversion-stock]",row).value,material=stockFor(id);
       const unit=conversionUnit(row);
@@ -324,9 +334,11 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       const validLots=materialLots.filter(l=>l.status==="available"&&Number(l.quantity_available||0)>0&&(!l.expires_at||l.expires_at>=new Date().toISOString().slice(0,10)));
       const lotBalance=validLots.reduce((sum,l)=>sum+Number(l.quantity_available||0),0);
       const available=materialLots.length?lotBalance:Number(material.stock_quantity||0);
-      const unitMatches=String(unit).toLowerCase()===String(material.stock_unit).toLowerCase();
+      const stockQty=materialConversion(qty,unit,material.stock_unit,material);
+      const unitMatches=String(unit).toLowerCase()===String(material.stock_unit).toLowerCase()||Boolean(stockQty);
+      const required=stockQty?stockQty.quantity:qty;
       const exp=material.expires_at&&!material.expiry_indefinite&&material.expires_at<new Date().toISOString().slice(0,10);
-      $("[data-conversion-availability]",row).textContent="Disponível: "+numberBR(available)+" "+material.stock_unit+(materialLots.length?" em "+validLots.length+" lote(s) válidos · FEFO":" · saldo geral")+(unitMatches?"":" · UNIDADE INCOMPATÍVEL")+(exp?" · MATÉRIA-PRIMA VENCIDA":"")+(qty>available?" · SALDO INSUFICIENTE":"");
+      $("[data-conversion-availability]",row).textContent="Disponível: "+numberBR(available)+" "+material.stock_unit+(materialLots.length?" em "+validLots.length+" lote(s) válidos · FEFO":" · saldo geral")+(stockQty?.converted?" · baixa convertida: "+numberBR(required)+" "+material.stock_unit+" ("+stockQty.label+")":unitMatches?"":" · UNIDADE INCOMPATÍVEL")+(exp?" · MATÉRIA-PRIMA VENCIDA":"")+(required>available?" · SALDO INSUFICIENTE":"");
     }
     function conversionValidation(){
       const totals=new Map();const snapshot=[];let issues=[];
@@ -335,10 +347,12 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
         const quantity=Number($("[data-conversion-quantity]",row).value),unit=conversionUnit(row);
         if(!material){issues.push("Vincule "+source.ingredient_name_snapshot+" a um item do estoque.");return;}
         if(!Number.isFinite(quantity)||quantity<=0){issues.push("Informe uma quantidade positiva para "+source.ingredient_name_snapshot+".");return;}
-        if(String(unit).toLowerCase()!==String(material.stock_unit).toLowerCase()){issues.push("A unidade de "+source.ingredient_name_snapshot+" ("+unit+") não corresponde à unidade de estoque de "+material.name+" ("+material.stock_unit+").");return;}
+        const stockConversion=materialConversion(quantity,unit,material.stock_unit,material);
+        if(String(unit).toLowerCase()!==String(material.stock_unit).toLowerCase()&&!stockConversion){issues.push("A unidade de "+source.ingredient_name_snapshot+" ("+unit+") não corresponde à unidade de estoque de "+material.name+" ("+material.stock_unit+"). Não há fator de conversão cadastrado para esta matéria-prima.");return;}
+        const stockQuantity=stockConversion?stockConversion.quantity:quantity;
         const current=totals.get(id)||{raw_material_id:id,quantity:0,unit:material.stock_unit,is_primary:totals.size===0,material};
-        current.quantity+=quantity;totals.set(id,current);
-        snapshot.push({formulation_ingredient_id:source.id,ingredient_name:source.ingredient_name_snapshot,phase:source.phase||null,function:source.function||null,formula_quantity:source.quantity,formula_unit:source.unit,percentage:source.percentage,execution_quantity:quantity,execution_unit:unit,raw_material_id:id,stock_item_name:material.name});
+        current.quantity+=stockQuantity;totals.set(id,current);
+        snapshot.push({formulation_ingredient_id:source.id,ingredient_name:source.ingredient_name_snapshot,phase:source.phase||null,function:source.function||null,formula_quantity:source.quantity,formula_unit:source.unit,percentage:source.percentage,execution_quantity:stockQuantity,execution_unit:material.stock_unit,formula_execution_quantity:quantity,formula_execution_unit:unit,conversion_factor:stockConversion?.converted?{type:"density",density_g_ml:stockConversion.density,reference_temperature_c:20,description:stockConversion.label}:null,raw_material_id:id,stock_item_name:material.name});
         updateAvailability(row);
       });
       for(const item of totals.values()){
