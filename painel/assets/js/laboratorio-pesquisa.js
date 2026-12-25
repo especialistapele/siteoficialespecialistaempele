@@ -1,4 +1,4 @@
-import { initFormulationDevelopment } from "/painel/assets/js/laboratorio-formulacao-desenvolvimento.js?v=20261207-muncl-v3";
+import { initFormulationDevelopment } from "/painel/assets/js/laboratorio-formulacao-desenvolvimento.js?v=20261225-categorias-v1";
 
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
@@ -543,7 +543,7 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     const source=state.formulations.find(x=>x.id===clone.dataset.formulaVersion);if(!source)return;
     const {data:ingredients,error:readError}=await supabase.from("lab_formulation_ingredients").select("*").eq("formulation_id",source.id).order("sort_order");
     if(readError)return notify(show,"Falha ao ler ingredientes: "+readError.message,"erro");
-    const {data:newVersion,error}=await supabase.from("lab_formulations").insert({code:source.code,name:source.name,version:source.version+1,previous_version_id:source.id,objective:source.objective,formulation_type:source.formulation_type,method:source.method||null,target_batch_quantity:source.target_batch_quantity,target_batch_unit:source.target_batch_unit,process_description:source.process_description,method:source.method||null,packaging:source.packaging,packaging_image_path:source.packaging_image_path||null,status:"draft",notes:source.notes,created_by:userId}).select().single();
+    const {data:newVersion,error}=await supabase.from("lab_formulations").insert({code:source.code,name:source.name,version:source.version+1,previous_version_id:source.id,objective:source.objective,formulation_type:source.formulation_type,category:source.category||null,method:source.method||null,target_batch_quantity:source.target_batch_quantity,target_batch_unit:source.target_batch_unit,process_description:source.process_description,method:source.method||null,packaging:source.packaging,packaging_image_path:source.packaging_image_path||null,status:"draft",notes:source.notes,created_by:userId}).select().single();
     if(error)return notify(show,"Não foi possível criar versão: "+error.message,"erro");
     if(ingredients?.length){const copy=ingredients.map(({id,created_at,...x})=>({...x,formulation_id:newVersion.id}));const ins=await supabase.from("lab_formulation_ingredients").insert(copy);if(ins.error)return notify(show,"Nova versão criada, mas os ingredientes não foram copiados: "+ins.error.message,"erro");}
     await reloadFormulations();notify(show,"Criada a versão "+newVersion.version+" em rascunho. A versão anterior foi preservada.");
