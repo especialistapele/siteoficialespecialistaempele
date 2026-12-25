@@ -1072,7 +1072,7 @@ async function loadDashboard() {
         return;
       }
       const maturationWorkflow=experiment.formulation_development_plan?.maturation_workflow||null;
-      const configuredMaturation=Boolean(maturationWorkflow?.enabled&&maturationWorkflow?.method==="Maturação");
+      const configuredMaturation=Boolean(maturationWorkflow?.enabled&&/matura/i.test(maturationWorkflow?.method||""));
       const duration=Number(configuredMaturation?(maturationWorkflow.initial_post_maturation_record_after_days||experiment.planned_maceration_days||3):(experiment.planned_maceration_days??30));
       const startKey=String(experiment.maceration_start_at).slice(0,10);
       const startDate=new Date(startKey+"T12:00:00");
