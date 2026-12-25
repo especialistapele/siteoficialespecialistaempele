@@ -1,7 +1,7 @@
 import { supabase, exigirAdmin, configurarBotaoSair, mostrarFlash } from "/painel/assets/js/painel-auth.js";
 import { renderSidebarAdmin, configurarMenuAdmin } from "/painel/assets/js/admin-sidebar.js";
 import { escapeHtml } from "/painel/assets/js/sanitize.js";
-import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261225-maturacao-formulas-v3";
+import { initLaboratorioPesquisa } from "/painel/assets/js/laboratorio-pesquisa.js?v=20261225-maturacao-formulas-v4";
 
 // A navegação entre as áreas do laboratório é registrada imediatamente,
 // antes de qualquer chamada assíncrona de autenticação ou consulta ao banco.
@@ -383,7 +383,7 @@ function renderRecent() {
     }
     if(e.filtration_at) {
       timeline.push({label:processInfo.title+" registrado",date:e.filtration_at,kind:"actual"});
-      if(isHomogenization) configuredOlfactoryDays(e).forEach(day=>{
+      if(isHomogenization||isConfiguredMaturation) configuredOlfactoryDays(e).forEach(day=>{
         timeline.push({label:"Etapa olfativa — "+day+"º dia",date:forecastDate(e.filtration_at,day),kind:"forecast"});
       });
     }
