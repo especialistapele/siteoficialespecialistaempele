@@ -33,13 +33,13 @@ function renderManufacturingProcess(raw) {
     }
     flushParagraph();flushList();return blocks.join("");
   };
-  return '<section class="lab-manufacturing-process" style="margin:16px 0">'+
-    '<div style="padding:15px 17px;border-radius:12px;background:#f8f5ef;border:1px solid #e9dfcf;margin-bottom:12px"><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8b7355;font-weight:700;margin-bottom:5px">Procedimento técnico</div><h3 style="margin:0;color:#44382e">'+esc(title)+'</h3><p class="lab-muted" style="margin:6px 0 0">Sequência de fabricação organizada por etapas, com orientações e resultado esperado.</p></div>'+
+  return '<style>.lab-manufacturing-process{margin:16px 0}.lab-manufacturing-process>details{border:1px solid #e9dfcf;border-radius:12px;background:#fff;overflow:hidden}.lab-manufacturing-process>details>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 17px;background:#f8f5ef;color:#44382e;font-weight:700;cursor:pointer;list-style:none}.lab-manufacturing-process>details>summary::-webkit-details-marker{display:none}.lab-manufacturing-process>details>summary:after{content:"＋";display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:#f3e9dc;color:#755a3a;font-size:19px;line-height:1}.lab-manufacturing-process>details[open]>summary:after{content:"−"}.lab-manufacturing-process .lab-manufacturing-body{padding:8px 17px}</style>'+
+    '<details><summary><span><span style="display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8b7355;margin-bottom:4px">Procedimento técnico</span><span>'+esc(title)+'</span><span style="display:block;font-size:12px;font-weight:400;color:#766d63;margin-top:4px">Abrir para visualizar as etapas de preparo</span></span></summary><div class="lab-manufacturing-body">'+
     sections.map(section=>{
-      const number=(section.title.match(/^Etapa\s+(\d+)/i)||[])[1]||"•";
+      const number=(section.title.match(/^Etapa\\s+(\\d+)/i)||[])[1]||"•";
       return '<section style="border:1px solid #e9e3da;border-radius:12px;padding:14px 16px;margin:10px 0;background:#fff"><div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 7px;border-radius:50%;background:#f3e9dc;color:#755a3a;font-weight:700;font-size:13px">'+number+'</span><h4 style="margin:0;color:#4d4034">'+esc(section.title)+'</h4></div><div style="line-height:1.65;color:#514a43">'+renderLines(section.lines)+'</div></section>';
     }).join("")+
-    '</section>';
+    '</div></details></section>';
 }
 
 export async function initLaboratorioPesquisa({supabase,userId,show}) {
