@@ -527,16 +527,10 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
     if(remove){
       const target=state.formulations.find(x=>x.id===remove.dataset.formulaDelete);if(!target)return;
       if(!confirm('Excluir definitivamente a fórmula '+target.code+' v'+target.version+' — '+target.name+'? Os ingredientes e verificações de qualidade vinculados também serão excluídos. Esta ação não pode ser desfeita.'))return;
-      const {count:experimentCount,error:experimentCheckError}=await supabase.from("lab_experiments").select("id",{count:"exact",head:true}).eq("formulation_id",target.id);
-      if(experimentCheckError)return notify(show,"Não foi possível verificar experimentos vinculados: "+experimentCheckError.message,"erro");
-      if(experimentCount>0)return notify(show,"Esta formulação já originou experimento(s). Para preservar a receita original e sua rastreabilidade, não é permitido excluí-la.","erro");
-      const {count,error:checkError}=await supabase.from("lab_stability_studies").select("id",{count:"exact",head:true}).eq("formulation_id",target.id);
-      if(checkError)return notify(show,"Não foi possível verificar vínculos de estabilidade: "+checkError.message,"erro");
-      if(count>0)return notify(show,"Esta fórmula possui estudo(s) de estabilidade vinculado(s). Para preservar o histórico técnico, não é permitido excluí-la.","erro");
-      const {error}=await supabase.from("lab_formulations").delete().eq("id",target.id);
+      const {data:deletion,error}=await supabase.rpc("lab_delete_formulation_safely",{p_formulation_id:target.id});
       if(error)return notify(show,"Não foi possível excluir a fórmula: "+error.message,"erro");
       if(!$("[data-formula-viewer]").hidden&&$("[data-formula-viewer-title]").textContent.startsWith(target.code+" ·"))$("[data-formula-viewer]").hidden=true;
-      await reloadFormulations();notify(show,"Fórmula excluída com sucesso.");
+      await reloadFormulations();notify(show,"Fórmula excluída com segurança. "+(deletion?.batches_deleted||0)+" lote(s) apenas planejado(s) e "+(deletion?.pending_assessments_deleted||0)+" avaliação(ões) pendente(s) removidos.");
       return;
     }
     if(!clone)return;
