@@ -352,8 +352,13 @@ export async function initLaboratorioPesquisa({supabase,userId,show}) {
       if(from===to)return {quantity:Number(quantity),converted:false};
       const name=String(material?.name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
       const almondOil=/amendoas doces/.test(name)&&/oleo vegetal|oleo de amendoas|oleo de amendoa/.test(name);
+      const orangeEssentialOil=/oleo essencial de laranja/.test(name);
       if(almondOil&&from==="g"&&to==="ml")return {quantity:Number(quantity)/0.915,converted:true,density:0.915,label:"densidade de referência 0,915 g/mL (20 °C)"};
       if(almondOil&&from==="ml"&&to==="g")return {quantity:Number(quantity)*0.915,converted:true,density:0.915,label:"densidade de referência 0,915 g/mL (20 °C)"};
+      // Óleo essencial de laranja-doce (Citrus sinensis): referência operacional 0,846 g/mL,
+      // ponto médio da faixa 0,842–0,850 a 20 °C indicada em especificações técnicas/ISO 3140.
+      if(orangeEssentialOil&&from==="g"&&to==="ml")return {quantity:Number(quantity)/0.846,converted:true,density:0.846,label:"densidade de referência 0,846 g/mL (20 °C; faixa técnica 0,842–0,850)"};
+      if(orangeEssentialOil&&from==="ml"&&to==="g")return {quantity:Number(quantity)*0.846,converted:true,density:0.846,label:"densidade de referência 0,846 g/mL (20 °C; faixa técnica 0,842–0,850)"};
       return null;
     }
     function updateAvailability(row){
