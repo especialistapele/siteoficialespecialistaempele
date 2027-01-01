@@ -85,6 +85,13 @@
     <h3>Resumo diário do período</h3>
     <div style="overflow-x:auto"><table class="cookie-table"><thead><tr><th>Data</th><th>Visualizações</th><th>Visitantes únicos estimados</th></tr></thead><tbody data-showroom-daily><tr><td colspan="3" class="cookie-loading">Carregando…</td></tr></tbody></table></div>
   </div>
+  <div class="painel-card" style="margin-top:16px">
+    <div class="showroom-toolbar"><div><h3 style="margin:0 0 4px">Visualizações por produto</h3><p class="texto-suave" style="margin:0;font-size:12px">Contagem quando alguém clica em “Ver produto” no showroom público.</p></div>
+      <strong data-product-views-total>—</strong>
+    </div>
+    <div class="showroom-status" data-product-views-status>Carregando visualizações por produto…</div>
+    <div style="overflow-x:auto"><table class="cookie-table"><thead><tr><th>Produto</th><th>Categoria</th><th>Visualizações</th></tr></thead><tbody data-product-views><tr><td colspan="3" class="cookie-loading">Carregando…</td></tr></tbody></table></div>
+  </div>
   <p class="showroom-privacy">Privacidade: não são armazenados IPs ou agentes de navegador em texto. A estimativa é diária: usa identificadores HMAC derivados de IP e navegador, pode agrupar pessoas na mesma rede e a mesma pessoa pode voltar a ser contada em outro dia. Os hashes de deduplicação são descartados em 48 horas e os identificadores de visitantes em 90 dias; os totais de visualizações permanecem no histórico. O contador não depende do aceite de cookies de marketing. A deduplicação considera uma visualização por combinação de rede/navegador a cada 30 minutos.</p>
 </section>
 
@@ -189,8 +196,29 @@ async function carregarEstatisticasShowroom(){
  const total=daily.reduce((sum,x)=>sum+Number(x.visits||0),0);
  status.textContent=showroomFmt(total)+" visualizações no período de "+from.split("-").reverse().join("/")+" a "+to.split("-").reverse().join("/")+". Atualizado em "+new Date().toLocaleString("pt-BR")+".";
 }
-showroomPeriod.addEventListener("change",carregarEstatisticasShowroom);
+async function carregarVisualizacoesProdutos(){
+ const status=document.querySelector("[data-product-views-status]");
+ const tbody=document.querySelector("[data-product-views]");
+ const totalEl=document.querySelector("[data-product-views-total]");
+ const today=showroomDateKey(new Date());
+ let from,to=today;
+ if(showroomPeriod.value==="7") from=showroomShift(today,-6);
+ else if(showroomPeriod.value==="30") from=showroomShift(today,-29);
+ else if(showroomPeriod.value==="previous"){const first=today.slice(0,7)+"-01";to=showroomShift(first,-1);from=to.slice(0,7)+"-01";}
+ else from=today.slice(0,7)+"-01";
+ status.textContent="Atualizando visualizações por produto…";
+ tbody.innerHTML='<tr><td colspan="3" class="cookie-loading">Carregando…</td></tr>';
+ const {data,error}=await supabase.rpc("admin_showroom_product_stats",{p_from:from,p_to:to});
+ if(error||!data){status.textContent="Não foi possível carregar as visualizações por produto.";tbody.innerHTML='<tr><td colspan="3">Erro ao carregar os dados.</td></tr>';console.error("Product views:",error);return;}
+ const rows=data.products||[];
+ const total=rows.reduce((sum,row)=>sum+Number(row.views||0),0);
+ totalEl.textContent=showroomFmt(total)+" visualizações";
+ tbody.innerHTML=rows.length?rows.map(row=>'<tr><td><strong>'+escapeHtml(row.name)+'</strong></td><td>'+escapeHtml(({corporal:"Corporal",facial:"Facial",capilar:"Capilar",aromatizantes:"Aromatizantes",perfumes:"Perfumes"})[row.category]||row.category||"—")+'</td><td><strong>'+showroomFmt(row.views)+'</strong></td></tr>').join(""):'<tr><td colspan="3">Nenhum produto publicado encontrado.</td></tr>';
+ status.textContent=rows.length+" produto(s) no relatório · período de "+from.split("-").reverse().join("/")+" a "+to.split("-").reverse().join("/")+". A contagem considera um clique por visitante/rede e produto a cada 30 minutos.";
+}
+showroomPeriod.addEventListener("change",()=>{carregarEstatisticasShowroom();carregarVisualizacoesProdutos();});
 await carregarEstatisticasShowroom();
+await carregarVisualizacoesProdutos();
 
 </script>
 </body>
