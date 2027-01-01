@@ -43,9 +43,9 @@ body{background:radial-gradient(ellipse at 50% 0%,#fff 0,#f8f1ef 55%,#eee5e2 100
 .controls{display:flex;justify-content:center;align-items:center;gap:14px;padding:4px 10px 26px}.nav-btn{width:42px;height:42px;border:1px solid #d9cbc4;background:#fff;border-radius:50%;font-size:19px;color:#554940;cursor:pointer}.nav-btn:disabled{opacity:.35;cursor:default}.page-count{font-size:11px;color:#786d66;min-width:90px;text-align:center;font-variant-numeric:tabular-nums}
 .section-index{max-width:960px;margin:0 auto 42px;padding:0 22px}.section-index h2{font:22px Georgia,serif;font-weight:400;text-align:center;margin:12px 0 17px}.index-list{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.index-chip{border:1px solid #e0d3cc;background:#fffaf7;border-radius:30px;padding:8px 13px;color:#66574e;font-size:11px;cursor:pointer}
 .footer{text-align:center;padding:25px 20px 38px;color:#8c7e74;font:italic 13px Georgia,serif}
-.loading,.error{background:#fffdfa;border:1px solid var(--line);border-radius:14px;padding:35px;text-align:center;color:var(--muted);max-width:600px;margin:30px auto}
+#print-pages{display:none}\n.loading,.error{background:#fffdfa;border:1px solid var(--line);border-radius:14px;padding:35px;text-align:center;color:var(--muted);max-width:600px;margin:30px auto}
 @media(max-width:640px){.topbar{padding:13px 14px}.brand{font-size:15px}.top-actions .btn{padding:9px 11px;font-size:11px}.intro{padding:10px 16px 14px}.stage{padding:0 5px}.book-shell{min-height:450px;padding:8px 5px 15px}.product-image-wrap{height:56%;margin:10px 0 13px}.product-name{font-size:22px}.product-desc{font-size:12px}.page-inner{padding:8%}.section-page .page-inner{padding:12%}.controls{padding-bottom:18px}.section-index{margin-bottom:25px}}
-@media print{body{background:#fff}.topbar,.intro,.controls,.section-index,.footer{display:none!important}.stage,.book-shell{display:block!important;padding:0!important;margin:0!important;min-height:0!important}#book{box-shadow:none!important;margin:0!important}.page{break-after:page;page-break-after:always}}
+@media print{@page{size:A4 portrait;margin:0}body{background:#fff}.topbar,.intro,.controls,.section-index,.footer,.book-shell{display:none!important}#print-pages{display:block!important}.print-page{width:210mm!important;height:297mm!important;break-after:page;page-break-after:always;box-shadow:none!important;margin:0!important}}
 </style>
 </head>
 <body>
@@ -54,7 +54,7 @@ body{background:radial-gradient(ellipse at 50% 0%,#fff 0,#f8f1ef 55%,#eee5e2 100
   <div class="top-actions"><button class="btn" id="share">Compartilhar</button><button class="btn primary" id="pdf">Baixar / imprimir PDF</button></div>
 </header>
 <section class="intro"><div class="eyebrow">Beleza natural · cuidado em cada detalhe</div><h1>Catálogo Digital</h1><p>Uma experiência para conhecer nossas linhas de cuidado.</p></section>
-<main class="stage"><div class="book-shell"><div id="book"><div class="loading">Preparando as páginas do catálogo…</div></div></div>
+<main class="stage"><div class="book-shell"><div id="book"><div class="loading">Preparando as páginas do catálogo…</div></div></div><div id="print-pages" aria-hidden="true"></div>
 <div class="controls"><button class="nav-btn" id="prev" aria-label="Página anterior">‹</button><span class="page-count" id="counter">Carregando</span><button class="nav-btn" id="next" aria-label="Próxima página">›</button></div></main>
 <section class="section-index"><h2>Explore nossas seções</h2><div class="index-list" id="index"></div></section>
 <footer class="footer">Especialista em Pele · Beleza natural, cuidado ancestral.</footer>
@@ -85,6 +85,7 @@ async function init(){
  categories.forEach(cat=>{const items=products.filter(p=>p.category===cat.id);if(!items.length)return;sectionNo++;pages.push(sectionPage(cat,sectionNo));indexItems.push({cat,at:pages.length-1,count:items.length});items.forEach(p=>{productNo++;pages.push(productPage(p,productNo+2));});});
  pages.push('<div class="page section-page"><div class="page-inner"><div class="page-kicker">Obrigada por conhecer</div><h2 class="section-title">Um cuidado em cada detalhe.</h2><div class="section-line"></div><p class="section-desc">Especialista em Pele · Danielle Brito</p><div class="product-foot"><span>Beleza natural, cuidado ancestral.</span><span>Fim</span></div></div></div>');
  bookEl.innerHTML=pages.join('');
+ const printPages=document.getElementById('print-pages');printPages.innerHTML=pages.join('');printPages.querySelectorAll('.page').forEach(p=>p.classList.add('print-page'));
  const pageFlip=new window.St.PageFlip(bookEl,{width:595,height:842,size:'stretch',minWidth:260,maxWidth:650,minHeight:368,maxHeight:900,showCover:true,usePortrait:true,drawShadow:true,maxShadowOpacity:.18,flippingTime:750,autoSize:true,showPageCorners:true, mobileScrollSupport:false});
  pageFlip.loadFromHtml(bookEl.querySelectorAll('.page'));
  const total=pages.length;updateCounter(0,total);
