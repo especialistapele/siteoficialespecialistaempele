@@ -32,7 +32,7 @@ body{background:radial-gradient(ellipse at 50% 0%,#fff 0,#f8f1ef 58%,#eee5e1 100
 <section class="section-index"><h2>Explore nossas seções</h2><div class="index-list" id="index"></div></section><footer class="footer">Especialista em Pele · Beleza, ciência e natureza em harmonia.</footer>
 <script type="module">
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
-const supabase=createClient('https://clwaotfbqwvxpykruwed.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsd2FvdGZicXd2eHB5a3J1d2VkIiwicm9sIjoxNzg4ODA3NDkzLCJleHAiOjIxMDQzODM0OTN9.Cw9zJU8UIkxhzjI-adNHoRTyNuGingHpTHZ6pjJBgBc');
+const supabase=createClient('https://clwaotfbqwvxpykruwed.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjbHdhb3RmYnF3dnhweWtydXdlZCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzg4ODA3NDkzLCJleHAiOjIxMDQzODM0OTN9.Cw9zJU8UIkxhzjI-adNHoRTyNuGingHpTHZ6pjJBgBc');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const categories=[{id:'corporal',name:'Cuidados Corporais',desc:'Texturas, aromas e fórmulas artesanais para transformar o cuidado corporal em um ritual.'},{id:'facial',name:'Cuidados Faciais',desc:'Uma seleção de formulações para integrar cuidado, sensorialidade e atenção à pele.'},{id:'capilar',name:'Cuidados Capilares',desc:'Uma linha dedicada aos rituais e cuidados capilares.'},{id:'aromatizantes',name:'Aromatizadores',desc:'Fragrâncias e experiências sensoriais para criar atmosferas acolhedoras.'},{id:'perfumes',name:'Perfumes',desc:'Uma seleção de fragrâncias para acompanhar diferentes momentos.'}];
 const bookEl=document.getElementById('book');
