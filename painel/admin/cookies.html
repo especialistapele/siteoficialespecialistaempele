@@ -27,6 +27,10 @@
 @media(max-width:760px){.showroom-stats{grid-template-columns:1fr}.showroom-chart-grid{grid-template-columns:1fr}.showroom-chart{height:240px}}
 </style>
 
+
+<style>
+.showroom-menu{margin:16px 0 22px;border:1px solid var(--linha);border-radius:12px;background:#fff;overflow:hidden}.showroom-menu summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;color:var(--ink,#26312d);font-weight:600}.showroom-menu summary::-webkit-details-marker{display:none}.showroom-menu summary:after{content:"＋";font-size:20px;color:#9b824d}.showroom-menu[open] summary:after{content:"−"}.showroom-menu summary:focus-visible{outline:2px solid #b99a58;outline-offset:-3px}.showroom-menu-label{display:flex;align-items:center;gap:10px}.showroom-menu-label small{display:block;font-weight:400;color:#7b837d;font-size:12px;margin-top:3px}.showroom-menu-content{padding:0 16px 18px;border-top:1px solid var(--linha)}.showroom-menu-content .showroom-analytics{margin-top:16px!important}
+</style>
 </head>
 <body>
 <div class="painel-layout">
@@ -37,28 +41,9 @@
 <h3>Consentimento dos visitantes</h3>
 <p class="texto-suave" style="margin:0">Acompanhe quantas decisões de aceite e recusa foram registradas pelo banner de cookies. O relatório apresenta dados agregados, sem exibir informações individuais dos visitantes.</p>
 </section>
-<div class="cookie-toolbar">
-<div><strong>Período do relatório</strong><p class="texto-suave" style="margin:3px 0 0;font-size:12px">Os indicadores e o gráfico acompanham o período selecionado.</p></div>
-<select id="periodo" aria-label="Período do relatório"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="all">Todo o período</option></select>
-</div>
-<div class="cookie-stats">
-<div class="painel-card cookie-stat"><strong data-total>—</strong><span>Decisões registradas</span><small>Aceites + recusas</small></div>
-<div class="painel-card cookie-stat"><strong data-accepted>—</strong><span>Aceitaram</span><small data-accepted-pct>—</small></div>
-<div class="painel-card cookie-stat"><strong data-rejected>—</strong><span>Recusaram</span><small data-rejected-pct>—</small></div>
-<div class="painel-card cookie-stat"><strong data-rate>—</strong><span>Taxa de aceitação</span><small>Entre as decisões registradas</small></div>
-</div>
-<div class="painel-card">
-<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Evolução das decisões</h3><div class="cookie-legend"><span><i class="cookie-dot" style="background:#b99a58"></i>Aceites</span><span><i class="cookie-dot" style="background:#8b9690"></i>Recusas</span></div></div>
-<div class="cookie-chart"><canvas id="grafico-cookies"></canvas></div>
-<div class="cookie-status" data-status>Carregando dados…</div>
-</div>
-<div class="painel-card" style="margin-top:18px">
-<h3>Resumo por dia</h3>
-<div style="overflow-x:auto"><table class="cookie-table"><thead><tr><th>Data</th><th>Aceites</th><th>Recusas</th><th>Total</th><th>% aceite</th></tr></thead><tbody data-daily><tr><td colspan="5" class="cookie-loading">Carregando…</td></tr></tbody></table></div>
-</div>
-<section class="painel-card" style="margin-top:18px"><h3>E-mails autorizados para marketing</h3><p class="texto-suave" style="font-size:13px">Lista exclusiva de endereços que marcaram a autorização específica no formulário. Aceitar cookies não inclui ninguém nesta lista.</p><div class="cookie-toolbar"><div><strong data-email-total>—</strong><span class="texto-suave"> cadastros · </span><strong data-email-active>—</strong><span class="texto-suave"> autorizados ativos</span></div><button type="button" class="btn btn-dourado" id="exportar-emails">Exportar autorizados (CSV)</button></div><div class="cookie-status" data-email-status>Carregando lista…</div><div style="overflow-x:auto"><table class="cookie-table"><thead><tr><th>E-mail</th><th>Status</th><th>Data</th><th>Origem</th><th>Ação</th></tr></thead><tbody data-email-rows><tr><td colspan="5" class="cookie-loading">Carregando…</td></tr></tbody></table></div><p class="cookie-status">O descadastramento altera o status e retira o endereço da exportação. O envio de campanhas depende da conexão com uma plataforma de e-mail marketing.</p></section>
-<div class="cookie-status">Importante: estes números representam decisões registradas, não pessoas únicas. Um visitante que limpar os dados do navegador e escolher novamente poderá gerar outro registro. Quem ainda não escolheu ou acessou uma página sem o banner não aparece nesta contagem.</div>
-
+<details class="showroom-menu">
+<summary><span class="showroom-menu-label"><span aria-hidden="true">▤</span><span>Showroom<small>Visitas à página e visualizações individuais dos produtos</small></span></span></summary>
+<div class="showroom-menu-content">
 <section class="showroom-analytics" style="margin-top:22px">
   <div class="showroom-head">
     <div><h2 style="margin:0 0 5px;font:26px Georgia,serif;color:var(--ink)">Estatísticas de Visitas — Showroom</h2>
@@ -94,6 +79,31 @@
   </div>
   <p class="showroom-privacy">Privacidade: não são armazenados IPs ou agentes de navegador em texto. A estimativa é diária: usa identificadores HMAC derivados de IP e navegador, pode agrupar pessoas na mesma rede e a mesma pessoa pode voltar a ser contada em outro dia. Os hashes de deduplicação são descartados em 48 horas e os identificadores de visitantes em 90 dias; os totais de visualizações permanecem no histórico. O contador não depende do aceite de cookies de marketing. A deduplicação considera uma visualização por combinação de rede/navegador a cada 30 minutos.</p>
 </section>
+</div>
+</details>
+<div class="cookie-toolbar">
+<div><strong>Período do relatório</strong><p class="texto-suave" style="margin:3px 0 0;font-size:12px">Os indicadores e o gráfico acompanham o período selecionado.</p></div>
+<select id="periodo" aria-label="Período do relatório"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="all">Todo o período</option></select>
+</div>
+<div class="cookie-stats">
+<div class="painel-card cookie-stat"><strong data-total>—</strong><span>Decisões registradas</span><small>Aceites + recusas</small></div>
+<div class="painel-card cookie-stat"><strong data-accepted>—</strong><span>Aceitaram</span><small data-accepted-pct>—</small></div>
+<div class="painel-card cookie-stat"><strong data-rejected>—</strong><span>Recusaram</span><small data-rejected-pct>—</small></div>
+<div class="painel-card cookie-stat"><strong data-rate>—</strong><span>Taxa de aceitação</span><small>Entre as decisões registradas</small></div>
+</div>
+<div class="painel-card">
+<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Evolução das decisões</h3><div class="cookie-legend"><span><i class="cookie-dot" style="background:#b99a58"></i>Aceites</span><span><i class="cookie-dot" style="background:#8b9690"></i>Recusas</span></div></div>
+<div class="cookie-chart"><canvas id="grafico-cookies"></canvas></div>
+<div class="cookie-status" data-status>Carregando dados…</div>
+</div>
+<div class="painel-card" style="margin-top:18px">
+<h3>Resumo por dia</h3>
+<div style="overflow-x:auto"><table class="cookie-table"><thead><tr><th>Data</th><th>Aceites</th><th>Recusas</th><th>Total</th><th>% aceite</th></tr></thead><tbody data-daily><tr><td colspan="5" class="cookie-loading">Carregando…</td></tr></tbody></table></div>
+</div>
+<section class="painel-card" style="margin-top:18px"><h3>E-mails autorizados para marketing</h3><p class="texto-suave" style="font-size:13px">Lista exclusiva de endereços que marcaram a autorização específica no formulário. Aceitar cookies não inclui ninguém nesta lista.</p><div class="cookie-toolbar"><div><strong data-email-total>—</strong><span class="texto-suave"> cadastros · </span><strong data-email-active>—</strong><span class="texto-suave"> autorizados ativos</span></div><button type="button" class="btn btn-dourado" id="exportar-emails">Exportar autorizados (CSV)</button></div><div class="cookie-status" data-email-status>Carregando lista…</div><div style="overflow-x:auto"><table class="cookie-table"><thead><tr><th>E-mail</th><th>Status</th><th>Data</th><th>Origem</th><th>Ação</th></tr></thead><tbody data-email-rows><tr><td colspan="5" class="cookie-loading">Carregando…</td></tr></tbody></table></div><p class="cookie-status">O descadastramento altera o status e retira o endereço da exportação. O envio de campanhas depende da conexão com uma plataforma de e-mail marketing.</p></section>
+<div class="cookie-status">Importante: estes números representam decisões registradas, não pessoas únicas. Um visitante que limpar os dados do navegador e escolher novamente poderá gerar outro registro. Quem ainda não escolheu ou acessou uma página sem o banner não aparece nesta contagem.</div>
+
+
 
 </main>
 </div>
