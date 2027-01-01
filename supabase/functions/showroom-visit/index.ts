@@ -51,18 +51,36 @@ Deno.serve(async (req: Request) => {
   if (!url || !serviceKey) return respond({ ok: false }, 503);
 
   try {
+    let payload: { event_type?: string; product_id?: string } = {};
+    try { payload = await req.json(); } catch { return respond({ ok: false }, 400); }
+    const eventType = payload.event_type === "product" ? "product" : "page";
+    const productId = typeof payload.product_id === "string" ? payload.product_id : null;
+    if (eventType === "product" && (!productId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(productId))) {
+      return respond({ ok: false }, 400);
+    }
+    if (eventType === "page" && productId) return respond({ ok: false }, 400);
+
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    if (eventType === "product") {
+      const { data: product, error: productError } = await admin
+        .from("catalog_products").select("id").eq("id", productId).eq("published", true).maybeSingle();
+      if (productError || !product) return respond({ ok: true, recorded: false, reason: "product-unavailable" });
+    }
+
     const now = new Date();
     const bucket = Math.floor(now.getTime() / (30 * 60 * 1000));
     const day = localDay(now);
     const fingerprint = ip + "|" + userAgent;
-    const dedupeHash = await digest(serviceKey, "showroom-view|" + fingerprint + "|" + bucket);
-    const visitorHash = await digest(serviceKey, "showroom-visitor|" + fingerprint + "|" + day);
+    const scope = eventType + "|" + (productId ?? "showroom");
+    const dedupeHash = await digest(serviceKey, scope + "|" + fingerprint + "|" + bucket);
+    const visitorHash = await digest(serviceKey, scope + "|" + fingerprint + "|" + day);
 
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { error } = await admin.from("showroom_visit_events").insert({
       viewed_at: now.toISOString(),
       dedupe_hash: dedupeHash,
       visitor_hash: visitorHash,
+      event_type: eventType,
+      product_id: productId,
     });
     if (error && error.code !== "23505") {
       console.error("showroom visit insert failed", error.code);
