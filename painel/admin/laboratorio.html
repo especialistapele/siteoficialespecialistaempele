@@ -73,6 +73,8 @@
 .lab-subaccordion-content>.lab-form-grid{padding-top:12px}
 .lab-product-card+.lab-product-card{margin-top:14px}
 @media(max-width:600px){.lab-accordion-summary{padding:14px}.lab-accordion-content{padding:0 14px 15px}.lab-accordion-meta{gap:6px}.lab-accordion-hint{font-size:11px}.lab-accordion-title{font-size:14px}.lab-accordion-meta .lab-chip{font-size:10px}}
+
+.lab-accounting{margin-top:18px}.lab-accounting-tabs{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0}.lab-accounting-tabs .lab-tab{min-height:42px;padding:10px 16px!important;flex-direction:row;box-shadow:none}.lab-accounting-table{min-width:760px}.lab-accounting-table th,.lab-accounting-table td{white-space:normal}.lab-accounting-table td:not(:first-child){font-variant-numeric:tabular-nums}.lab-accounting-table .lab-accounting-profit{font-weight:700;color:#426b50}.lab-accounting-table .lab-accounting-missing{color:#8b6b35;font-size:12px}.lab-accounting-footnote{margin-top:12px;color:#788078;font-size:12px}@media(max-width:600px){.lab-accounting-tabs{display:grid;grid-template-columns:1fr 1fr}.lab-accounting-tabs .lab-tab{font-size:12px;min-height:42px}}
 </style>
 
         <style>
@@ -209,6 +211,14 @@
         <div class="lab-card"><div class="lab-diary-heading"><div><h2>Coleção — Registro de compras e custos</h2><p class="lab-muted">Controle financeiro dos três produtos, matérias-primas, embalagens, equipamento compartilhado e etiquetas. Os valores são de compras realizadas, não representam consumo de estoque ou fabricação.</p></div><span class="lab-chip">3 produtos</span></div>
           <div class="lab-grid" style="margin-top:16px"><div class="lab-stat"><small>Compras dos três produtos</small><strong data-collection-products-total>R$ 652,70</strong></div><div class="lab-stat"><small>Equipamento + etiquetas</small><strong data-collection-shared-total>R$ 420,38</strong></div><div class="lab-stat"><small>Total geral da coleção</small><strong data-collection-grand-total>R$ 1.073,08</strong></div></div>
         </div><div data-collection-content><div class="lab-empty">Carregando os registros da coleção…</div></div>
+        <section class="lab-card lab-accounting" aria-labelledby="lab-accounting-title">
+          <div class="lab-diary-heading"><div><h2 id="lab-accounting-title">Contabilidade geral</h2><p class="lab-muted">Custos unitários registrados na coleção e preços consultados diretamente nas apresentações do Showroom. Lucro bruto não inclui mão de obra, taxas, impostos ou comissões.</p></div><span class="lab-chip" data-accounting-status>Carregando…</span></div>
+          <nav class="lab-accounting-tabs" aria-label="Ano da coleção">
+            <button type="button" class="lab-tab active" data-accounting-year="2027" aria-pressed="true">Coleção 2027</button>
+            <button type="button" class="lab-tab" data-accounting-year="2028" aria-pressed="false">Coleção 2028</button>
+          </nav>
+          <div data-accounting-content><div class="lab-empty">Consultando custos e preços do Showroom…</div></div>
+        </section>
       </section>
 
       <section class="lab-panel" id="painel-experimentos">
