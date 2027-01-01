@@ -1508,6 +1508,91 @@ function renderCollection(payload){
   });
  }
 }
+
+const ACCOUNTING_COLLECTION_ID="486d3e8c-e0ec-4f33-86bf-551cd786e5d8";
+const ACCOUNTING_PRODUCT_SLUGS={
+ "aromatizante-flor-pitanga":"aromatizante-de-ambiente-flor-de-pitanga",
+ "aromatizante-iris-negra":"aromatizante-de-ambiente-iris-negra",
+ "aromatizante-magnolia":"aromatizante-de-ambiente-magnolia",
+ "balm-limpeza":"balm-de-limpeza-facial",
+ "desodorante":"desodorante-natural-lavanda-baunilha-36239",
+ "manteiga":"manteiga-corporal-de-cupuacu-laranja",
+ "oil30":"oleo-de-massagem-30ml",
+ "oil60":"oleo-de-massagem-60ml",
+ "oil100":"oleo-de-massagem-100ml",
+ "oilPremium":"lavanda-linha-premium-100-ml",
+ "oleo-facial-5ml":"oleo-de-massagem-facial-5ml-lavanda",
+ "oleo-facial-10ml":"oleo-de-massagem-facial-10ml-lavanda",
+ "vela-baunilha":"vela-aromatica-de-baunilha"
+};
+let accountingYear="2027";
+let accountingRealtime=null;
+const accountingMoney=value=>value===null||value===undefined||!Number.isFinite(Number(value))?"—":Number(value).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+function accountingVariantFor(row,product){
+ const variants=(product?.catalog_product_variants||[]).filter(v=>v.active!==false);
+ const digits=String(row.product||"").match(/(\\d+)\\s*(ml|g)\\b/i);
+ if(!digits)return variants.length===1?variants[0]:null;
+ const amount=digits[1];
+ return variants.find(v=>String(v.label||"").replace(/\\D/g,"")===amount)||null;
+}
+function renderAccounting(payload,products){
+ const host=$("[data-accounting-content]"),status=$("[data-accounting-status]");
+ if(!host)return;
+ const accounting=payload?.accounting||{},yearData=accounting.years?.[accountingYear]||{};
+ const rows=Array.isArray(yearData.products)?yearData.products:[];
+ if(accountingYear==="2028"||rows.length===0){
+  host.innerHTML='<div class="lab-empty">A Coleção 2028 está reservada para os próximos produtos. Nenhum produto ou custo foi cadastrado neste ano.</div>';
+  status.textContent="Coleção vazia";return;
+ }
+ const bySlug=new Map((products||[]).map(p=>[p.slug,p]));
+ const rendered=rows.map(row=>{
+  const slug=ACCOUNTING_PRODUCT_SLUGS[row.product_id],product=slug?bySlug.get(slug):null;
+  const variant=accountingVariantFor(row,product);
+  const cost=row.unit_cost===null||row.unit_cost===undefined?null:Number(row.unit_cost);
+  const price=variant&&variant.price!==null&&variant.price!==undefined?Number(variant.price):null;
+  const validCost=cost!==null&&Number.isFinite(cost),validPrice=price!==null&&Number.isFinite(price);
+  const profit=validCost&&validPrice?price-cost:null;
+  const margin=profit!==null&&price>0?(profit/price)*100:null;
+  const issue=!product?"Produto não localizado no Showroom":!variant?"Apresentação não localizada no Showroom":!validPrice?"Preço não cadastrado":!validCost?"Custo não cadastrado":"";
+  return {row,cost:validCost?cost:null,price:validPrice?price:null,profit,margin,issue};
+ });
+ const linked=rendered.filter(x=>!x.issue).length;
+ status.textContent=linked+" de "+rows.length+" vinculados";
+ host.innerHTML='<div class="lab-table-wrap"><table class="lab-table lab-accounting-table"><thead><tr><th>Produto</th><th>Custo de produção unitário</th><th>Valor de venda</th><th>Lucro bruto unitário</th><th>Margem de lucro sobre a venda</th></tr></thead><tbody>'+rendered.map(item=>'<tr><td><strong>'+safe(item.row.product||"Produto sem nome")+'</strong>'+(item.issue?'<div class="lab-accounting-missing">'+safe(item.issue)+'</div>':'')+'</td><td>'+accountingMoney(item.cost)+'</td><td>'+accountingMoney(item.price)+'</td><td class="'+(item.profit!==null&&item.profit>=0?"lab-accounting-profit":"")+'">'+accountingMoney(item.profit)+'</td><td>'+(item.margin===null?"—":item.margin.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+"%")+'</td></tr>').join("")+'</tbody></table></div><p class="lab-accounting-footnote">Os custos vêm dos registros existentes da coleção. Os preços são lidos em tempo real das variantes ativas do Showroom. '+(rendered.some(x=>x.issue)?"Itens com vínculo ausente são identificados na própria linha; nenhum preço foi presumido.":"")+'</p>';
+}
+async function loadAccounting(){
+ const host=$("[data-accounting-content]"),status=$("[data-accounting-status]");
+ if(!host)return;
+ host.innerHTML='<div class="lab-empty">Consultando custos e preços do Showroom…</div>';
+ if(status)status.textContent="Carregando…";
+ try{
+  const [collectionRes,productsRes]=await Promise.all([
+   supabase.from("lab_collections").select("payload").eq("id",ACCOUNTING_COLLECTION_ID).maybeSingle(),
+   supabase.from("catalog_products").select("id,name,slug,catalog_product_variants(id,label,price,active)")
+  ]);
+  if(collectionRes.error)throw collectionRes.error;
+  if(productsRes.error)throw productsRes.error;
+  if(!collectionRes.data)throw new Error("Registro da coleção não encontrado.");
+  renderAccounting(collectionRes.data.payload,productsRes.data||[]);
+ }catch(error){
+  console.error("Contabilidade geral:",error);
+  host.innerHTML='<div class="lab-empty">Não foi possível carregar a contabilidade. '+safe(error?.message||String(error))+'</div>';
+  if(status)status.textContent="Erro de integração";
+ }
+}
+function setupAccounting(){
+ document.querySelectorAll("[data-accounting-year]").forEach(button=>button.addEventListener("click",()=>{
+  accountingYear=button.dataset.accountingYear;
+  document.querySelectorAll("[data-accounting-year]").forEach(tab=>{const active=tab===button;tab.classList.toggle("active",active);tab.setAttribute("aria-pressed",String(active));});
+  loadAccounting();
+ }));
+ if(!accountingRealtime&&supabase.channel){
+  accountingRealtime=supabase.channel("lab-accounting-showroom-sync").on("postgres_changes",{event:"*",schema:"public",table:"catalog_product_variants"},()=>loadAccounting()).subscribe();
+ }
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&document.querySelector("#painel-colecao.active"))loadAccounting();});
+}
+setupAccounting();
+
 async function loadCollection(){
  const host=$("[data-collection-content]");if(!host)return;
  const {data,error}=await supabase.from("lab_collections").select("*").eq("collection_code",COLLECTION_CODE).maybeSingle();if(error)throw error;
@@ -1527,6 +1612,7 @@ async function loadCollection(){
   if(ingredientsRes.error)throw ingredientsRes.error;collectionIngredients=ingredientsRes.data||[];
  }
  renderCollection(collectionRecord.payload||COLLECTION_DEFAULT);
+ await loadAccounting();
 }
 
 async function runStartupTask(label, task) {
