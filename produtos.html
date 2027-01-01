@@ -52,6 +52,22 @@ function showCart(){$('#cart-content').innerHTML=cart.length?cart.map((x,i)=>'<d
 function changeQty(i,d){cart[i].quantity=Math.max(1,Math.min(99,cart[i].quantity+d));renderCartCount();showCart();}
 $('#open-cart').onclick=showCart;
 $('#checkout-form').onsubmit=async e=>{e.preventDefault();if(!cart.length)return;const form=e.currentTarget,fd=new FormData(form),customer={name:fd.get('name'),phone:fd.get('phone'),email:fd.get('email'),postal_code:fd.get('postal_code'),address:fd.get('address'),address_number:fd.get('address_number'),address_complement:fd.get('address_complement'),neighborhood:fd.get('neighborhood'),city:fd.get('city'),state:fd.get('state'),notes:fd.get('notes'),privacy_consent:fd.get('privacy')==='on',website:fd.get('website')};const items=cart.map(x=>({variant_id:x.variant_id,quantity:x.quantity}));const btn=$('#send-order');const waTab=window.open('about:blank','_blank');btn.disabled=true;btn.textContent='Registrando pedido…';try{const {data,error}=await supabase.rpc('create_catalog_order',{p_customer:customer,p_items:items});if(error)throw error;const phone='5521992197518';const message=encodeURIComponent(data.whatsapp_message);const url='https://wa.me/'+phone+'?text='+message;if(waTab&&!waTab.closed)waTab.location.href=url;else window.location.href=url;cart=[];renderCartCount();form.reset();close('checkout-modal');}catch(err){if(waTab&&!waTab.closed)waTab.close();alert('Não foi possível registrar o pedido: '+(err.message||err));}finally{btn.disabled=false;btn.textContent='Enviar pedido pelo WhatsApp';}};
+
+async function registrarVisitaShowroom(){
+  try {
+    const {data:{session}} = await supabase.auth.getSession();
+    if(session?.user){
+      const {data:perfil} = await supabase.from('profiles').select('role').eq('id',session.user.id).maybeSingle();
+      if(perfil?.role === 'admin') return;
+    }
+    const {error} = await supabase.functions.invoke('showroom-visit',{body:{}});
+    if(error) console.warn('Contagem de visita do Showroom indisponível:',error.message);
+  } catch(error) {
+    console.warn('Não foi possível registrar a visita do Showroom.',error);
+  }
+}
+
+registrarVisitaShowroom();
 loadHero();load();
 </script>
 </body></html>
