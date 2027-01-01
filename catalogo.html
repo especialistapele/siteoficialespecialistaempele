@@ -49,7 +49,11 @@ function detailPage(p,number){const qty=quantityOf(p);const summary=p.short_desc
 function updateCounter(current,total){document.getElementById('counter').textContent=(current+1)+' / '+total+' páginas';document.getElementById('prev').disabled=current<=0;document.getElementById('next').disabled=current>=total-1;}
 async function init(){const [{data,error},{data:coverData,error:coverError}]=await Promise.all([supabase.from('catalog_products').select('id,name,category,subcategory,short_description,description,ingredients,directions,sort_order,catalog_product_images(id,storage_path,alt_text,is_primary,sort_order),catalog_digital_pages(id,image_path,alt_text,sort_order,active)').eq('published',true).order('sort_order').order('name'),supabase.from('catalog_digital_cover').select('id,image_path,alt_text,active').eq('id','main').eq('active',true).maybeSingle()]);if(error)throw error;if(coverError)console.warn('Não foi possível carregar a capa personalizada:',coverError);
 const products=(data||[]).map(p=>({...p,catalog_product_images:(p.catalog_product_images||[]).sort((a,b)=>Number(b.is_primary)-Number(a.is_primary)||a.sort_order-b.sort_order)}));const pages=[coverPage(coverData),openingPage()];const indexItems=[];let productNo=0,sectionNo=0;
-categories.forEach(cat=>{const items=products.filter(p=>p.category===cat.id);if(!items.length)return;sectionNo++;pages.push(sectionPage(cat,sectionNo));indexItems.push({cat,at:pages.length-1,count:items.length});
+categories.forEach(cat=>{const items=products.filter(p=>p.category===cat.id);if(!items.length)return;
+// Ajusta a paridade antes de cada nova seção: a página de abertura da categoria
+// começa à direita e os produtos seguintes ficam em duplas foto + ficha.
+if(pages.length%2!==0)pages.push('<div class="page section-spacer-page" aria-hidden="true"><div class="page-inner"></div></div>');
+sectionNo++;pages.push(sectionPage(cat,sectionNo));indexItems.push({cat,at:pages.length-1,count:items.length});
 // Mantém a apresentação da linha isolada em uma página própria. A página neutra
 // seguinte ocupa o verso, para que cada produto comece em uma nova abertura:
 // foto à esquerda e especificações correspondentes à direita.
