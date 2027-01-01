@@ -351,7 +351,7 @@ function renderRecent() {
   }
   const forecastDate = (start, days) => {
     if (!start) return null;
-    const date = new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(start) ? start + "T12:00:00" : start);
+    const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(start) ? start + "T12:00:00" : start);
     if (Number.isNaN(date.getTime())) return null;
     date.setDate(date.getDate() + Number(days || 0));
     const pad = n => String(n).padStart(2,"0");
@@ -477,7 +477,7 @@ $("#form-edit-experiment").addEventListener("submit",async ev=>{
   const current=state.experiments.find(item=>item.id===id);
   if(!current)return;
   const daysRaw=f.elements.olfactory.value.trim();
-  const days=daysRaw.split(/[;,\\s]+/).filter(Boolean).map(Number);
+  const days=daysRaw.split(/[;,\s]+/).filter(Boolean).map(Number);
   const rest=Number(f.elements.rest.value),alertDays=Number(f.elements.alert.value),maceration=Number(f.elements.days.value);
   if(!Number.isInteger(maceration)||maceration<1||!Number.isInteger(rest)||rest<0||rest>365||
      !Number.isInteger(alertDays)||alertDays<0||alertDays>30||!days.length||
@@ -573,7 +573,7 @@ $("#exp-material-qty").addEventListener("input",()=>{
 
 function parseOlfactoryDays() {
   const raw=val("exp-olfactory-days");
-  const days=raw.split(/[;,\\s]+/).filter(Boolean).map(Number);
+  const days=raw.split(/[;,\s]+/).filter(Boolean).map(Number);
   if(!days.length||days.some(day=>!Number.isInteger(day)||day<1||day>365)||new Set(days).size!==days.length) {
     throw new Error("Informe os dias das análises olfativas como números inteiros positivos e sem repetição (ex.: 7, 14, 21).");
   }
@@ -992,7 +992,7 @@ async function openExperiment(id) {
     const batchCode=prompt("Código único do lote de produção:","LOT-"+experiment.code+"-"+new Date().toISOString().slice(0,10).replaceAll("-",""));
     if(!batchCode?.trim())return;
     const expiresAt=prompt("Validade do produto final (AAAA-MM-DD). Não copie a validade das matérias-primas:", "");
-    if(expiresAt&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiresAt))return show("Data de validade inválida. Use AAAA-MM-DD.","erro");
+    if(expiresAt&&!/^\d{4}-\d{2}-\d{2}$/.test(expiresAt))return show("Data de validade inválida. Use AAAA-MM-DD.","erro");
     const expiryBasis=prompt("Fundamento técnico da validade do produto final:","");
     if(!expiryBasis?.trim())return show("Informe o fundamento técnico da validade do produto final.","erro");
     const code="PRD-"+experiment.code.replace(/[^a-z0-9]/gi,"").toUpperCase();
@@ -1530,15 +1530,15 @@ let accountingRealtime=null;
 const accountingMoney=value=>value===null||value===undefined||!Number.isFinite(Number(value))?"—":Number(value).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 function accountingVariantFor(row,product){
  const variants=(product?.catalog_product_variants||[]).filter(v=>v.active!==false);
- const digits=String(row.product||"").match(/(\\d+)\\s*(ml|g)\\b/i);
+ const digits=String(row.product||"").match(/(\d+)\s*(ml|g)\b/i);
  if(!digits)return variants.length===1?variants[0]:null;
  const amount=digits[1];
- return variants.find(v=>String(v.label||"").replace(/\\D/g,"")===amount)||null;
+ return variants.find(v=>String(v.label||"").replace(/\D/g,"")===amount)||null;
 }
 function renderAccounting(payload,products){
  const host=$("[data-accounting-content]"),status=$("[data-accounting-status]");
  if(!host)return;
- const accounting=payload?.accounting||{},yearData=accounting.years?.[accountingYear]||{};
+ const rawAccounting=payload?.accounting;const accounting=typeof rawAccounting==="string"?JSON.parse(rawAccounting):(rawAccounting||{});const yearData=accounting.years?.[accountingYear]||{};
  const rows=Array.isArray(yearData.products)?yearData.products:[];
  if(accountingYear==="2028"||rows.length===0){
   host.innerHTML='<div class="lab-empty">A Coleção 2028 está reservada para os próximos produtos. Nenhum produto ou custo foi cadastrado neste ano.</div>';
