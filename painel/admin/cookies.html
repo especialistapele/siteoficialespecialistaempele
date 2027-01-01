@@ -11,6 +11,22 @@
 .cookie-intro{margin-bottom:18px}.cookie-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.cookie-stat{padding:17px}.cookie-stat strong{display:block;font:30px Georgia,serif;color:var(--ink,#26312d);margin-bottom:5px}.cookie-stat span{font-size:12px;color:#727a75}.cookie-stat small{display:block;font-size:11px;color:#8a918c;margin-top:4px}.cookie-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}.cookie-toolbar select{padding:9px 12px;border:1px solid var(--linha);border-radius:8px;background:#fff}.cookie-chart{height:300px;min-height:300px}.cookie-chart canvas{width:100%;max-height:300px}.cookie-table{width:100%;border-collapse:collapse;font-size:13px}.cookie-table th,.cookie-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--linha)}.cookie-table th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#737b75}.cookie-status{padding:12px 14px;border-radius:8px;background:#f7f5ef;color:#646c66;font-size:12px;margin:12px 0}.cookie-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#68716c}.cookie-legend span{display:flex;align-items:center;gap:6px}.cookie-dot{width:9px;height:9px;border-radius:50%;display:inline-block}.cookie-loading{padding:30px;text-align:center;color:#777}
 @media(max-width:760px){.cookie-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cookie-toolbar{align-items:flex-start;flex-direction:column}.cookie-table{font-size:12px}.cookie-table th,.cookie-table td{padding:9px 7px}}
 </style>
+
+<style>
+.showroom-head,.showroom-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.showroom-live{font-size:11px;color:#64746a;display:inline-flex;align-items:center;gap:7px}
+.showroom-live i{width:7px;height:7px;border-radius:50%;background:#6f9a78;display:inline-block}
+.showroom-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.showroom-stat{padding:18px}.showroom-stat>span{font-size:12px;color:#727a75}.showroom-stat strong{display:block;font:34px Georgia,serif;color:var(--ink,#26312d);margin:8px 0 5px}.showroom-stat small{font-size:11px;color:#8a918c}
+.showroom-toolbar{margin:8px 0 14px}.showroom-toolbar select{padding:9px 12px;border:1px solid var(--linha);border-radius:8px;background:#fff}
+.showroom-chart{height:280px;min-height:240px}.showroom-chart canvas{width:100%;max-height:280px}
+.showroom-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.showroom-chart-grid h3{margin-top:0}
+.showroom-chart-small{height:230px;min-height:200px}.showroom-chart-small canvas{max-height:230px}
+.showroom-status{padding:11px 13px;border-radius:8px;background:#f7f5ef;color:#646c66;font-size:12px;margin-top:10px}
+.showroom-privacy{font-size:11px;line-height:1.6;color:#818981;margin:12px 2px}
+@media(max-width:760px){.showroom-stats{grid-template-columns:1fr}.showroom-chart-grid{grid-template-columns:1fr}.showroom-chart{height:240px}}
+</style>
+
 </head>
 <body>
 <div class="painel-layout">
@@ -42,6 +58,36 @@
 </div>
 <section class="painel-card" style="margin-top:18px"><h3>E-mails autorizados para marketing</h3><p class="texto-suave" style="font-size:13px">Lista exclusiva de endereços que marcaram a autorização específica no formulário. Aceitar cookies não inclui ninguém nesta lista.</p><div class="cookie-toolbar"><div><strong data-email-total>—</strong><span class="texto-suave"> cadastros · </span><strong data-email-active>—</strong><span class="texto-suave"> autorizados ativos</span></div><button type="button" class="btn btn-dourado" id="exportar-emails">Exportar autorizados (CSV)</button></div><div class="cookie-status" data-email-status>Carregando lista…</div><div style="overflow-x:auto"><table class="cookie-table"><thead><tr><th>E-mail</th><th>Status</th><th>Data</th><th>Origem</th><th>Ação</th></tr></thead><tbody data-email-rows><tr><td colspan="5" class="cookie-loading">Carregando…</td></tr></tbody></table></div><p class="cookie-status">O descadastramento altera o status e retira o endereço da exportação. O envio de campanhas depende da conexão com uma plataforma de e-mail marketing.</p></section>
 <div class="cookie-status">Importante: estes números representam decisões registradas, não pessoas únicas. Um visitante que limpar os dados do navegador e escolher novamente poderá gerar outro registro. Quem ainda não escolheu ou acessou uma página sem o banner não aparece nesta contagem.</div>
+
+<section class="showroom-analytics" style="margin-top:22px">
+  <div class="showroom-head">
+    <div><h2 style="margin:0 0 5px;font:26px Georgia,serif;color:var(--ink)">Estatísticas de Visitas — Showroom</h2>
+    <p class="texto-suave" style="margin:0;font-size:13px">Acompanhamento exclusivo das visualizações da página pública de produtos.</p></div>
+    <span class="showroom-live"><i></i> Dados reais do banco</span>
+  </div>
+  <div class="showroom-stats">
+    <article class="painel-card showroom-stat"><span>Visitas de hoje</span><strong data-showroom-today>—</strong><small data-showroom-today-unique>Visitantes únicos estimados: —</small></article>
+    <article class="painel-card showroom-stat"><span>Visitas dos últimos 7 dias</span><strong data-showroom-week>—</strong><small data-showroom-week-unique>Visitantes únicos estimados: —</small></article>
+    <article class="painel-card showroom-stat"><span>Visitas do mês atual</span><strong data-showroom-month>—</strong><small data-showroom-month-unique>Visitantes únicos estimados: —</small></article>
+  </div>
+  <div class="painel-card" style="margin-top:16px">
+    <div class="showroom-toolbar"><div><h3 style="margin:0 0 4px">Histórico de visualizações</h3><p class="texto-suave" style="margin:0;font-size:12px">Evolução diária no período selecionado.</p></div>
+      <select id="showroom-period" aria-label="Período das estatísticas do Showroom"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="current" selected>Mês atual</option><option value="previous">Mês anterior</option></select>
+    </div>
+    <div class="showroom-chart"><canvas id="showroom-daily-chart"></canvas></div>
+    <div class="showroom-status" data-showroom-status>Carregando estatísticas…</div>
+  </div>
+  <div class="showroom-chart-grid">
+    <div class="painel-card"><h3>Comparativo por dia da semana</h3><div class="showroom-chart showroom-chart-small"><canvas id="showroom-weekday-chart"></canvas></div></div>
+    <div class="painel-card"><h3>Histórico mensal — últimos 12 meses</h3><div class="showroom-chart showroom-chart-small"><canvas id="showroom-monthly-chart"></canvas></div></div>
+  </div>
+  <div class="painel-card" style="margin-top:16px">
+    <h3>Resumo diário do período</h3>
+    <div style="overflow-x:auto"><table class="cookie-table"><thead><tr><th>Data</th><th>Visualizações</th><th>Visitantes únicos estimados</th></tr></thead><tbody data-showroom-daily><tr><td colspan="3" class="cookie-loading">Carregando…</td></tr></tbody></table></div>
+  </div>
+  <p class="showroom-privacy">Privacidade: não são armazenados IPs ou agentes de navegador em texto. A estimativa de visitantes usa identificadores HMAC temporizados derivados de IP e navegador; por isso, é aproximada e pode agrupar pessoas na mesma rede. O contador não depende do aceite de cookies de marketing. A deduplicação considera uma visualização por combinação de rede/navegador a cada 30 minutos.</p>
+</section>
+
 </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
@@ -104,6 +150,48 @@ async function carregarEmails(){
 emailRows.addEventListener("click",async event=>{const button=event.target.closest("[data-unsubscribe]");if(!button)return;if(!confirm("Confirmar o descadastramento deste e-mail?"))return;button.disabled=true;const {error}=await supabase.from("email_marketing_subscribers").update({status:"unsubscribed",unsubscribed_at:new Date().toISOString()}).eq("id",button.dataset.unsubscribe);if(error){alert("Não foi possível atualizar o cadastro.");button.disabled=false;return}await carregarEmails()});
 document.getElementById("exportar-emails").addEventListener("click",()=>{const ativos=subscribers.filter(x=>x.status==="active");if(!ativos.length){alert("Não há e-mails autorizados para exportar.");return}const csv=["email,data_autorizacao,origem",...ativos.map(x=>[x.email,x.consented_at,x.consent_source].map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(","))].join("\r\n");const url=URL.createObjectURL(new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="emails-autorizados-especialista-em-pele.csv";link.click();URL.revokeObjectURL(url)});
 await carregarEmails();
+
+const showroomFmt=n=>Number(n||0).toLocaleString("pt-BR");
+const showroomDateKey=(date)=>{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);const v=t=>p.find(x=>x.type===t)?.value;return v("year")+"-"+v("month")+"-"+v("day")};
+const showroomShift=(key,days)=>{const [y,m,d]=key.split("-").map(Number);return new Date(Date.UTC(y,m-1,d+days)).toISOString().slice(0,10)};
+const showroomFmtDay=key=>{const [y,m,d]=key.split("-");return d+"/"+m};
+const showroomPeriod=document.getElementById("showroom-period");
+let showroomCharts={daily:null,weekday:null,monthly:null};
+function showroomDraw(canvas,config,key){if(showroomCharts[key])showroomCharts[key].destroy();showroomCharts[key]=new Chart(canvas,config);}
+async function carregarEstatisticasShowroom(){
+ const status=document.querySelector("[data-showroom-status]");
+ const dailyBody=document.querySelector("[data-showroom-daily]");
+ status.textContent="Atualizando estatísticas…";
+ dailyBody.innerHTML='<tr><td colspan="3" class="cookie-loading">Carregando…</td></tr>';
+ const today=showroomDateKey(new Date());
+ let from,to=today;
+ if(showroomPeriod.value==="7") from=showroomShift(today,-6);
+ else if(showroomPeriod.value==="30") from=showroomShift(today,-29);
+ else if(showroomPeriod.value==="previous"){const first=today.slice(0,7)+"-01";to=showroomShift(first,-1);from=to.slice(0,7)+"-01";}
+ else from=today.slice(0,7)+"-01";
+ const {data,error}=await supabase.rpc("admin_showroom_visit_stats",{p_from:from,p_to:to});
+ if(error||!data){status.textContent="Não foi possível carregar as estatísticas. Verifique a sessão e as permissões do administrador.";dailyBody.innerHTML='<tr><td colspan="3">Erro ao carregar os dados.</td></tr>';console.error("Showroom analytics:",error);return;}
+ document.querySelector("[data-showroom-today]").textContent=showroomFmt(data.today);
+ document.querySelector("[data-showroom-week]").textContent=showroomFmt(data.last7);
+ document.querySelector("[data-showroom-month]").textContent=showroomFmt(data.month);
+ document.querySelector("[data-showroom-today-unique]").textContent="Visitantes únicos estimados: "+showroomFmt(data.today_unique);
+ document.querySelector("[data-showroom-week-unique]").textContent="Visitantes únicos estimados: "+showroomFmt(data.last7_unique);
+ document.querySelector("[data-showroom-month-unique]").textContent="Visitantes únicos estimados: "+showroomFmt(data.month_unique);
+ const daily=data.daily||[];
+ showroomDraw(document.getElementById("showroom-daily-chart"),{type:"line",data:{labels:daily.map(x=>showroomFmtDay(x.day)),datasets:[{label:"Visualizações",data:daily.map(x=>Number(x.visits)),borderColor:"#b99a58",backgroundColor:"rgba(185,154,88,.13)",fill:true,tension:.28,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}},x:{grid:{display:false}}}}},"daily");
+ const weekLabels=["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"];
+ const weekMap=new Map((data.weekdays||[]).map(x=>[Number(x.weekday),Number(x.visits)]));
+ showroomDraw(document.getElementById("showroom-weekday-chart"),{type:"bar",data:{labels:weekLabels,datasets:[{label:"Visualizações",data:weekLabels.map((_,i)=>weekMap.get(i+1)||0),backgroundColor:"#8b9690",borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}},x:{grid:{display:false}}}}},"weekday");
+ const months=data.monthly||[];
+ showroomDraw(document.getElementById("showroom-monthly-chart"),{type:"bar",data:{labels:months.map(x=>{const [y,m]=x.month.split("-");return m+"/"+y}),datasets:[{label:"Visualizações",data:months.map(x=>Number(x.visits)),backgroundColor:"#c9a45b",borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}},x:{grid:{display:false}}}}},"monthly");
+ const recent=daily.slice(-14).reverse();
+ dailyBody.innerHTML=recent.length?recent.map(x=>'<tr><td>'+showroomFmtDay(x.day)+'/'+x.day.slice(0,4)+'</td><td><strong>'+showroomFmt(x.visits)+'</strong></td><td>'+showroomFmt(x.unique_estimated)+'</td></tr>').join(""):'<tr><td colspan="3">Nenhuma visualização registrada neste período.</td></tr>';
+ const total=daily.reduce((sum,x)=>sum+Number(x.visits||0),0);
+ status.textContent=showroomFmt(total)+" visualizações no período de "+from.split("-").reverse().join("/")+" a "+to.split("-").reverse().join("/")+". Atualizado em "+new Date().toLocaleString("pt-BR")+".";
+}
+showroomPeriod.addEventListener("change",carregarEstatisticasShowroom);
+await carregarEstatisticasShowroom();
+
 </script>
 </body>
 </html>
