@@ -66,9 +66,9 @@
     <span class="showroom-live"><i></i> Dados reais do banco</span>
   </div>
   <div class="showroom-stats">
-    <article class="painel-card showroom-stat"><span>Visitas de hoje</span><strong data-showroom-today>—</strong><small data-showroom-today-unique>Visitantes únicos estimados: —</small></article>
-    <article class="painel-card showroom-stat"><span>Visitas dos últimos 7 dias</span><strong data-showroom-week>—</strong><small data-showroom-week-unique>Visitantes únicos estimados: —</small></article>
-    <article class="painel-card showroom-stat"><span>Visitas do mês atual</span><strong data-showroom-month>—</strong><small data-showroom-month-unique>Visitantes únicos estimados: —</small></article>
+    <article class="painel-card showroom-stat"><span>Visitas de hoje</span><strong data-showroom-today>—</strong><small data-showroom-today-unique>Visitantes únicos estimados · soma diária: —</small></article>
+    <article class="painel-card showroom-stat"><span>Visitas dos últimos 7 dias</span><strong data-showroom-week>—</strong><small data-showroom-week-unique>Visitantes únicos estimados · soma diária: —</small></article>
+    <article class="painel-card showroom-stat"><span>Visitas do mês atual</span><strong data-showroom-month>—</strong><small data-showroom-month-unique>Visitantes únicos estimados · soma diária: —</small></article>
   </div>
   <div class="painel-card" style="margin-top:16px">
     <div class="showroom-toolbar"><div><h3 style="margin:0 0 4px">Histórico de visualizações</h3><p class="texto-suave" style="margin:0;font-size:12px">Evolução diária no período selecionado.</p></div>
@@ -85,7 +85,7 @@
     <h3>Resumo diário do período</h3>
     <div style="overflow-x:auto"><table class="cookie-table"><thead><tr><th>Data</th><th>Visualizações</th><th>Visitantes únicos estimados</th></tr></thead><tbody data-showroom-daily><tr><td colspan="3" class="cookie-loading">Carregando…</td></tr></tbody></table></div>
   </div>
-  <p class="showroom-privacy">Privacidade: não são armazenados IPs ou agentes de navegador em texto. A estimativa de visitantes usa identificadores HMAC temporizados derivados de IP e navegador; por isso, é aproximada e pode agrupar pessoas na mesma rede. O contador não depende do aceite de cookies de marketing. A deduplicação considera uma visualização por combinação de rede/navegador a cada 30 minutos.</p>
+  <p class="showroom-privacy">Privacidade: não são armazenados IPs ou agentes de navegador em texto. A estimativa é diária: usa identificadores HMAC temporizados derivados de IP e navegador, pode agrupar pessoas na mesma rede e a mesma pessoa pode voltar a ser contada em outro dia. O contador não depende do aceite de cookies de marketing. A deduplicação considera uma visualização por combinação de rede/navegador a cada 30 minutos.</p>
 </section>
 
 </main>
@@ -174,9 +174,9 @@ async function carregarEstatisticasShowroom(){
  document.querySelector("[data-showroom-today]").textContent=showroomFmt(data.today);
  document.querySelector("[data-showroom-week]").textContent=showroomFmt(data.last7);
  document.querySelector("[data-showroom-month]").textContent=showroomFmt(data.month);
- document.querySelector("[data-showroom-today-unique]").textContent="Visitantes únicos estimados: "+showroomFmt(data.today_unique);
- document.querySelector("[data-showroom-week-unique]").textContent="Visitantes únicos estimados: "+showroomFmt(data.last7_unique);
- document.querySelector("[data-showroom-month-unique]").textContent="Visitantes únicos estimados: "+showroomFmt(data.month_unique);
+ document.querySelector("[data-showroom-today-unique]").textContent="Visitantes únicos estimados · soma diária: "+showroomFmt(data.today_unique);
+ document.querySelector("[data-showroom-week-unique]").textContent="Visitantes únicos estimados · soma diária: "+showroomFmt(data.last7_unique);
+ document.querySelector("[data-showroom-month-unique]").textContent="Visitantes únicos estimados · soma diária: "+showroomFmt(data.month_unique);
  const daily=data.daily||[];
  showroomDraw(document.getElementById("showroom-daily-chart"),{type:"line",data:{labels:daily.map(x=>showroomFmtDay(x.day)),datasets:[{label:"Visualizações",data:daily.map(x=>Number(x.visits)),borderColor:"#b99a58",backgroundColor:"rgba(185,154,88,.13)",fill:true,tension:.28,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}},x:{grid:{display:false}}}}},"daily");
  const weekLabels=["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"];
