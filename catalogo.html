@@ -6,7 +6,7 @@
 <meta name="description" content="Catálogo digital Especialista em Pele — beleza natural, cuidado em cada detalhe.">
 <meta name="theme-color" content="#f8f1ef">
 <title>Catálogo Digital | Especialista em Pele</title>
-<link rel="icon" href="/assets/favicon.ico">
+<link rel="icon" href="/assets/favicon.ico">\n<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
 <style>
 :root{--ink:#292522;--muted:#786f69;--rose:#f4e8e7;--rose2:#ead5d3;--paper:#fffdfa;--gold:#b58b55;--line:#e9dfd9}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,Helvetica,sans-serif;color:var(--ink)}
@@ -59,7 +59,6 @@ body{background:radial-gradient(ellipse at 50% 0%,#fff 0,#f8f1ef 55%,#eee5e2 100
 <footer class="footer">Especialista em Pele · Beleza natural, cuidado ancestral.</footer>
 <script type="module">
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
-import {PageFlip} from 'https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.module.js';
 const supabase=createClient('https://clwaotfbqwvxpykruwed.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsd2FvdGZicXd2eHB5a3J1d2VkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg4MDc0OTMsImV4cCI6MjEwNDM4MzQ5M30.Cw9zJU8UIkxhzjI-adNHoRTyNuGingHpTHZ6pjJBgBc');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const categories=[
@@ -85,8 +84,8 @@ async function init(){
  categories.forEach(cat=>{const items=products.filter(p=>p.category===cat.id);if(!items.length)return;sectionNo++;pages.push(sectionPage(cat,sectionNo));indexItems.push({cat,at:pages.length-1,count:items.length});items.forEach(p=>{productNo++;pages.push(productPage(p,productNo+2));});});
  pages.push('<div class="page section-page"><div class="page-inner"><div class="page-kicker">Obrigada por conhecer</div><h2 class="section-title">Um cuidado em cada detalhe.</h2><div class="section-line"></div><p class="section-desc">Especialista em Pele · Danielle Brito</p><div class="product-foot"><span>Beleza natural, cuidado ancestral.</span><span>Fim</span></div></div></div>');
  bookEl.innerHTML=pages.join('');
- const pageFlip=new PageFlip(bookEl,{width:595,height:842,size:'stretch',minWidth:260,maxWidth:650,minHeight:368,maxHeight:900,showCover:true,usePortrait:true,drawShadow:true,maxShadowOpacity:.18,flippingTime:750,autoSize:true,showPageCorners:true, mobileScrollSupport:false});
- pageFlip.loadFromHTML(bookEl.querySelectorAll('.page'));
+ const pageFlip=new window.St.PageFlip(bookEl,{width:595,height:842,size:'stretch',minWidth:260,maxWidth:650,minHeight:368,maxHeight:900,showCover:true,usePortrait:true,drawShadow:true,maxShadowOpacity:.18,flippingTime:750,autoSize:true,showPageCorners:true, mobileScrollSupport:false});
+ pageFlip.loadFromHtml(bookEl.querySelectorAll('.page'));
  const total=pages.length;updateCounter(0,total);
  pageFlip.on('flip',e=>updateCounter(e.data,total));
  document.getElementById('prev').onclick=()=>pageFlip.flipPrev();
