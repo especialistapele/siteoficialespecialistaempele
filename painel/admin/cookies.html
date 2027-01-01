@@ -184,7 +184,7 @@ async function carregarEstatisticasShowroom(){
  showroomDraw(document.getElementById("showroom-weekday-chart"),{type:"bar",data:{labels:weekLabels,datasets:[{label:"Visualizações",data:weekLabels.map((_,i)=>weekMap.get(i+1)||0),backgroundColor:"#8b9690",borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}},x:{grid:{display:false}}}}},"weekday");
  const months=data.monthly||[];
  showroomDraw(document.getElementById("showroom-monthly-chart"),{type:"bar",data:{labels:months.map(x=>{const [y,m]=x.month.split("-");return m+"/"+y}),datasets:[{label:"Visualizações",data:months.map(x=>Number(x.visits)),backgroundColor:"#c9a45b",borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}},x:{grid:{display:false}}}}},"monthly");
- const recent=daily.slice(-14).reverse();
+ const recent=daily.slice().reverse();
  dailyBody.innerHTML=recent.length?recent.map(x=>'<tr><td>'+showroomFmtDay(x.day)+'/'+x.day.slice(0,4)+'</td><td><strong>'+showroomFmt(x.visits)+'</strong></td><td>'+showroomFmt(x.unique_estimated)+'</td></tr>').join(""):'<tr><td colspan="3">Nenhuma visualização registrada neste período.</td></tr>';
  const total=daily.reduce((sum,x)=>sum+Number(x.visits||0),0);
  status.textContent=showroomFmt(total)+" visualizações no período de "+from.split("-").reverse().join("/")+" a "+to.split("-").reverse().join("/")+". Atualizado em "+new Date().toLocaleString("pt-BR")+".";
