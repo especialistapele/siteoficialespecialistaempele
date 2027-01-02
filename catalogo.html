@@ -55,15 +55,18 @@ categories.forEach(cat=>{const items=products.filter(p=>p.category===cat.id);if(
 const openingSlot=({corporal:'corporal-opening',facial:'facial-opening',aromatizantes:'aromatizantes-opening'})[cat.id];
 const openingAlt=({corporal:'Imagem editorial de Cuidados Corporais',facial:'Imagem editorial de Cuidados Faciais',aromatizantes:'Imagem editorial de Aromatizantes'})[cat.id];
 sectionNo++;
+let sectionAt;
 if(cat.id==='corporal'){
+  sectionAt=pages.length;
   pages.push(sectionPage(cat,sectionNo));
   pages.push(specialImagePage(specialPages[openingSlot],openingAlt));
 }else{
   if(pages.length%2!==1)pages.push('<div class="page section-spacer-page" aria-hidden="true"><div class="page-inner"></div></div>');
   pages.push(specialImagePage(specialPages[openingSlot],openingAlt));
+  sectionAt=pages.length;
   pages.push(sectionPage(cat,sectionNo));
 }
-indexItems.push({cat,at:pages.length-1,count:items.length});
+indexItems.push({cat,at:sectionAt,count:items.length});
 items.forEach(p=>{productNo++;pages.push(photoPage(p,productNo));pages.push(detailPage(p,productNo));});});
 pages.push(specialImagePage(specialPages['closing-page'],'Imagem editorial de encerramento do catálogo'));pages.push('<div class="page end-page"><div class="page-inner"><div class="page-kicker">Grata por conhecer</div><h2 class="section-title">Um cuidado em cada detalhe.</h2><div class="section-line"></div><p class="section-desc">Especialista em Pele · Danielle Brito</p><p class="section-desc">Coleção Manteigas e Óleos da Flora Brasileira · Coleção 2027</p><div class="product-foot"><span>Especialista em Pele</span><span>2027</span></div></div></div>');
 bookEl.innerHTML=pages.join('');const printPages=document.getElementById('print-pages');printPages.innerHTML=pages.join('');printPages.querySelectorAll('.page').forEach(p=>p.classList.add('print-page'));
