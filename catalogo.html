@@ -51,6 +51,10 @@ function updateCounter(current,total){document.getElementById('counter').textCon
 async function init(){const [{data,error},{data:coverData,error:coverError}]=await Promise.all([supabase.from('catalog_products').select('id,name,category,subcategory,short_description,description,ingredients,directions,indication,sort_order,catalog_product_images(id,storage_path,alt_text,is_primary,sort_order),catalog_digital_pages(id,image_path,alt_text,sort_order,active)').eq('published',true).order('sort_order').order('name'),supabase.from('catalog_digital_cover').select('id,image_path,alt_text,active').eq('id','main').eq('active',true).maybeSingle()]);if(error)throw error;if(coverError)console.warn('Não foi possível carregar a capa personalizada:',coverError);
 const products=(data||[]).map(p=>({...p,catalog_product_images:(p.catalog_product_images||[]).sort((a,b)=>Number(b.is_primary)-Number(a.is_primary)||a.sort_order-b.sort_order)}));const pages=[coverPage(coverData),openingPage()];const indexItems=[];let productNo=0,sectionNo=0;
 categories.forEach(cat=>{const items=products.filter(p=>p.category===cat.id);if(!items.length)return;
+// Reserva o verso em branco para a abertura da seção. Assim, a página da seção
+// fica sozinha à direita e cada produto começa na página seguinte em dupla:
+// fotografia à esquerda e informações correspondentes à direita.
+if(pages.length%2===0)pages.push('<div class="page section-spacer-page" aria-hidden="true"><div class="page-inner"></div></div>');
 sectionNo++;pages.push(sectionPage(cat,sectionNo));indexItems.push({cat,at:pages.length-1,count:items.length});
 items.forEach(p=>{productNo++;pages.push(photoPage(p,productNo));pages.push(detailPage(p,productNo));});});
 pages.push('<div class="page end-page"><div class="page-inner"><div class="page-kicker">Grata por conhecer</div><h2 class="section-title">Um cuidado em cada detalhe.</h2><div class="section-line"></div><p class="section-desc">Especialista em Pele · Danielle Brito</p><p class="section-desc">Coleção Manteigas e Óleos da Flora Brasileira · Coleção 2027</p><div class="product-foot"><span>Especialista em Pele</span><span>2027</span></div></div></div>');
